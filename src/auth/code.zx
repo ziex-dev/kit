@@ -50,7 +50,10 @@ fn onInput(e: *zx.client.Event) void {
     defer input.deinit();
     const raw = input.getAlloc(js.String, zx.allocator, "value") catch return;
     defer zx.allocator.free(raw);
-    setDigits(input, raw);
+    var buffer: [max_digits]u8 = undefined;
+    const kept = keep(input, &buffer, raw);
+    // Setting the value moves the caret, so only when something was dropped.
+    if (!std.mem.eql(u8, kept, raw)) input.set("value", js.string(kept)) catch {};
 }
 
 fn onPaste(e: *zx.client.Event) void {
@@ -60,16 +63,17 @@ fn onPaste(e: *zx.client.Event) void {
     defer data.deinit();
     const raw = data.getData(zx.allocator, "text") catch return;
     defer zx.allocator.free(raw);
+    // The browser's own paste is cancelled from here on, so the value is always set.
     e.preventDefault();
-    setDigits(input, raw);
+    if (input.get(bool, "readOnly") catch false) return;
+    var buffer: [max_digits]u8 = undefined;
+    const kept = keep(input, &buffer, raw);
+    if (kept.len > 0) input.set("value", js.string(kept)) catch {};
 }
 
-fn setDigits(input: js.Object, raw: []const u8) void {
+fn keep(input: js.Object, buffer: *[max_digits]u8, raw: []const u8) []const u8 {
     const limit = input.get(u32, "maxLength") catch max_digits;
-    var buffer: [max_digits]u8 = undefined;
-    const kept = digitsOf(buffer[0..@min(limit, max_digits)], raw);
-    if (std.mem.eql(u8, kept, raw)) return;
-    input.set("value", js.string(kept)) catch {};
+    return digitsOf(buffer[0..@min(limit, max_digits)], raw);
 }
 
 fn digitsOf(buffer: []u8, raw: []const u8) []const u8 {
