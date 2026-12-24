@@ -1,0 +1,29 @@
+pub fn NameForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const save = hooks.action(handleSave, .{reply}, .{});
+    return (
+        <form @{allocator} class="form" action={save}>
+            <kit.ReplyAlert reply={reply.get()} />
+            <kit.Field label="Name"><input class="input" name="name" required /></kit.Field>
+            <button class="btn btn-primary" disabled={save.pending}>Save</button>
+        </form>
+    );
+}
+
+pub fn handleSave(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { name: []const u8 = "" });
+    if (input.name.len < 2) return kit.Reply.fail(ctx, reply, "Enter at least two characters.");
+    kit.Reply.ok(ctx, reply, "Saved.");
+}
+
+pub fn deleteProject(ctx: *zx.server.Action) void {
+    kit.Flash.set(ctx.response, ctx.arena, "Project deleted.");
+    ctx.response.redirect("/projects", null);
+}
+
+pub fn Projects(page: zx.Page) zx.Component {
+    return (<kit.FlashAlert @allocator={page.arena} flash={kit.Flash.take(page)} />);
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

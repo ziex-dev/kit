@@ -1,0 +1,36 @@
+pub fn Pagination(allocator: zx.Allocator, props: struct {
+    pager: Pager,
+    one: []const u8 = "row",
+    many: []const u8 = "rows",
+    previous: []const u8 = "Previous",
+    next: []const u8 = "Next",
+    onpage: ?zx.EventHandler = null,
+}) !?zx.Component {
+    const pager = props.pager;
+    if (pager.total == 0) return null;
+    const noun = if (pager.total == 1) props.one else props.many;
+    const pages = pager.pages();
+    return (
+        <nav @{allocator} class={css.class("pager")} aria-label="Pages">
+            <span>Showing {pager.offset() + 1}–{pager.end()} of {pager.total} {noun}</span>
+            {if (pages > 1) (
+                <span class={css.class("pager-links")}>
+                    <Step label={props.previous} page={pager.page - 1} {pager} onpage={props.onpage} />
+                    <span>Page {pager.page} of {pages}</span>
+                    <Step label={props.next} page={pager.page + 1} {pager} onpage={props.onpage} />
+                </span>
+            )}
+        </nav>
+    );
+}
+
+fn Step(allocator: zx.Allocator, props: struct { label: []const u8, page: usize, pager: Pager, onpage: ?zx.EventHandler }) !zx.Component {
+    const exists = props.page >= 1 and props.page <= props.pager.pages();
+    if (props.onpage) |onpage| return (<button @{allocator} type="button" class={css.class("btn btn-sm")} value={props.page} disabled={!exists} onclick={onpage}>{props.label}</button>);
+    if (!exists) return (<span @{allocator} class={css.class("btn btn-sm is-disabled")} aria-disabled="true">{props.label}</span>);
+    return (<a @{allocator} class={css.class("btn btn-sm")} href={try props.pager.href(allocator, props.page)}>{props.label}</a>);
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");
+const Pager = @import("Pager.zig");

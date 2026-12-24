@@ -1,0 +1,57 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.PageHeader title="Settings" description="The demo checks these but doesn't save them." />
+            <kit.Card title="Workspace"><SettingsForm @client /></kit.Card>
+            <kit.Toast flash={kit.Flash.take(page)} />
+        </fragment>
+    );
+}
+
+const Problems = struct { name: []const u8 = "", email: []const u8 = "" };
+
+pub fn SettingsForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const problems = hooks.state(Problems, .{});
+    const save = hooks.action(saveSettings, .{ reply, problems }, .{});
+    const found = problems.get();
+    return (
+        <form @{allocator} class="form" action={save}>
+            <kit.ReplyAlert reply={reply.get()} />
+            <kit.Field label="Name" hint="Shown to everyone you invite." problem={found.name}>
+                <input class="input" name="name" value="Acme" aria-invalid={if (found.name.len > 0) "true" else "false"} />
+            </kit.Field>
+            <kit.Field label="Contact email" problem={found.email}>
+                <input class="input" name="email" value="ada@example.com" aria-invalid={if (found.email.len > 0) "true" else "false"} />
+            </kit.Field>
+            <kit.Field label="Default region"><kit.Select name="region" options={regions} value="europe" /></kit.Field>
+            <kit.RadioGroup label="Plan" name="plan" value="pro" options={plans} />
+            <kit.Switch name="previews" label="Deploy previews" hint="One for each pull request." checked={true} />
+            <kit.Switch name="emails" label="Email me when a build fails" />
+            <div class="actions"><kit.Button variant={.primary} type={.submit} pending={save.pending}>Save changes</kit.Button></div>
+        </form>
+    );
+}
+
+pub fn saveSettings(ctx: *zx.server.Action, reply: *zx.State(kit.Reply), problems: *zx.State(Problems)) void {
+    const input = ctx.form(struct { name: []const u8 = "", email: []const u8 = "" });
+    const found: Problems = .{
+        .name = if (std.mem.trim(u8, input.name, " ").len < 2) "Enter at least two characters." else "",
+        .email = if (std.mem.findScalar(u8, input.email, '@') == null) "Enter an email address." else "",
+    };
+    problems.set(found);
+    if (found.name.len + found.email.len > 0) return kit.Reply.fail(ctx, reply, "Some settings need another look.");
+    kit.Reply.ok(ctx, reply, "Looks good. The demo doesn't save settings.");
+}
+
+const regions = kit.Option.of(enum { europe, north_america, asia });
+
+const plans: []const kit.Option = &.{
+    .{ .value = "free", .label = "Free", .hint = "One project." },
+    .{ .value = "pro", .label = "Pro", .hint = "Unlimited projects." },
+    .{ .value = "team", .label = "Team", .hint = "Unlimited projects and people." },
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

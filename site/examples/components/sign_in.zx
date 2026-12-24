@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.auth.SignIn @allocator={page.arena} {methods} />);
+}
+
+const methods: kit.auth.Methods = .{
+    .providers = &.{
+        .{ .id = "github", .name = "GitHub", .href = "#github" },
+        .{ .id = "google", .name = "Google", .href = "#google" },
+    },
+};
+
+pub const meta = .{
+    .summary = "Buttons for each provider, plus a passkey.",
+    .group = .sign_in,
+    .parts = .{.{ "auth.SignIn", kit.auth.SignIn }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

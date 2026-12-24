@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Field @allocator={page.arena} label="Email" hint="We only use it to sign you in.">
+            <input class="input" type="email" name="email" placeholder="you@example.com" />
+        </kit.Field>
+    );
+}
+
+pub const meta = .{
+    .summary = "A label and a hint around an input.",
+    .group = .forms,
+    .parts = .{.{ "Field", kit.Field }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

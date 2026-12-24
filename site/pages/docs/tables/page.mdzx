@@ -1,0 +1,53 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Tables
+
+## Columns
+
+`kit.Table` takes the type of a row. Without `columns`, it shows every field:
+
+<Code file={comptime code.decls("guides/tables.zx", &.{ "Status", "Project", "Projects", "nameCell" })} />
+
+`filter` works on enums and bools. Search covers text, enums and bools.
+
+## In the browser
+
+`Client` gets every row at once. Like any `@client` component, it needs a public name in your file:
+
+<Code file={comptime code.decls("guides/tables.zx", &.{ "ProjectTable", "InBrowser" })} />
+
+It only draws the visible rows, so every row must be `row_height` tall. Set `per_page` for pages instead of scrolling.
+
+See it with [1,000 rows](/docs/components/table), or [with pages](/docs/components/table-pages).
+
+## On the server
+
+`Server` takes a function that returns one page of rows. Make the component and its `update` handler public in your file:
+
+<Code file={comptime code.decls("guides/tables.zx", &.{ "LiveProjects", "LiveTable", "updateProjects", "OnServer", "loadProjects" })} />
+
+`findProjects` and `countProjects` are your own queries. `orderBy` only returns names of your fields, so it is safe in SQL. Bind `query.search` and `query.filters` as parameters. For rows in memory, return `Projects.find(ctx.arena, rows, view)`.
+
+**Check who is asking in that function.** Updates don't go through your page, so a check there doesn't protect the rows.
+
+[See it](/docs/components/live/table-live).
+
+## With links
+
+Set `reload` to use links and a form instead. It works without JavaScript, and needs no `@client` or public handler:
+
+<Code file={comptime code.decls("guides/tables.zx", &.{ "LinkedProjects", "WithReload" })} />
+
+[See it](/docs/components/live/table-links).
+
+## Which one
+
+| | Best for | Without JavaScript | State in the URL |
+| --- | --- | --- | --- |
+| `Client` | Lists you can send whole, up to a few thousand rows | No | No |
+| `Server` | Longer lists | No | No |
+| `Server` with `reload` | Links people share, pages without JavaScript | Yes | Yes |

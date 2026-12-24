@@ -1,0 +1,33 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+pub const NameForm = @import("../../../examples/guides/forms.zx").NameForm;
+pub const options: zx.Page.Options = .{ .rendering = .request };
+---
+
+# Forms
+
+A form posts to a server action, which answers with a message or a page to go to.
+
+## A form with an action
+
+<NameForm @client />
+
+<Code file={comptime code.decls("guides/forms.zx", &.{ "NameForm", "handleSave" })} />
+
+The same handler works without JavaScript: it redirects, and the message shows on the next page.
+
+## Replies
+
+- `kit.Reply.ok` and `kit.Reply.fail` show a message.
+- `kit.Reply.reload` loads the page again, with a message.
+- `kit.Reply.goTo` opens another page, with an optional message.
+
+## Flash messages
+
+A flash message is shown once, on the next page. Set it before a redirect, then show it as an [alert](/docs/components/alert) or a [toast](/docs/components/live/toast):
+
+<Code file={comptime code.decls("guides/forms.zx", &.{ "deleteProject", "Projects" })} />
+
+`kit.Flash.fromQuery` reads a code from `?ok=` or `?err=` instead, and shows it only if it is in your list.

@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Button variant={.primary}><kit.Icon name={.plus} />New project</kit.Button>
+            <kit.Button>Outline</kit.Button>
+            <kit.Button variant={.secondary}>Secondary</kit.Button>
+            <kit.Button variant={.ghost}>Ghost</kit.Button>
+            <kit.Button variant={.link} href="/docs">Link</kit.Button>
+            <kit.Button danger={true}>Delete</kit.Button>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A button, or a link that looks like one when it has an href.",
+    .group = .forms,
+    .parts = .{.{ "Button", kit.Button }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

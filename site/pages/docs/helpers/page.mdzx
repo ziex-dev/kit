@@ -1,0 +1,48 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+const Formats = @import("../../../reference.zx").Formats;
+
+const Guide = @This();
+
+ctx: zx.Page,
+
+pub fn init(page: zx.Page) Guide {
+    return .{ .ctx = page };
+}
+---
+
+# Helpers
+
+## Paged lists
+
+`kit.Pager` reads the page number from the URL, and [Pagination](/docs/components/live/pagination) draws the links.
+
+<Code file={comptime code.decls("guides/helpers.zx", &.{"List"})} />
+
+For rows with columns, use a [table](/docs/tables).
+
+## Text and numbers
+
+<Formats arena={ctx.arena} />
+
+## Charts
+
+`kit.chart.line` and `kit.chart.bars` draw the chart in a [Metric](/docs/components/metric). The second list given to `bars` is the errors.
+
+<Code file={comptime code.decls("guides/helpers.zx", &.{"Builds"})} />
+
+## Email
+
+`kit.email.Notice` is a message with an optional button, as HTML and plain text. For other emails, use `kit.email.Layout` with `kit.email.render`.
+
+<Code file={comptime code.decls("guides/helpers.zig", &.{"confirmation"})} />
+
+## Migrations
+
+`kit.db.migrate` runs each script once:
+
+<Code file={comptime code.decls("guides/helpers.zig", &.{"migrate"})} />
+
+On Cloudflare Workers it does nothing, because Wrangler applies the migrations there. Both use the same table by default.

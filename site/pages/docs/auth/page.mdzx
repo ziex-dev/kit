@@ -1,0 +1,31 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Sign in
+
+## The page
+
+`kit.auth.Page` has the brand, title and message. `kit.auth.SignIn` lists the providers set up in `zx.Auth`, and shows a passkey button once someone has registered one.
+
+<Code file={comptime code.decls("guides/auth.zx", &.{ "LoginPage", "messages" })} />
+
+`kit.auth.messages` has the text for the codes `zx.Auth` adds to the login page's URL. You can add your own, as above. [See the demo](/login).
+
+## Forms
+
+- [PasswordForm](/docs/components/live/password-form) asks for an email and a password.
+- [EmailForm](/docs/components/live/email-form) asks for an email to send a code to.
+- [CodeForm](/docs/components/live/code-form) takes that code.
+
+Your action checks the password or the code.
+
+## Sessions and passkeys in a database
+
+`kit.auth.store` keeps them in `zx.db`. Create the tables from `kit.auth.store.schema`, then give `zx.Auth` the store:
+
+<Code file={comptime code.decls("guides/auth.zx", &.{ "store", "authOf", "config", "authorize" })} />
+
+`config` returns a provider's credentials, and `authorize` decides who may sign in. **This example lets everyone in**, so check the account in yours.

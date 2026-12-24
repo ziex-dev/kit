@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="form">
+            <kit.Field label="Email"><input class="input" type="email" placeholder="you@example.com" /></kit.Field>
+            <kit.Field label="Start date"><input class="input" type="date" /></kit.Field>
+            <kit.Field label="Notes"><textarea class="textarea" rows="3"></textarea></kit.Field>
+            <kit.Field label="Name" problem="Enter at least two characters."><input class="input" value="A" aria-invalid="true" /></kit.Field>
+            <kit.Field label="Volume"><input class="slider" type="range" value="40" /></kit.Field>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .title = "Input",
+    .summary = "Classes for native inputs: text, dates, sliders and text areas.",
+    .group = .forms,
+    .parts = .{},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

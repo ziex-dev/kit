@@ -1,0 +1,71 @@
+pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
+    const path = page.request.pathname;
+    const in_components = kit.fmt.isUnder(path, "/docs/components");
+    return (
+        <fragment @allocator={page.arena}>
+            <Header section={if (in_components) Section.components else .docs} />
+            <div class={css.docs}>
+                <aside class={css.side}>
+                    <NavToggle @client id="site-menu" class={css.side_open} label="Show the docs menu" />
+                    <label class=`btn {css.side_toggle}` for="site-menu"><kit.Icon name={.menu} />Docs menu</label>
+                    <nav class={css.side_nav} aria-label="Docs">
+                        <p class={css.side_title}>Guides</p>
+                        {for (guides) |guide| (<Item href={guide.href} label={guide.label} {path} />)}
+                        <Item href="/docs/components" label="All components" {path} />
+                        {for (std.enums.values(components.Group)) |group| (
+                            <>
+                                <p class={css.side_title}>{titleOf(group)}</p>
+                                {for (entriesOf(group)) |entry| (<Item href={entry.href} label={entry.title} {path} />)}
+                            </>
+                        )}
+                    </nav>
+                </aside>
+                <main class=`prose {css.article}`>{children}</main>
+            </div>
+            <Footer />
+        </fragment>
+    );
+}
+
+fn Item(allocator: zx.Allocator, props: struct { href: []const u8, label: []const u8, path: []const u8 }) zx.Component {
+    return (<a @{allocator} href={props.href} aria-current={header.current(std.mem.eql(u8, props.path, props.href))}>{props.label}</a>);
+}
+
+pub fn titleOf(group: components.Group) []const u8 {
+    return switch (group) {
+        inline else => |tag| comptime kit.Option.labelOf(@tagName(tag)),
+    };
+}
+
+pub fn entriesOf(group: components.Group) []const components.Entry {
+    return switch (group) {
+        inline else => |tag| components.in(tag),
+    };
+}
+
+const guides: []const struct { href: []const u8, label: []const u8 } = &.{
+    .{ .href = "/docs", .label = "Get started" },
+    .{ .href = "/docs/themes", .label = "Themes" },
+    .{ .href = "/docs/classes", .label = "Classes and prefix" },
+    .{ .href = "/docs/icons", .label = "Icons" },
+    .{ .href = "/docs/tables", .label = "Tables" },
+    .{ .href = "/docs/forms", .label = "Forms" },
+    .{ .href = "/docs/auth", .label = "Sign in" },
+    .{ .href = "/docs/helpers", .label = "Helpers" },
+};
+
+pub const NavToggle = kit.shell.NavToggle;
+
+pub const options: zx.Layout.Options = .{
+    .navigation = .segment,
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../components.zx");
+const header = @import("../../header.zx");
+const Header = header.Header;
+const Section = header.Section;
+const Footer = header.Footer;
+const css = zx.css(@import("../../style.zig"));

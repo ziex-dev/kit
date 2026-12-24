@@ -1,0 +1,23 @@
+pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <html @allocator={page.arena} lang="en">
+            <head>
+                <meta charset="UTF-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <meta name="description" content="Components, pages and helpers for building Ziex apps in Zig." />
+                <title>Ziex Kit</title>
+                <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+                <kit.Styles theme={@field(kit.Theme, themes.default).css()} />
+                <link rel="stylesheet" href="/themes.css" />
+                <script @escaping={.none}>{themes.restore}</script>
+            </head>
+            <body class="body">{children}</body>
+        </html>
+    );
+}
+
+pub const options: zx.Layout.Options = .{ .rendering = .prerendered };
+
+const zx = @import("zx");
+const kit = @import("kit");
+const themes = @import("../themes.zig");

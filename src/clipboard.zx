@@ -1,0 +1,33 @@
+pub fn CopyButton(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { value: []const u8, label: []const u8 = "Copy" }) zx.Component {
+    const copied = hooks.state(bool, false);
+    return (
+        <button @{allocator} type="button" class={css.class("btn btn-sm")} value={props.value} onclick={hooks.bind(onCopy, .{copied})}>
+            {if (copied.get()) (<Icon name={.check} />) else (<Icon name={.copy} />)}
+            {if (copied.get()) "Copied" else props.label}
+        </button>
+    );
+}
+
+fn onCopy(e: zx.client.Event, copied: *zx.State(bool)) void {
+    const button = e.currentTarget() orelse return;
+    defer button.deinit();
+    const text = button.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    defer zx.allocator.free(text);
+    write(text);
+    copied.set(true);
+}
+
+pub fn write(text: []const u8) void {
+    const window = zx.client.web.window();
+    defer window.deinit();
+    const navigator = window.navigator();
+    defer navigator.deinit();
+    const clipboard = navigator.clipboard();
+    defer clipboard.deinit();
+    const written = clipboard.writeText(text);
+    defer written.deinit();
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");
+const Icon = @import("icon.zx").Icon;

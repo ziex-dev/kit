@@ -1,0 +1,68 @@
+pub fn Page(page: zx.Page) zx.Component {
+    const a = page.arena;
+    return (
+        <fragment @allocator={a}>
+            <Header section={.home} />
+            <main class={css.home}>
+                <section class={css.hero}>
+                    <div>
+                        <h1>Components for Ziex apps</h1>
+                        <p>Forms, tables, dialogs, sign-in pages and a dashboard layout, written in Zig and styled with CSS variables.</p>
+                        <div class={css.buttons}>
+                            <kit.Button variant={.primary} size={.lg} href="/docs">Get started</kit.Button>
+                            <kit.Button size={.lg} href="/docs/components">Components</kit.Button>
+                        </div>
+                    </div>
+                    <Code file={comptime code.file("starter/app/pages/page.zx")} />
+                </section>
+
+                <h2>Themes</h2>
+                <p>Pick one at the top of the page.</p>
+                <section class={css.showcase}>
+                    <div>
+                        <kit.Metric label="Builds" value={kit.fmt.compact(a, 1234)} note="+12%" note_kind={.ok} chart={kit.chart.bars(a, &.{ 3, 5, 2, 8, 6 }, &.{ 0, 1, 0, 2, 0 })} />
+                        <kit.Metric label="Visitors" value={kit.fmt.compact(a, 48200)} chart={kit.chart.line(a, &.{ 3, 5, 4, 8, 6, 9 })} />
+                    </div>
+                    <kit.Card title="Team" description="Who can see this project">
+                        {for (people) |name| (<p class="row"><kit.Avatar {name} />{name}</p>)}
+                        <kit.Progress percent={64} label="Seats used" />
+                    </kit.Card>
+                    <div>
+                        <kit.Alert kind={.ok}>Your site is live.</kit.Alert>
+                        <kit.Alert kind={.err}>The last build failed.</kit.Alert>
+                        <kit.Field label="Project name" hint="Shown to your team."><input class="input" value="ziex-kit" readonly /></kit.Field>
+                        <div class={css.buttons}>
+                            <kit.Button variant={.primary}><kit.Icon name={.check} />Save</kit.Button>
+                            <kit.Button>Cancel</kit.Button>
+                            <kit.Badge variant={.primary} dot={true}>Active</kit.Badge>
+                        </div>
+                    </div>
+                </section>
+
+                <h2>What's in it</h2>
+                <section class={css.cards}>
+                    <a class={css.tile} href="/docs/components"><kit.Icon name={.blocks} /><strong>Components</strong><span>{components.all.len} examples with code and props.</span></a>
+                    <a class={css.tile} href="/demo"><kit.Icon name={.layout_dashboard} /><strong>Dashboard</strong><span>Sidebar, top bar and breadcrumbs.</span></a>
+                    <a class={css.tile} href="/docs/auth"><kit.Icon name={.key_round} /><strong>Sign-in pages</strong><span>Passwords, email codes, passkeys, GitHub and Google.</span></a>
+                    <a class={css.tile} href="/docs/themes"><kit.Icon name={.palette} /><strong>Themes</strong><span>{kit.Theme.names.len} built in, or make your own.</span></a>
+                    <a class={css.tile} href="/docs/icons"><kit.Icon name={.shapes} /><strong>Icons</strong><span>Only the ones you use are compiled in.</span></a>
+                    <a class={css.tile} href="/docs/tables"><kit.Icon name={.table_2} /><strong>Tables</strong><span>Search, filters and sorting, in the browser or on the server.</span></a>
+                    <a class={css.tile} href="/docs/forms"><kit.Icon name={.text_cursor_input} /><strong>Forms</strong><span>Server actions that also work without JavaScript.</span></a>
+                </section>
+            </main>
+            <Footer />
+        </fragment>
+    );
+}
+
+const people: []const []const u8 = &.{ "Ada Lovelace", "Grace Hopper", "Alan Turing" };
+
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../components.zx");
+const header = @import("../header.zx");
+const Header = header.Header;
+const Footer = header.Footer;
+const code = @import("../code.zx");
+const Code = code.Code;
+const css = zx.css(@import("../style.zig"));

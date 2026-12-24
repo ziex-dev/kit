@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="choices">
+            <kit.Checkbox name="terms" label="Accept the terms" required={true} />
+            <kit.Checkbox name="news" label="Send me news" hint="About once a month." checked={true} />
+            <kit.Checkbox name="beta" label="Beta features" disabled={true} />
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "A box to tick, with its label.",
+    .group = .forms,
+    .parts = .{.{ "Checkbox", kit.Checkbox }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -1,0 +1,12 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Progress @allocator={page.arena} percent={64} label="Storage used" />);
+}
+
+pub const meta = .{
+    .summary = "A bar from 0 to 100 percent.",
+    .group = .display,
+    .parts = .{.{ "Progress", kit.Progress }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

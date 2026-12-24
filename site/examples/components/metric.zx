@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) zx.Component {
+    const a = page.arena;
+    return (
+        <kit.Metric
+            @allocator={a}
+            label="Visitors"
+            value={kit.fmt.compact(a, 48200)}
+            note="+12%"
+            note_kind={.ok}
+            chart={kit.chart.line(a, &.{ 3, 5, 4, 8, 6, 9 })}
+        />
+    );
+}
+
+pub const meta = .{
+    .summary = "A number with a label, a note and a small chart.",
+    .group = .data,
+    .parts = .{.{ "Metric", kit.Metric }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

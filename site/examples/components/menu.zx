@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Menu @allocator={page.arena} label="Account" trigger={(<kit.Avatar name="Ada Lovelace" />)}>
+            <a class="menu-item" href="#profile"><kit.Icon name={.user} />Profile</a>
+            <a class="menu-item" href="#sign-out"><kit.Icon name={.log_out} />Sign out</a>
+        </kit.Menu>
+    );
+}
+
+pub const meta = .{
+    .summary = "A panel that opens under its trigger, without JavaScript.",
+    .group = .overlays,
+    .parts = .{.{ "Menu", kit.Menu }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

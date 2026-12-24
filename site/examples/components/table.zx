@@ -1,0 +1,49 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<PeopleTable @allocator={page.arena} @client rows={try people(page.arena, 1000)} />);
+}
+
+pub const PeopleTable = People.Client;
+
+const Role = enum { owner, admin, member };
+const Person = struct { name: []const u8, email: []const u8, role: Role, commits: u32, active: bool };
+
+const People = kit.Table(Person, .{
+    .columns = &.{
+        .{ .field = .name, .cell = nameCell },
+        .{ .field = .email },
+        .{ .field = .role, .filter = true },
+        .{ .field = .commits },
+        .{ .field = .active, .filter = true },
+    },
+    .one = "person",
+    .many = "people",
+});
+
+fn nameCell(allocator: zx.Allocator, person: Person) zx.Component {
+    return (<strong @{allocator}>{person.name}</strong>);
+}
+
+fn people(arena: std.mem.Allocator, count: usize) ![]const Person {
+    const first: []const []const u8 = &.{ "Ada", "Grace", "Alan", "Katherine", "Edsger", "Radia", "Barbara" };
+    const last: []const []const u8 = &.{ "Lovelace", "Hopper", "Turing", "Johnson", "Dijkstra", "Perlman", "Liskov", "Hamilton", "Ritchie" };
+    const rows = try arena.alloc(Person, count);
+    for (rows, 0..) |*row, i| row.* = .{
+        .name = try std.fmt.allocPrint(arena, "{s} {s}", .{ first[i % first.len], last[i % last.len] }),
+        .email = try std.fmt.allocPrint(arena, "person{d}@example.com", .{i + 1}),
+        .role = @fromBackingInt(@as(u2, @intCast(i % 3))),
+        .commits = @intCast(i * 7919 % 1000),
+        .active = i % 4 != 0,
+    };
+    return rows;
+}
+
+pub const meta = .{
+    .title = "Table",
+    .summary = "Rows you can search, filter and sort in the browser.",
+    .group = .data,
+    .parts = .{ .{ "Table options", kit.table.Options(Person) }, .{ "Column", kit.table.Column(Person) }, .{ "Table.Client", People.Client } },
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

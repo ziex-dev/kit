@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Empty @allocator={page.arena} title="No projects yet" text="Create one to get started.">
+            <kit.Button variant={.primary}>New project</kit.Button>
+        </kit.Empty>
+    );
+}
+
+pub const meta = .{
+    .summary = "Shown when a list has nothing in it.",
+    .group = .data,
+    .parts = .{.{ "Empty", kit.Empty }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

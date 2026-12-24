@@ -1,0 +1,14 @@
+pub fn Example(page: zx.Page) zx.Component {
+    const pager: kit.Pager = .init(page.request, 42, .{ .per_page = 10 });
+    return (<kit.Pagination @allocator={page.arena} {pager} one="project" many="projects" />);
+}
+
+pub const meta = .{
+    .live = true,
+    .summary = "Previous and next links for a kit.Pager.",
+    .group = .data,
+    .parts = .{.{ "Pagination", kit.Pagination }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

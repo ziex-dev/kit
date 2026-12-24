@@ -1,0 +1,16 @@
+pub fn Field(allocator: zx.Allocator, props: struct {
+    label: []const u8,
+    hint: []const u8 = "",
+    problem: []const u8 = "",
+}, children: zx.Component) zx.Component {
+    return (
+        <label @{allocator} class={css.class("field")}>
+            <span class={css.class("label")}>{props.label}</span>
+            {children}
+            {if (props.problem.len > 0) (<small class={css.class("hint is-err")} role="alert">{props.problem}</small>) else if (props.hint.len > 0) (<small class={css.class("hint")}>{props.hint}</small>)}
+        </label>
+    );
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

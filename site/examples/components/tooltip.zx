@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Tooltip text="Copy the link"><kit.Button size={.icon} title="Copy"><kit.Icon name={.link} /></kit.Button></kit.Tooltip>
+            <kit.Tooltip text="Opens on hover and on keyboard focus"><a href="#tooltip">Hover me</a></kit.Tooltip>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A hint on hover or keyboard focus.",
+    .group = .overlays,
+    .parts = .{.{ "Tooltip", kit.Tooltip }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

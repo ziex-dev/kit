@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Spinner />
+            <kit.Button disabled={true}><kit.Spinner label="Saving" />Saving…</kit.Button>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "Shows that something is loading.",
+    .group = .display,
+    .parts = .{.{ "Spinner", kit.Spinner }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

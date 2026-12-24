@@ -1,0 +1,131 @@
+pub fn Swatches(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.swatches}>
+            {for (themes.options, primaries) |option, primary| (
+                <div class={css.swatch}><i style=`background:{primary}`></i><span>{option.label}</span><code>.{option.value}</code></div>
+            )}
+        </div>
+    );
+}
+
+const primaries: [kit.Theme.names.len]kit.Theme.Color = primaries: {
+    var out: [kit.Theme.names.len]kit.Theme.Color = undefined;
+    for (kit.Theme.names, &out) |name, *color| color.* = @field(kit.Theme, name).light.primary;
+    break :primaries out;
+};
+
+const Token = struct { variable: []const u8, follows: ?[]const u8 };
+
+const tokens: []const Token = tokens: {
+    const info = @typeInfo(kit.Theme.Palette).@"struct";
+    var out: []const Token = &.{};
+    for (info.field_names, info.field_types) |name, T| {
+        const optional = @typeInfo(T) == .optional;
+        out = out ++ .{Token{ .variable = "--" ++ kit.Theme.cssName(name), .follows = if (optional) "--" ++ kit.Theme.cssName(kit.Theme.fallback(name)) else null }};
+    }
+    break :tokens out;
+};
+
+pub fn Tokens(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.table}>
+            <table>
+                <thead><tr><th></th><th>Variable</th><th>Uses</th></tr></thead>
+                <tbody>
+                    {for (tokens) |token| (
+                        <tr>
+                            <td><i class={css.dot} style=`background:var({token.variable})`></i></td>
+                            <td><code>{token.variable}</code></td>
+                            <td>{if (token.follows) |name| (<code>{name}</code>)}</td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+pub fn Classes(allocator: zx.Allocator) zx.Component {
+    return (<p @{allocator} class={css.names}>{for (kit.css.all) |name| (<code>{name}</code>)}</p>);
+}
+
+const IconState = struct { search: ?[]const u8 = null, copied: ?[]const u8 = null, page: usize = 1 };
+const IconStates = zx.States(IconState);
+
+pub fn IconList(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { icons: []const kit.icon.Entry }) !zx.Component {
+    const s: IconStates = hooks.states(IconState);
+    const search = s.search.get() orelse "";
+    var found: std.ArrayList(kit.icon.Entry) = .empty;
+    for (props.icons) |entry| if (std.ascii.findIgnoreCase(entry.name, search) != null) try found.append(allocator, entry);
+    const pager: kit.Pager = .{ .total = found.items.len, .page = s.page.get(), .per_page = 240 };
+    return (
+        <div @{allocator}>
+            <div class="table-tools">
+                <input class="input" type="search" placeholder=`Search {props.icons.len} icons…` aria-label="Search icons" oninput={hooks.bind(onIconSearch, .{s})} />
+            </div>
+            <div class={css.icons}>
+                {for (pager.slice(kit.icon.Entry, found.items)) |entry| (
+                    <button key={entry.name} type="button" class="tooltip" value=`.{entry.name}` aria-label=`Copy .{entry.name}` onclick={hooks.bind(onIconCopy, .{s})}>
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" @escaping={.none}>{entry.markup}</svg>
+                        <span role="tooltip">{if (isCopied(s, entry.name)) "Copied" else entry.name}</span>
+                    </button>
+                )}
+            </div>
+            {if (found.items.len == 0) (<p class="muted">No icon has that in its name.</p>)}
+            <kit.Pagination {pager} one="icon" many="icons" onpage={hooks.bind(onIconPage, .{s})} />
+        </div>
+    );
+}
+
+fn onIconSearch(e: *zx.client.Event, s: IconStates) void {
+    const old = s.search.get();
+    s.search.set(e.value() orelse return);
+    s.page.set(1);
+    if (old) |text| zx.allocator.free(text);
+}
+
+fn onIconCopy(e: *zx.client.Event, s: IconStates) void {
+    const old = s.copied.get();
+    const name = e.value() orelse return;
+    kit.clipboard.write(name);
+    s.copied.set(name);
+    if (old) |text| zx.allocator.free(text);
+}
+
+fn isCopied(s: IconStates, name: []const u8) bool {
+    const copied = s.copied.get() orelse return false;
+    return std.mem.eql(u8, copied[1..], name);
+}
+
+fn onIconPage(e: *zx.client.Event, s: IconStates) void {
+    const value = e.value() orelse return;
+    defer zx.allocator.free(value);
+    s.page.set(std.fmt.parseInt(usize, value, 10) catch return);
+}
+
+const Format = struct { call: []const u8, gives: []const u8 };
+
+pub fn Formats(allocator: zx.Allocator, props: struct { arena: zx.Allocator }) zx.Component {
+    const a = props.arena;
+    const formats: []const Format = &.{
+        .{ .call = "compact(arena, 48200)", .gives = kit.fmt.compact(a, 48200) },
+        .{ .call = "duration(arena, 95)", .gives = kit.fmt.duration(a, 95) },
+        .{ .call = "initials(arena, \"Ada Lovelace\")", .gives = kit.fmt.initials(a, "Ada Lovelace") },
+        .{ .call = "isUnder(\"/docs/forms\", \"/docs\")", .gives = if (kit.fmt.isUnder("/docs/forms", "/docs")) "true" else "false" },
+        .{ .call = "ago(arena, io, timestamp)", .gives = "3h ago" },
+    };
+    return (
+        <div @{allocator} class={css.table}>
+            <table>
+                <thead><tr><th>Call</th><th>Gives</th></tr></thead>
+                <tbody>{for (formats) |format| (<tr><td><code>kit.fmt.{format.call}</code></td><td>{format.gives}</td></tr>)}</tbody>
+            </table>
+        </div>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const themes = @import("themes.zig");
+const css = zx.css(@import("style.zig"));

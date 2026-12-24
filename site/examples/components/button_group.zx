@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="btn-group">
+            <kit.Button>Day</kit.Button>
+            <kit.Button>Week</kit.Button>
+            <kit.Button>Month</kit.Button>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .title = "ButtonGroup",
+    .summary = "A class that joins buttons and inputs into one control.",
+    .group = .forms,
+    .parts = .{},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

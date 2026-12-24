@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Field @allocator={page.arena} label="Role" hint="The options come from an enum.">
+            <kit.Select name="role" options={kit.Option.of(Role)} value="member" />
+        </kit.Field>
+    );
+}
+
+const Role = enum { owner, admin, member, read_only };
+
+pub const meta = .{
+    .summary = "A native select, with options from a list or an enum.",
+    .group = .forms,
+    .parts = .{ .{ "Select", kit.Select }, .{ "Option", kit.Option } },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

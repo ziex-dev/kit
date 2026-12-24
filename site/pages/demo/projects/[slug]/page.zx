@@ -1,0 +1,104 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const a = page.arena;
+    const project = projects.find(page.request.params.get("slug") orelse "") orelse {
+        page.response.setStatus(.not_found);
+        return (<Missing @allocator={a} />);
+    };
+    const tab = std.meta.stringToEnum(Tab, page.request.query.get("tab") orelse "") orelse .overview;
+    const crumbs: []const kit.shell.Crumb = &.{ .{ .label = "Projects", .href = "/demo/projects" }, .{ .label = project.name } };
+    return (
+        <fragment @allocator={a}>
+            <kit.PageHeader title={project.name} description=`Owned by {project.owner}` {crumbs}>
+                <kit.Badge variant={project.status.badge()} dot={true}>{project.status.label()}</kit.Badge>
+            </kit.PageHeader>
+            <kit.Tabs tabs={try tabsOf(a, project, tab)} />
+            {switch (tab) {
+                .overview => (<Overview {project} />),
+                .deployments => (<Deployments {project} />),
+                .settings => (<Settings {project} />),
+            }}
+        </fragment>
+    );
+}
+
+fn Missing(allocator: zx.Allocator) zx.Component {
+    return (
+        <kit.Empty @{allocator} title="Project not found" text="It may have been deleted.">
+            <kit.Button href="/demo/projects">All projects</kit.Button>
+        </kit.Empty>
+    );
+}
+
+const Tab = enum { overview, deployments, settings };
+
+fn tabsOf(arena: zx.Allocator, project: Project, active: Tab) ![]const kit.tabs.Tab {
+    const base = try arena.print("/demo/projects/{s}", .{project.slug});
+    return arena.dupe(kit.tabs.Tab, &.{
+        .{ .label = "Overview", .href = base, .active = active == .overview },
+        .{ .label = "Deployments", .href = try arena.print("{s}?tab=deployments", .{base}), .active = active == .deployments, .count = project.deploys },
+        .{ .label = "Settings", .href = try arena.print("{s}?tab=settings", .{base}), .active = active == .settings },
+    });
+}
+
+fn Overview(allocator: zx.Allocator, props: struct { project: Project }) zx.Component {
+    const project = props.project;
+    return (
+        <fragment @{allocator}>
+            <div class={css.demo}>
+                <kit.Metric label="Deploys" value={kit.fmt.compact(allocator, project.deploys)} />
+                <kit.Metric label="This week" value={kit.fmt.compact(allocator, sum(&project.week))} chart={kit.chart.bars(allocator, &project.week, &.{})} />
+                <kit.Metric label="Quota used" value=`{project.quota_percent}%` />
+            </div>
+            <kit.Card title="Monthly quota" description=`{project.quota_percent}% of the build minutes are used.`>
+                <kit.Progress percent={project.quota_percent} label="Monthly quota" />
+            </kit.Card>
+        </fragment>
+    );
+}
+
+fn Deployments(allocator: zx.Allocator, props: struct { project: Project }) zx.Component {
+    const deployments = props.project.deployments();
+    if (deployments.len == 0) return (<kit.Empty @{allocator} title="No deployments yet" text="This project is still a draft." />);
+    return (
+        <kit.Card @{allocator} title="Latest deployments">
+            {for (deployments) |deployment| (
+                <p class={css.people}>
+                    <kit.Avatar name={deployment.author} />
+                    {deployment.message}
+                    <kit.Badge>{kit.fmt.duration(allocator, deployment.seconds)}</kit.Badge>
+                </p>
+            )}
+        </kit.Card>
+    );
+}
+
+fn Settings(allocator: zx.Allocator, props: struct { project: Project }) zx.Component {
+    return (
+        <kit.Card @{allocator} title="Delete this project" description="Its deployments and settings go with it." actions={(<kit.Button danger={true} opens="delete-project"><kit.Icon name={.trash_2} />Delete</kit.Button>)}>
+            <kit.Dialog id="delete-project" title=`Delete {props.project.name}?` description="This can't be undone." modal={true}>
+                <form class="dialog-foot" action={deleteProject}>
+                    <kit.Button closes="delete-project">Cancel</kit.Button>
+                    <kit.Button variant={.primary} danger={true} type={.submit}>Delete</kit.Button>
+                </form>
+            </kit.Dialog>
+        </kit.Card>
+    );
+}
+
+pub fn deleteProject(ctx: *zx.server.Action) void {
+    kit.Flash.set(ctx.response, ctx.arena, "Confirmed. The demo doesn't delete projects.");
+    ctx.response.redirect("/demo/projects", .see_other);
+}
+
+fn sum(values: []const i64) i64 {
+    var total: i64 = 0;
+    for (values) |value| total += value;
+    return total;
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const projects = @import("../../../../projects.zig");
+const Project = projects.Project;
+const css = zx.css(@import("../../../../style.zig"));

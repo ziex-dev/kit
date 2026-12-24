@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Avatar name="Ada Lovelace" size={.xs} />
+            <kit.Avatar name="Grace Hopper" />
+            <kit.Avatar name="Alan Turing" size={.md} />
+            <kit.Avatar name="Ziex Kit" size={.lg} square={true} />
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A picture, or initials when there is none.",
+    .group = .display,
+    .parts = .{.{ "Avatar", kit.Avatar }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

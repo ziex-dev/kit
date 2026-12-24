@@ -1,0 +1,46 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const by_code = page.request.query.get("code") != null;
+    return (
+        <kit.auth.Page
+            @allocator={page.arena}
+            title={if (by_code) "Check your email" else "Sign in"}
+            description={if (by_code) "Enter 123456." else "Use ada@example.com and any password."}
+            brand={(<a href="/">Ziex Kit</a>)}
+            flash={kit.Flash.fromQuery(page.request.query, kit.auth.messages) orelse kit.Flash.take(page)}
+        >
+            <kit.auth.SignIn empty="">
+                {if (by_code) (<CodeForm @client />) else (<LoginForm @client />)}
+            </kit.auth.SignIn>
+        </kit.auth.Page>
+    );
+}
+
+pub fn LoginForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const action = hooks.action(onLogin, .{reply}, .{});
+    return (<kit.auth.PasswordForm @{allocator} {action} reply={reply.get()} forgot_href="/login?code" />);
+}
+
+pub fn CodeForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const action = hooks.action(onCode, .{reply}, .{});
+    return (<kit.auth.CodeForm @{allocator} {action} reply={reply.get()} />);
+}
+
+pub fn onLogin(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { email: []const u8 = "", password: []const u8 = "" });
+    if (!std.mem.eql(u8, input.email, "ada@example.com")) return kit.Reply.fail(ctx, reply, "Invalid email or password.");
+    kit.Reply.goTo(ctx, reply, "/demo", null);
+}
+
+pub fn onCode(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { code: []const u8 = "" });
+    if (!std.mem.eql(u8, input.code, "123456")) return kit.Reply.fail(ctx, reply, "That code isn't right.");
+    kit.Reply.goTo(ctx, reply, "/demo", null);
+}
+
+pub const options: zx.Page.Options = .{ .rendering = .request };
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

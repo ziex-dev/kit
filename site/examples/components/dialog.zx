@@ -1,0 +1,34 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Button opens="edit-profile">Edit profile</kit.Button>
+            <kit.Dialog id="edit-profile" title="Edit profile" description="Your team sees this name.">
+                <form class="form" method="dialog">
+                    <kit.Field label="Name"><input class="input" name="name" value="Ada Lovelace" /></kit.Field>
+                    <kit.Button variant={.primary} type={.submit}>Save</kit.Button>
+                </form>
+            </kit.Dialog>
+            <kit.Button danger={true} opens="delete-project">Delete project</kit.Button>
+            <kit.Dialog
+                id="delete-project"
+                title="Delete this project?"
+                description="This can't be undone."
+                modal={true}
+                footer={(<><kit.Button closes="delete-project">Cancel</kit.Button><kit.Button variant={.primary} danger={true} closes="delete-project">Delete</kit.Button></>)}
+            ></kit.Dialog>
+            <kit.Button opens="filters">Open a sheet</kit.Button>
+            <kit.Dialog id="filters" title="Filters" side={.right}>
+                <kit.Checkbox name="mine" label="Only mine" />
+            </kit.Dialog>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A window over the page, in the center or from a side.",
+    .group = .overlays,
+    .parts = .{.{ "Dialog", kit.Dialog }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

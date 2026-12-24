@@ -1,0 +1,39 @@
+pub const Tab = struct {
+    label: []const u8,
+    href: []const u8,
+    active: bool = false,
+    count: ?i64 = null,
+};
+
+pub fn Tabs(allocator: zx.Allocator, props: struct { tabs: []const Tab, label: []const u8 = "Sections" }) zx.Component {
+    return (
+        <nav @{allocator} class={css.class("tabs")} aria-label={props.label}>
+            {for (props.tabs) |tab| (
+                <a class={if (tab.active) css.class("tab is-active") else css.class("tab")} href={tab.href}>
+                    {tab.label}
+                    {if (tab.count) |count| (<span class={css.class("tab-count")}>{count}</span>)}
+                </a>
+            )}
+        </nav>
+    );
+}
+
+pub fn fromEnum(arena: std.mem.Allocator, comptime base: []const u8, active: anytype, counts: anytype) ![]const Tab {
+    const names = comptime std.meta.fieldNames(@TypeOf(active));
+    const tabs = try arena.alloc(Tab, names.len);
+    inline for (names, tabs) |name, *tab| tab.* = .{
+        .label = comptime capitalized(name),
+        .href = base ++ name,
+        .active = std.mem.eql(u8, @tagName(active), name),
+        .count = @field(counts, name),
+    };
+    return tabs;
+}
+
+fn capitalized(comptime name: []const u8) []const u8 {
+    return std.fmt.comptimePrint("{c}{s}", .{ std.ascii.toUpper(name[0]), name[1..] });
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");

@@ -1,0 +1,10 @@
+pub fn Spinner(props: struct { label: []const u8 = "Loading" }) zx.Component {
+    return (<span class={css.class("spinner")} role="status" aria-label={props.label}></span>);
+}
+
+pub fn Skeleton(allocator: zx.Allocator, props: struct { width: []const u8 = "100%", height: []const u8 = "16px" }) zx.Component {
+    return (<span @{allocator} class={css.class("skeleton")} style=`width:{props.width};height:{props.height}` aria-hidden="true"></span>);
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

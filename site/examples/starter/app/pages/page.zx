@@ -1,0 +1,13 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <kit.Card @allocator={page.arena} title="Hello">
+            <kit.Button variant={.primary} href="/docs">
+                <kit.Icon name={.book_open} />
+                Read the docs
+            </kit.Button>
+        </kit.Card>
+    );
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

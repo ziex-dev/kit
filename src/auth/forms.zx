@@ -1,0 +1,56 @@
+pub fn PasswordForm(allocator: zx.Allocator, props: struct {
+    action: zx.ActionHandle,
+    reply: Reply,
+    next: []const u8 = "",
+    email_label: []const u8 = "Email",
+    placeholder: []const u8 = "you@example.com",
+    forgot_href: []const u8 = "",
+    submit: []const u8 = "Sign in",
+    pending: []const u8 = "Signing in…",
+}) zx.Component {
+    const busy = props.action.pending or props.reply.isLeaving();
+    return (
+        <form @{allocator} class={css.class("form")} action={props.action}>
+            <ReplyAlert reply={props.reply} />
+            <input type="hidden" name="next" value={props.next} />
+            <Field label={props.email_label}>
+                <input class={css.class("input")} type="email" name="email" autocomplete="username" spellcheck="false" autocapitalize="off" autofocus required placeholder={props.placeholder} readonly={busy} />
+            </Field>
+            <Field label="Password">
+                <input class={css.class("input")} type="password" name="password" autocomplete="current-password" required readonly={busy} />
+            </Field>
+            <button class={css.class("btn btn-lg btn-primary")} type="submit" disabled={busy}>{if (busy) props.pending else props.submit}</button>
+            {if (props.forgot_href.len > 0) (<a class={css.class("auth-link")} href={props.forgot_href}>Forgot password?</a>)}
+        </form>
+    );
+}
+
+pub fn EmailForm(allocator: zx.Allocator, props: struct {
+    action: zx.ActionHandle,
+    reply: Reply,
+    next: []const u8 = "",
+    email: []const u8 = "",
+    label: []const u8 = "Email",
+    placeholder: []const u8 = "you@example.com",
+    submit: []const u8 = "Email me a sign-in code",
+    pending: []const u8 = "Sending…",
+}, children: zx.Component) zx.Component {
+    const busy = props.action.pending or props.reply.isLeaving();
+    return (
+        <form @{allocator} class={css.class("form")} action={props.action}>
+            {children}
+            <input type="hidden" name="next" value={props.next} />
+            <Field label={props.label}>
+                <input class={css.class("input")} type="email" name="email" autocomplete="email" autofocus required placeholder={props.placeholder} value={props.email} readonly={busy} />
+            </Field>
+            <ReplyAlert reply={props.reply} />
+            <button class={css.class("btn btn-lg btn-primary")} type="submit" disabled={busy}>{if (busy) props.pending else props.submit}</button>
+        </form>
+    );
+}
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Reply = @import("../Reply.zig");
+const ReplyAlert = @import("../alert.zx").ReplyAlert;
+const Field = @import("../field.zx").Field;

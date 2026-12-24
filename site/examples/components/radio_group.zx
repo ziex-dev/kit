@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.RadioGroup @allocator={page.arena} label="Plan" name="plan" value="pro" options={plans} />);
+}
+
+const plans: []const kit.Option = &.{
+    .{ .value = "free", .label = "Free", .hint = "One project." },
+    .{ .value = "pro", .label = "Pro", .hint = "Unlimited projects." },
+    .{ .value = "team", .label = "Team", .hint = "Not available yet.", .disabled = true },
+};
+
+pub const meta = .{
+    .summary = "One choice out of a few.",
+    .group = .forms,
+    .parts = .{.{ "RadioGroup", kit.RadioGroup }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

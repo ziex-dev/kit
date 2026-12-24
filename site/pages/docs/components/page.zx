@@ -1,0 +1,35 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <h1>Components</h1>
+            <p>Each page has an example, its code and its props.</p>
+            {for (std.enums.values(components.Group)) |group| (
+                <>
+                    <h2>{docs.titleOf(group)}</h2>
+                    <div class={css.cards}>
+                        {for (docs.entriesOf(group)) |entry| (
+                            <a class={css.tile} href={entry.href}><strong>{entry.title}</strong><span>{entry.summary}</span></a>
+                        )}
+                    </div>
+                </>
+            )}
+            <h2>Dashboard shell</h2>
+            <p>A sidebar and a top bar around your pages. See the <a href="/demo">demo</a>.</p>
+            <Code file={comptime code.decls("demo.zx", &.{ "Layout", "Navigation" })} />
+            <Props rows={comptime props.rowsOf(kit.Shell)} />
+            <p><code>kit.shell.NavSection</code> and <code>kit.shell.NavLink</code> fill the sidebar:</p>
+            <Props rows={comptime props.rowsOf(kit.shell.NavLink)} />
+        </fragment>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../../components.zx");
+const props = @import("../../../props.zx");
+const Props = props.Props;
+const docs = @import("../layout.zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+const css = zx.css(@import("../../../style.zig"));

@@ -1,0 +1,18 @@
+pub fn List(page: zx.Page, projects: []const []const u8) zx.Component {
+    const pager: kit.Pager = .init(page.request, projects.len, .{ .per_page = 20 });
+    return (
+        <fragment @allocator={page.arena}>
+            {for (pager.slice([]const u8, projects)) |project| (<p>{project}</p>)}
+            <kit.Pagination {pager} one="project" many="projects" />
+        </fragment>
+    );
+}
+
+pub fn Builds(page: zx.Page) zx.Component {
+    const totals: []const i64 = &.{ 3, 5, 2, 8 };
+    const failed: []const i64 = &.{ 0, 1, 0, 2 };
+    return (<kit.Metric @allocator={page.arena} label="Builds" value="18" chart={kit.chart.bars(page.arena, totals, failed)} />);
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

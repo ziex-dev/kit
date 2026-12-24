@@ -1,0 +1,44 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<LinkedPeople.Component @allocator={page.arena} data={try LinkedPeople.read(page)} />);
+}
+
+const LinkedPeople = People.Server(findPeople, .{ .per_page = 3, .reload = true });
+
+fn findPeople(ctx: kit.table.Context, view: People.View) !People.Found {
+    return People.find(ctx.arena, people, view);
+}
+
+const Role = enum { owner, admin, member };
+const Person = struct { name: []const u8, role: Role, commits: u32 };
+
+const People = kit.Table(Person, .{
+    .columns = &.{
+        .{ .field = .name },
+        .{ .field = .role, .filter = true },
+        .{ .field = .commits },
+    },
+    .one = "person",
+    .many = "people",
+});
+
+const people: []const Person = &.{
+    .{ .name = "Ada Lovelace", .role = .owner, .commits = 912 },
+    .{ .name = "Grace Hopper", .role = .admin, .commits = 640 },
+    .{ .name = "Alan Turing", .role = .member, .commits = 385 },
+    .{ .name = "Katherine Johnson", .role = .admin, .commits = 271 },
+    .{ .name = "Edsger Dijkstra", .role = .member, .commits = 158 },
+    .{ .name = "Radia Perlman", .role = .member, .commits = 530 },
+    .{ .name = "Barbara Liskov", .role = .admin, .commits = 447 },
+    .{ .name = "Margaret Hamilton", .role = .member, .commits = 806 },
+};
+
+pub const meta = .{
+    .live = true,
+    .title = "Table: links",
+    .summary = "A server table that uses links, so it works without JavaScript.",
+    .group = .data,
+    .parts = .{.{ "Table.Server", kit.table.ServerOptions }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

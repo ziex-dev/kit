@@ -1,0 +1,24 @@
+pub fn Select(allocator: zx.Allocator, props: struct {
+    name: []const u8,
+    options: []const Option,
+    value: []const u8 = "",
+    placeholder: []const u8 = "",
+    label: ?[]const u8 = null,
+    disabled: bool = false,
+    required: bool = false,
+    onchange: ?zx.EventHandler = null,
+}) zx.Component {
+    return (
+        <select @{allocator} class={css.class("select")} name={props.name} aria-label={props.label} disabled={props.disabled} required={props.required} onchange={props.onchange}>
+            {if (props.placeholder.len > 0) (<option value="" selected={props.value.len == 0}>{props.placeholder}</option>)}
+            {for (props.options) |option| (
+                <option value={option.value} selected={std.mem.eql(u8, option.value, props.value)} disabled={option.disabled}>{option.label}</option>
+            )}
+        </select>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const Option = @import("Option.zig");

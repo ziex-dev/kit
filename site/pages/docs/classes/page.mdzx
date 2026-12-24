@@ -1,0 +1,24 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+const Classes = @import("../../../reference.zx").Classes;
+---
+
+# Classes and prefix
+
+You can use the kit's classes on your own markup:
+
+<Code file={comptime code.decls("guides/classes.zx", &.{"NameField"})} />
+
+## Add a prefix
+
+If a name clashes with one of yours, pass a prefix to `kit.init`, as in [Get started](/docs). With `ui-`, `.btn` becomes `.ui-btn` and `--primary` becomes `--ui-primary`. State classes such as `is-active` stay the same.
+
+Without a prefix, the kit also sets `box-sizing: border-box` on every element.
+
+## All classes
+
+They are defined in `src/style.zig`:
+
+<Classes />

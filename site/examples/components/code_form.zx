@@ -1,0 +1,25 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<SignInForm @allocator={page.arena} @client />);
+}
+
+pub fn SignInForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const action = hooks.action(onCode, .{reply}, .{});
+    return (<kit.auth.CodeForm @{allocator} {action} reply={reply.get()} />);
+}
+
+pub fn onCode(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { code: []const u8 = "" });
+    if (input.code.len != 6) return kit.Reply.fail(ctx, reply, "The code has 6 digits.");
+    kit.Reply.ok(ctx, reply, "This is where you would sign in.");
+}
+
+pub const meta = .{
+    .live = true,
+    .summary = "Asks for the code from the email.",
+    .group = .sign_in,
+    .parts = .{.{ "auth.CodeForm", kit.auth.CodeForm }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

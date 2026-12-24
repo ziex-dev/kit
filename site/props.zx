@@ -1,0 +1,101 @@
+pub const Row = struct { name: []const u8, type: []const u8, default: ?[]const u8 };
+
+pub fn Props(allocator: zx.Allocator, props: struct { rows: []const Row }) zx.Component {
+    return (
+        <div @{allocator} class={css.table}>
+            <table>
+                <thead><tr><th>Prop</th><th>Type</th><th>Default</th></tr></thead>
+                <tbody>
+                    {for (props.rows) |row| (
+                        <tr>
+                            <td><code>{row.name}</code></td>
+                            <td><code>{row.type}</code></td>
+                            <td>{if (row.default) |default| (<code>{default}</code>) else (<span class="muted">Required</span>)}</td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+pub fn rowsOf(comptime component: anytype) []const Row {
+    comptime {
+        @setEvalBranchQuota(100_000);
+        if (@TypeOf(component) == type) return fieldsOf(component);
+        var rows: []const Row = &.{};
+        for (@typeInfo(@TypeOf(component)).@"fn".param_types) |param| {
+            const T = param.?;
+            if (T == zx.Component) rows = rows ++ .{Row{ .name = "children", .type = "markup", .default = "none" }};
+            if (T == zx.Component or T == zx.Allocator or @typeInfo(T) != .@"struct") continue;
+            rows = rows ++ fieldsOf(T);
+        }
+        return rows;
+    }
+}
+
+fn fieldsOf(comptime T: type) []const Row {
+    const info = @typeInfo(T).@"struct";
+    var rows: []const Row = &.{};
+    for (info.field_names, info.field_types, info.field_attrs) |name, Field, attr| {
+        const default = attr.defaultValue(Field);
+        rows = rows ++ .{Row{
+            .name = name,
+            .type = typeName(Field),
+            .default = if (default) |value| valueName(Field, value) else null,
+        }};
+    }
+    return rows;
+}
+
+fn typeName(comptime T: type) []const u8 {
+    if (T == []const u8) return "[]const u8";
+    if (T == zx.Component or T == zx.Component.Slot) return "markup";
+    return switch (@typeInfo(T)) {
+        .optional => |optional| "?" ++ typeName(optional.child),
+        .pointer => |pointer| "[]const " ++ typeName(pointer.child),
+        .@"enum" => |info| names: {
+            var out: []const u8 = "";
+            for (info.field_names, 0..) |name, i| out = out ++ (if (i == 0) "." else " | .") ++ name;
+            break :names out;
+        },
+        .enum_literal => ".icon_name",
+        .@"struct" => lastPart(@typeName(T)),
+        else => @typeName(T),
+    };
+}
+
+fn lastPart(comptime name: []const u8) []const u8 {
+    const start = if (std.mem.lastIndexOfScalar(u8, name, '.')) |i| i + 1 else 0;
+    return name[start..];
+}
+
+fn valueName(comptime T: type, comptime value: T) []const u8 {
+    if (T == []const u8) return "\"" ++ value ++ "\"";
+    return switch (@typeInfo(T)) {
+        .optional => if (value == null) "null" else "set",
+        .bool => if (value) "true" else "false",
+        .int, .comptime_int => std.fmt.comptimePrint("{d}", .{value}),
+        .@"enum" => "." ++ @tagName(value),
+        else => ".{}",
+    };
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = zx.css(@import("style.zig"));
+
+test rowsOf {
+    const Example = struct {
+        fn component(_: zx.Allocator, _: struct { label: []const u8, size: enum { sm, md } = .md, note: ?[]const u8 = null }, _: zx.Component) zx.Component {
+            return .none;
+        }
+    };
+    const rows = comptime rowsOf(Example.component);
+    try std.testing.expectEqual(4, rows.len);
+    try std.testing.expectEqual(null, rows[0].default);
+    try std.testing.expectEqualStrings(".sm | .md", rows[1].type);
+    try std.testing.expectEqualStrings(".md", rows[1].default.?);
+    try std.testing.expectEqualStrings("null", rows[2].default.?);
+    try std.testing.expectEqualStrings("children", rows[3].name);
+}

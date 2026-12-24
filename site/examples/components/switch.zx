@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="choices">
+            <kit.Switch name="deploys" label="Deploy previews" hint="One for each pull request." checked={true} />
+            <kit.Switch name="emails" label="Email me when a build fails" />
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "Turns one setting on or off.",
+    .group = .forms,
+    .parts = .{.{ "Switch", kit.Switch }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

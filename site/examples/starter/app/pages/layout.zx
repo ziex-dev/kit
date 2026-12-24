@@ -1,0 +1,16 @@
+pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <html @allocator={page.arena} lang="en">
+            <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <title>Acme</title>
+                <kit.Styles theme={kit.Theme.slate.css()} />
+                <link rel="stylesheet" href="/assets/theme.css" />
+            </head>
+            <body class="ui-body">{children}</body>
+        </html>
+    );
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -1,0 +1,37 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+const Swatches = @import("../../../reference.zx").Swatches;
+const Tokens = @import("../../../reference.zx").Tokens;
+---
+
+# Themes
+
+A theme sets the colors, corner radius and fonts as CSS variables. Pick one at the top of this page to try it. Dark mode follows the system.
+
+## Built-in themes
+
+Most are based on [shadcn/ui](https://ui.shadcn.com), and ZSF on [ziglang.org](https://ziglang.org). Set one in the [root layout](/docs):
+
+<Swatches />
+
+To let people choose, list `kit.Theme.names` and look one up with `kit.Theme.cssOf`.
+
+## Change it with CSS
+
+Set what should change in a stylesheet linked after `kit.Styles`. This app uses the prefix `ui-`:
+
+<Code file={comptime code.file("starter/app/assets/theme.css")} />
+
+## Change it in Zig
+
+A theme is a Zig value, which emails can use too:
+
+<Code file={comptime code.file("guides/theme.zig")} />
+
+## Variables
+
+A variable that isn't set uses another one:
+
+<Tokens />

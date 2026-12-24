@@ -1,0 +1,142 @@
+pub fn Combobox(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct {
+    name: []const u8,
+    label: []const u8,
+    options: []const Option,
+    value: []const u8 = "",
+    placeholder: []const u8 = "Search…",
+    empty: []const u8 = "Nothing found.",
+}) !zx.Component {
+    const initial = indexOf(props.options, props.value);
+    const s: States = hooks.states(State);
+    const picked = if (s.touched.get()) s.picked.get() else initial;
+    const text = if (s.typed.get()) |typed| typed else if (picked) |i| props.options[i].label else "";
+    const matches = try find(allocator, props.options, s.typed.get() orelse "");
+    const list = try allocator.print("{s}-options", .{props.name});
+    const active = @min(s.active.get(), matches.len -| 1);
+    const open = s.open.get();
+    return (
+        <div @{allocator} class={css.class("combobox")}>
+            <input type="hidden" name={props.name} value={if (picked) |i| props.options[i].value else ""} />
+            <input
+                class={css.class("input")}
+                type="text"
+                role="combobox"
+                autocomplete="off"
+                aria-label={props.label}
+                aria-expanded={if (open) "true" else "false"}
+                aria-controls={list}
+                aria-activedescendant={if (open and matches.len > 0) try allocator.print("{s}-{d}", .{ list, matches[active] }) else null}
+                placeholder={props.placeholder}
+                value={try allocator.dupe(u8, text)}
+                onfocus={hooks.bind(onFocus, .{s})}
+                onblur={hooks.bind(onBlur, .{s})}
+                oninput={hooks.bind(onInput, .{s})}
+                onkeydown={hooks.bind(onKey, .{ s, props.options })}
+            />
+            {if (open) (
+                <ul id={list} role="listbox" aria-label={props.label}>
+                    {for (matches, 0..) |match, i| (
+                        <li
+                            id=`{list}-{match}`
+                            role="option"
+                            class={if (i == active) "is-active" else ""}
+                            aria-selected={if (picked == match) "true" else "false"}
+                            onmousedown={hooks.bind(onPick, .{ s, match })}
+                        >{props.options[match].label}</li>
+                    )}
+                    {if (matches.len == 0) (<li>{props.empty}</li>)}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+const State = struct {
+    open: bool = false,
+    active: usize = 0,
+    typed: ?[]const u8 = null,
+    picked: ?usize = null,
+    touched: bool = false,
+};
+const States = zx.States(State);
+
+fn onFocus(s: States) void {
+    s.open.set(true);
+}
+
+fn onBlur(s: States) void {
+    setTyped(s, null);
+    s.open.set(false);
+}
+
+fn onInput(e: *zx.client.Event, s: States) void {
+    setTyped(s, e.value() orelse return);
+    s.active.set(0);
+    s.open.set(true);
+}
+
+fn onKey(e: zx.client.Event.Keyboard, s: States, options: []const Option) void {
+    const Key = enum { ArrowDown, ArrowUp, Enter, Escape };
+    const key = std.meta.stringToEnum(Key, e.dom.key) orelse return;
+    const matches = find(zx.allocator, options, s.typed.get() orelse "") catch return;
+    defer zx.allocator.free(matches);
+    const active = @min(s.active.get(), matches.len -| 1);
+    if (!s.open.get() and key != .ArrowDown) return;
+    e.preventDefault();
+    switch (key) {
+        .ArrowDown => {
+            if (s.open.get()) s.active.set(@min(active + 1, matches.len -| 1));
+            s.open.set(true);
+        },
+        .ArrowUp => s.active.set(active -| 1),
+        .Enter => if (matches.len > 0) pick(s, matches[active]),
+        .Escape => s.open.set(false),
+    }
+}
+
+fn onPick(e: *zx.client.Event, s: States, option: usize) void {
+    e.preventDefault();
+    pick(s, option);
+}
+
+fn pick(s: States, option: usize) void {
+    setTyped(s, null);
+    s.touched.set(true);
+    s.picked.set(option);
+    s.open.set(false);
+}
+
+fn setTyped(s: States, text: ?[]const u8) void {
+    const old = s.typed.get();
+    s.typed.set(text);
+    if (old) |bytes| zx.allocator.free(bytes);
+}
+
+fn indexOf(options: []const Option, value: []const u8) ?usize {
+    if (value.len == 0) return null;
+    for (options, 0..) |option, i| if (std.mem.eql(u8, option.value, value)) return i;
+    return null;
+}
+
+fn find(allocator: std.mem.Allocator, options: []const Option, text: []const u8) ![]const usize {
+    var out: std.ArrayList(usize) = .empty;
+    errdefer out.deinit(allocator);
+    for (options, 0..) |option, i| {
+        if (option.disabled or std.ascii.findIgnoreCase(option.label, text) == null) continue;
+        try out.append(allocator, i);
+    }
+    return out.toOwnedSlice(allocator);
+}
+
+test find {
+    const options: []const Option = &.{ .{ .value = "de", .label = "Germany" }, .{ .value = "ng", .label = "Nigeria" }, .{ .value = "no", .label = "Norway", .disabled = true } };
+    const found = try find(std.testing.allocator, options, "GER");
+    defer std.testing.allocator.free(found);
+    try std.testing.expectEqualSlices(usize, &.{ 0, 1 }, found);
+    try std.testing.expectEqual(1, indexOf(options, "ng"));
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const Option = @import("Option.zig");

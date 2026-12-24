@@ -1,0 +1,40 @@
+pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <kit.Shell
+            @allocator={page.arena}
+            collapsed={kit.shell.isCollapsed(page.request)}
+            brand={(<a href="/"><kit.Icon name={.blocks} /><span>Ziex Kit</span></a>)}
+            nav={(<Navigation path={page.request.pathname} />)}
+            foot={(<kit.shell.NavLink href="/docs" label="Back to the docs" icon={(<kit.Icon name={.arrow_left} />)} />)}
+            topbar={(<div class="topbar-end"><ThemePicker @client /></div>)}
+        >
+            {children}
+        </kit.Shell>
+    );
+}
+
+fn Navigation(allocator: zx.Allocator, props: struct { path: []const u8 }) zx.Component {
+    const path = props.path;
+    return (
+        <fragment @{allocator}>
+            <kit.shell.NavSection label="Workspace" />
+            <kit.shell.NavLink href="/demo" label="Overview" icon={(<kit.Icon name={.layout_grid} />)} active={std.mem.eql(u8, path, "/demo")} />
+            <kit.shell.NavLink href="/demo/projects" label="Projects" icon={(<kit.Icon name={.folder} />)} active={kit.fmt.isUnder(path, "/demo/projects")} />
+            <kit.shell.NavLink href="/demo/settings" label="Settings" icon={(<kit.Icon name={.settings} />)} active={kit.fmt.isUnder(path, "/demo/settings")} />
+            <kit.shell.NavSection label="Outside the shell" />
+            <kit.shell.NavLink href="/login" label="Sign in page" icon={(<kit.Icon name={.key} />)} />
+        </fragment>
+    );
+}
+
+pub const ThemePicker = header.ThemePicker;
+
+pub const options: zx.Layout.Options = .{
+    .navigation = .segment,
+    .rendering = .request,
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const header = @import("../../header.zx");

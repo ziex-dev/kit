@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Icon name={.heart} />
+            <kit.Icon name={.settings} />
+            <kit.Icon name={.calendar_check} />
+            <kit.Icon name={.git_branch} />
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "An icon by name.",
+    .group = .display,
+    .parts = .{.{ "Icon", kit.Icon }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

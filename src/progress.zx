@@ -1,0 +1,12 @@
+pub fn Progress(allocator: zx.Allocator, props: struct { percent: i64, label: []const u8 = "Progress" }) zx.Component {
+    const percent = std.math.clamp(props.percent, 0, 100);
+    return (
+        <div @{allocator} class={css.class("progress")} role="progressbar" aria-label={props.label} aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100">
+            <span style=`width:{percent}%`></span>
+        </div>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");

@@ -1,0 +1,14 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<PrintButton @allocator={page.arena} @client label="Print this page" />);
+}
+
+pub const PrintButton = kit.PrintButton;
+
+pub const meta = .{
+    .summary = "Opens the print dialog.",
+    .group = .forms,
+    .parts = .{.{ "PrintButton", kit.PrintButton }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

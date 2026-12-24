@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    const asked = page.request.query.get("toast") != null;
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Button href="?toast=1">Show a toast</kit.Button>
+            <kit.Toast flash={if (asked) kit.Flash{ .kind = .ok, .text = "Project saved." } else null} />
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .live = true,
+    .summary = "A flash message in the corner that disappears by itself.",
+    .group = .overlays,
+    .parts = .{.{ "Toast", kit.Toast }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

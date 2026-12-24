@@ -1,0 +1,14 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<CopyButton @allocator={page.arena} @client value="zig build dev" />);
+}
+
+pub const CopyButton = kit.CopyButton;
+
+pub const meta = .{
+    .summary = "Copies its value to the clipboard.",
+    .group = .forms,
+    .parts = .{.{ "CopyButton", kit.CopyButton }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

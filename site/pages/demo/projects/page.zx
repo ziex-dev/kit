@@ -1,0 +1,88 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.PageHeader title="Projects" description="Search, sort and page through them on the server.">
+                <kit.Button variant={.primary} opens="new-project"><kit.Icon name={.plus} />New project</kit.Button>
+            </kit.PageHeader>
+            <kit.Card><ProjectTable @client data={try LiveProjects.read(page)} /></kit.Card>
+            <kit.Dialog id="new-project" title="New project" description="The demo checks the form but doesn't save anything.">
+                <NewProject @client />
+            </kit.Dialog>
+            <kit.Toast flash={kit.Flash.take(page)} />
+        </fragment>
+    );
+}
+
+pub fn NewProject(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const create = hooks.action(createProject, .{reply}, .{});
+    return (
+        <form @{allocator} class="form" action={create}>
+            <kit.ReplyAlert reply={reply.get()} />
+            <kit.Field label="Name" hint="Two characters or more. Atlas is taken."><input class="input" name="name" required /></kit.Field>
+            <kit.Field label="Region"><kit.Select name="region" options={regions} /></kit.Field>
+            <kit.Button variant={.primary} type={.submit} pending={create.pending or reply.get().isLeaving()}>Create project</kit.Button>
+        </form>
+    );
+}
+
+pub fn createProject(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { name: []const u8 = "" });
+    const name = std.mem.trim(u8, input.name, " ");
+    if (name.len < 2) return kit.Reply.fail(ctx, reply, "Enter at least two characters.");
+    if (projects.isTaken(name)) return kit.Reply.fail(ctx, reply, "A project with that name already exists.");
+    kit.Reply.goTo(ctx, reply, "/demo/projects", "Looks good. The demo doesn't save new projects.");
+}
+
+const LiveProjects = Projects.Server(findProjects, .{ .per_page = 5 });
+pub const ProjectTable = LiveProjects.Component;
+pub const updateProjects = LiveProjects.update;
+
+fn findProjects(ctx: kit.table.Context, view: Projects.View) !Projects.Found {
+    return Projects.find(ctx.arena, projects.all, view);
+}
+
+const Projects = kit.Table(Project, .{
+    .columns = &.{
+        .{ .field = .name, .cell = Name },
+        .{ .field = .status, .filter = true, .cell = Status },
+        .{ .field = .owner },
+        .{ .field = .deploys },
+        .{ .field = .slug, .label = "Actions", .sort = false, .search = false, .cell = Actions },
+    },
+    .search = "Search projects…",
+    .empty = "No project matches.",
+    .one = "project",
+    .many = "projects",
+});
+
+fn Name(allocator: zx.Allocator, project: Project) zx.Component {
+    return (<a @{allocator} href=`/demo/projects/{project.slug}`>{project.name}</a>);
+}
+
+fn Status(allocator: zx.Allocator, project: Project) zx.Component {
+    return (<kit.Badge @{allocator} variant={project.status.badge()} dot={true}>{project.status.label()}</kit.Badge>);
+}
+
+fn Actions(allocator: zx.Allocator, project: Project) zx.Component {
+    const href = allocator.print("/demo/projects/{s}", .{project.slug}) catch "/demo/projects";
+    const id = allocator.print("actions-{s}", .{project.slug}) catch "actions";
+    return (
+        <fragment @{allocator}>
+            <kit.Button variant={.ghost} size={.icon} toggles={id} title=`Actions for {project.name}`><kit.Icon name={.ellipsis} /></kit.Button>
+            <kit.Popover {id} label="Actions">
+                <a class="menu-item" {href}><kit.Icon name={.folder} />Open</a>
+                <a class="menu-item" href=`{href}?tab=deployments`><kit.Icon name={.rocket} />Deployments</a>
+                <a class="menu-item" href=`{href}?tab=settings`><kit.Icon name={.settings} />Settings</a>
+            </kit.Popover>
+        </fragment>
+    );
+}
+
+const regions = kit.Option.of(enum { europe, north_america, asia });
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const projects = @import("../../../projects.zig");
+const Project = projects.Project;

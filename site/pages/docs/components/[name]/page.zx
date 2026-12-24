@@ -1,0 +1,43 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const entry = components.find(page.request.pathname) orelse {
+        page.response.setStatus(.not_found);
+        return (<Missing @allocator={page.arena} />);
+    };
+    return (
+        <fragment @allocator={page.arena}>
+            <h1>{entry.title}</h1>
+            <p>{entry.summary}</p>
+            <div class={css.example}>
+                <div class={css.preview}>{try entry.render(page)}</div>
+                <Code file={entry.file} />
+            </div>
+            {for (entry.parts) |part| (
+                <>
+                    <h2>{part.name}</h2>
+                    <Props rows={part.rows} />
+                </>
+            )}
+        </fragment>
+    );
+}
+
+fn Missing(allocator: zx.Allocator) zx.Component {
+    return (
+        <kit.Empty @{allocator} title="Component not found" text="The kit has no component with that name.">
+            <kit.Button href="/docs/components">All components</kit.Button>
+        </kit.Empty>
+    );
+}
+
+pub const options: zx.Page.Options = .{ .static = names };
+
+fn names(ctx: *zx.Static) !void {
+    for (components.all) |entry| if (!entry.live) try ctx.params.add(.{ .name = entry.slug });
+}
+
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../../../components.zx");
+const Props = @import("../../../../props.zx").Props;
+const Code = @import("../../../../code.zx").Code;
+const css = zx.css(@import("../../../../style.zig"));

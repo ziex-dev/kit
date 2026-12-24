@@ -1,0 +1,15 @@
+pub fn Menu(props: struct {
+    label: []const u8 = "Menu",
+    trigger: zx.Component.Slot,
+    children: zx.Component.Slot,
+}) zx.Component {
+    return (
+        <details class={css.class("menu")}>
+            <summary aria-label={props.label}>{props.trigger}</summary>
+            <div class={css.class("menu-panel")}>{props.children}</div>
+        </details>
+    );
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

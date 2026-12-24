@@ -1,0 +1,10 @@
+:root {
+    --ui-primary: #0055dc;
+    --ui-radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ui-primary: #4d94ff;
+    }
+}

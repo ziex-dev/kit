@@ -1,0 +1,632 @@
+pub fn Column(comptime Row: type) type {
+    return struct {
+        field: std.meta.FieldEnum(Row),
+        label: ?[]const u8 = null,
+        sort: bool = true,
+        search: bool = true,
+        filter: bool = false,
+        cell: ?*const fn (zx.Allocator, Row) zx.Component = null,
+    };
+}
+
+pub fn Options(comptime Row: type) type {
+    return struct {
+        columns: []const Column(Row) = every(Row),
+        search: ?[]const u8 = "Search…",
+        empty: []const u8 = "Nothing found.",
+        one: []const u8 = "row",
+        many: []const u8 = "rows",
+        // In pixels. Virtual scrolling needs every row to be exactly this tall.
+        row_height: u32 = 44,
+        height: u32 = 480,
+    };
+}
+
+pub const Context = struct {
+    request: zx.server.Request,
+    response: zx.server.Response,
+    arena: std.mem.Allocator,
+    io: std.Io,
+
+    fn of(ctx: anytype) Context {
+        return .{ .request = ctx.request, .response = ctx.response, .arena = ctx.arena, .io = ctx.io };
+    }
+};
+
+pub const ServerOptions = struct {
+    per_page: usize = 20,
+    reload: bool = false,
+};
+
+pub fn Table(comptime RowType: type, comptime options: Options(RowType)) type {
+    return struct {
+        pub const Row = RowType;
+        pub const Field = std.meta.FieldEnum(Row);
+        pub const columns = options.columns;
+
+        pub const Sort = struct { field: Field, descending: bool = false };
+
+        pub const Query = struct {
+            search: []const u8 = "",
+            sort: ?Sort = null,
+            filters: [columns.len][]const u8 = @splat(""),
+
+            pub fn of(request: anytype) Query {
+                var query: Query = .{ .search = request.query.get("q") orelse "" };
+                const sort: []const u8 = request.query.get("sort") orelse "";
+                if (std.meta.stringToEnum(Field, std.mem.trimStart(u8, sort, "-"))) |field| {
+                    query.sort = .{ .field = field, .descending = sort[0] == '-' };
+                }
+                inline for (columns, &query.filters) |column, *filter| {
+                    if (column.filter) filter.* = request.query.get(@tagName(column.field)) orelse "";
+                }
+                return query.allowed();
+            }
+
+            fn allowed(query: Query) Query {
+                var out = query;
+                if (query.sort) |sort| if (!isSortable(sort.field)) {
+                    out.sort = null;
+                };
+                for (&out.filters, 0..) |*filter, i| filter.* = known(i, filter.*);
+                return out;
+            }
+
+            // Safe in SQL: it only ever holds field names.
+            pub fn orderBy(query: Query) ?[]const u8 {
+                const sort = query.sort orelse return null;
+                return switch (sort.field) {
+                    inline else => |field| if (sort.descending) "\"" ++ @tagName(field) ++ "\" DESC" else "\"" ++ @tagName(field) ++ "\" ASC",
+                };
+            }
+
+            pub fn matches(query: Query, row: Row) bool {
+                inline for (columns, query.filters) |column, filter| {
+                    if (column.filter and filter.len > 0 and !std.mem.eql(u8, plain(@field(row, @tagName(column.field))), filter)) return false;
+                }
+                if (query.search.len == 0) return true;
+                inline for (columns) |column| {
+                    if (column.search and std.ascii.findIgnoreCase(plain(@field(row, @tagName(column.field))), query.search) != null) return true;
+                }
+                return false;
+            }
+        };
+
+        pub fn select(gpa: std.mem.Allocator, rows: []const Row, query: Query) ![]const u32 {
+            var kept: std.ArrayList(u32) = .empty;
+            errdefer kept.deinit(gpa);
+            for (rows, 0..) |row, i| if (query.matches(row)) try kept.append(gpa, @intCast(i));
+            if (query.sort) |sort| std.mem.sort(u32, kept.items, Order{ .rows = rows, .sort = sort }, Order.lessThan);
+            return kept.toOwnedSlice(gpa);
+        }
+
+        pub const View = struct { query: Query = .{}, page: usize = 1, per_page: usize = 20 };
+        pub const Found = struct { rows: []const Row, total: usize };
+
+        pub fn find(arena: std.mem.Allocator, rows: []const Row, view: View) !Found {
+            const order = try select(arena, rows, view.query);
+            const pager: Pager = .{ .total = order.len, .page = view.page, .per_page = view.per_page };
+            const shown = try arena.alloc(Row, pager.slice(u32, order).len);
+            for (pager.slice(u32, order), shown) |i, *row| row.* = rows[i];
+            return .{ .rows = shown, .total = order.len };
+        }
+
+        const Order = struct {
+            rows: []const Row,
+            sort: Sort,
+
+            fn lessThan(order: Order, a: u32, b: u32) bool {
+                const first, const second = if (order.sort.descending) .{ b, a } else .{ a, b };
+                return switch (order.sort.field) {
+                    inline else => |field| compare(@field(order.rows[first], @tagName(field)), @field(order.rows[second], @tagName(field))) == .lt,
+                };
+            }
+        };
+
+        // Any page can reach the event, so `load` has to check who may see the rows.
+        pub fn Server(comptime load: anytype, comptime server: ServerOptions) type {
+            return struct {
+                pub const Data = struct { view: View, found: Found, pathname: []const u8 = "", search: []const u8 = "" };
+                pub const Component = if (server.reload) Reloading else InPlace;
+
+                const ServerState = struct { data: ?Data = null, failed: bool = false };
+                const ServerStates = zx.States(ServerState);
+
+                pub fn read(page: zx.Page) !Data {
+                    var view: View = .{
+                        .query = .of(page.request),
+                        .page = std.fmt.parseInt(usize, page.request.query.get("page") orelse "", 10) catch 1,
+                        .per_page = server.per_page,
+                    };
+                    const found = try fetch(.of(page), &view);
+                    if (!server.reload) return .{ .view = view, .found = found };
+                    return .{ .view = view, .found = found, .pathname = page.request.pathname, .search = page.request.search };
+                }
+
+                fn InPlace(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { data: Data }) zx.Component {
+                    const s: ServerStates = hooks.states(ServerState);
+                    const data = s.data.get() orelse props.data;
+                    const query = data.view.query;
+                    var onfilter: [columns.len]zx.EventHandler = undefined;
+                    for (&onfilter, 0..) |*handler, i| handler.* = hooks.bind(update, .{ data.view, s.data, s.failed, Control{ .kind = .filter, .column = i } });
+                    return (
+                        <div @{allocator}>
+                            {if (has_tools) (
+                                <div class={css.class("table-tools")}>
+                                    <Tools {query} onchange={hooks.bind(update, .{ data.view, s.data, s.failed, Control{ .kind = .search } })} {onfilter} />
+                                </div>
+                            )}
+                            {if (s.failed.get()) (<Alert kind={.err}>The rows couldn't be loaded. Try again.</Alert>)}
+                            <Rows rows={data.found.rows} sort={query.sort} onsort={hooks.bind(update, .{ data.view, s.data, s.failed, Control{ .kind = .sort } })} />
+                            <Pagination pager={pagerOf(data)} one={options.one} many={options.many} onpage={hooks.bind(update, .{ data.view, s.data, s.failed, Control{ .kind = .page } })} />
+                        </div>
+                    );
+                }
+
+                fn Reloading(allocator: zx.Allocator, props: struct { data: Data }) !zx.Component {
+                    const data = props.data;
+                    const query = data.view.query;
+                    return (
+                        <div @{allocator}>
+                            {if (has_tools) (
+                                <form class={css.class("table-tools")} method="get" action={data.pathname}>
+                                    <Tools {query} />
+                                    {if (query.sort) |sort| (<input type="hidden" name="sort" value={try sortValue(allocator, sort)} />)}
+                                    <button class={css.class("btn")} type="submit">Apply</button>
+                                </form>
+                            )}
+                            <Rows rows={data.found.rows} sort={query.sort} address={Address{ .pathname = data.pathname, .search = data.search }} />
+                            <Pagination pager={pagerOf(data)} one={options.one} many={options.many} />
+                        </div>
+                    );
+                }
+
+                // Has to be `pub` in the file of the component, or Ziex can't find it.
+                pub fn update(e: *zx.server.Event, view: View, data: zx.State(?Data).Setter, failed: zx.State(bool).Setter, control: Control) void {
+                    if (server.reload) @compileError("a table with `.reload` has no server event");
+                    const value = e.value() orelse "";
+                    var wanted: View = .{ .query = view.query, .per_page = server.per_page };
+                    switch (control.kind) {
+                        .search => wanted.query.search = value,
+                        .sort => wanted.query.sort = next(view.query.sort, std.meta.stringToEnum(Field, value) orelse return),
+                        .page => wanted.page = std.fmt.parseInt(usize, value, 10) catch return,
+                        .filter => if (control.column < columns.len) {
+                            wanted.query.filters[control.column] = value;
+                        },
+                    }
+                    wanted.query = wanted.query.allowed();
+                    const found = fetch(.of(e), &wanted) catch |err| {
+                        std.log.err("table: {t}", .{err});
+                        return failed.set(true);
+                    };
+                    data.set(.{ .view = wanted, .found = found });
+                    failed.set(false);
+                }
+
+                fn fetch(ctx: Context, view: *View) !Found {
+                    view.page = @max(1, view.page);
+                    const found: Found = try load(ctx, view.*);
+                    const pages = pagerOf(.{ .view = view.*, .found = found }).pages();
+                    if (view.page <= pages) return found;
+                    view.page = pages;
+                    return load(ctx, view.*);
+                }
+
+                fn pagerOf(data: Data) Pager {
+                    return .{ .total = data.found.total, .page = data.view.page, .per_page = server.per_page, .pathname = data.pathname, .search = data.search };
+                }
+            };
+        }
+
+        pub const Control = struct { kind: enum { search, sort, page, filter }, column: usize = 0 };
+
+        const State = struct {
+            query: Query = .{},
+            order: ?[]const u32 = null,
+            first: u32 = 0,
+            page: usize = 1,
+        };
+        const States = zx.States(State);
+
+        pub fn Client(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct {
+            rows: []const Row,
+            per_page: ?usize = null,
+        }) !zx.Component {
+            const s: States = hooks.states(State);
+            const order = s.order.get();
+            const count = if (order) |kept| kept.len else props.rows.len;
+            const pager: Pager = .{ .total = count, .page = s.page.get(), .per_page = props.per_page orelse @max(1, count) };
+            const visible = window(s.first.get(), count);
+            const start = if (props.per_page == null) visible.start else pager.offset();
+            const end = if (props.per_page == null) visible.end else pager.end();
+            const height = if (props.per_page == null) options.height else 0;
+            var onfilter: [columns.len]zx.EventHandler = undefined;
+            for (&onfilter, 0..) |*handler, i| handler.* = hooks.bind(onFilter, .{ s, props.rows, i });
+            return (
+                <div @{allocator}>
+                    {if (has_tools) (
+                        <div class={css.class("table-tools")}>
+                            <Tools query={s.query.get()} oninput={hooks.bind(onSearch, .{ s, props.rows })} {onfilter} />
+                        </div>
+                    )}
+                    <div
+                        class={if (height > 0) css.class("table-scroll") else css.class("table-wrap")}
+                        style={if (height > 0) try allocator.print("max-height:{d}px", .{height}) else ""}
+                        tabindex={if (height > 0) "0" else "-1"}
+                        onscroll={hooks.bind(onScroll, .{s})}
+                    >
+                        <table class={css.class("table")} aria-rowcount={count}>
+                            <Head sort={s.query.get().sort} onsort={hooks.bind(onSort, .{ s, props.rows })} />
+                            <tbody>
+                                <Gap rows={if (height > 0) start else 0} />
+                                {for (start..end) |i| (<Line row={props.rows[if (order) |kept| kept[i] else i]} index={i + 1} fixed={height > 0} />)}
+                                {if (count == 0) (<Nothing />)}
+                                <Gap rows={if (height > 0) count - end else 0} />
+                            </tbody>
+                        </table>
+                    </div>
+                    {if (props.per_page != null) (<Pagination {pager} one={options.one} many={options.many} onpage={hooks.bind(onPage, .{s})} />)}
+                </div>
+            );
+        }
+
+        const overscan = 8;
+        const step = 4;
+
+        fn window(first: usize, count: usize) struct { start: usize, end: usize } {
+            const on_screen = options.height / options.row_height + 1;
+            const start = @min(first, count -| on_screen) -| overscan;
+            return .{ .start = start, .end = @min(count, start + on_screen + step + 2 * overscan) };
+        }
+
+        fn onScroll(e: *zx.client.Event, s: States) void {
+            const box = e.currentTarget() orelse return;
+            defer box.deinit();
+            const top = box.get(f64, "scrollTop") catch return;
+            const row: u32 = @intFromFloat(@max(0, top) / options.row_height);
+            const first = row - row % step;
+            if (first != s.first.get()) s.first.set(first);
+        }
+
+        fn onSearch(e: *zx.client.Event, s: States, rows: []const Row) void {
+            var query = s.query.get();
+            const old = query.search;
+            query.search = e.value() orelse return;
+            show(s, rows, query);
+            if (old.len > 0) zx.allocator.free(old);
+        }
+
+        fn onFilter(e: *zx.client.Event, s: States, rows: []const Row, i: usize) void {
+            const value = e.value() orelse return;
+            defer zx.allocator.free(value);
+            var query = s.query.get();
+            query.filters[i] = known(i, value);
+            show(s, rows, query);
+        }
+
+        fn onSort(e: *zx.client.Event, s: States, rows: []const Row) void {
+            const value = e.value() orelse return;
+            defer zx.allocator.free(value);
+            const field = std.meta.stringToEnum(Field, value) orelse return;
+            var query = s.query.get();
+            query.sort = next(query.sort, field);
+            show(s, rows, query);
+        }
+
+        fn onPage(e: *zx.client.Event, s: States) void {
+            const value = e.value() orelse return;
+            defer zx.allocator.free(value);
+            s.page.set(std.fmt.parseInt(usize, value, 10) catch return);
+        }
+
+        fn show(s: States, rows: []const Row, query: Query) void {
+            const order = select(zx.allocator, rows, query) catch return;
+            const old = s.order.get();
+            s.query.set(query);
+            s.order.set(order);
+            s.page.set(1);
+            if (old) |kept| zx.allocator.free(kept);
+        }
+
+        fn next(sort: ?Sort, field: Field) ?Sort {
+            const now = sort orelse return .{ .field = field };
+            if (now.field != field) return .{ .field = field };
+            return if (now.descending) null else .{ .field = field, .descending = true };
+        }
+
+        // Returns the column's own copy, since `value` is freed with the event.
+        fn known(i: usize, value: []const u8) []const u8 {
+            inline for (columns, 0..) |column, at| if (column.filter and at == i) {
+                for (choices(@FieldType(Row, @tagName(column.field)))) |option| if (std.mem.eql(u8, option.value, value)) return option.value;
+            };
+            return "";
+        }
+
+        const has_tools = has: {
+            if (options.search != null) break :has true;
+            for (columns) |column| if (column.filter) break :has true;
+            break :has false;
+        };
+
+        fn isSortable(field: Field) bool {
+            for (columns) |column| if (column.field == field) return column.sort;
+            return false;
+        }
+
+        fn Tools(allocator: zx.Allocator, props: struct {
+            query: Query,
+            oninput: ?zx.EventHandler = null,
+            onchange: ?zx.EventHandler = null,
+            onfilter: ?[columns.len]zx.EventHandler = null,
+        }) !zx.Component {
+            var filters: std.ArrayList(zx.Component) = .empty;
+            inline for (columns, props.query.filters, 0..) |column, value, i| if (column.filter) {
+                const label = comptime labelOf(column);
+                try filters.append(allocator, (<Select @{allocator} name={@tagName(column.field)} {label} placeholder={"All: " ++ label} options={choices(@FieldType(Row, @tagName(column.field)))} {value} onchange={if (props.onfilter) |handlers| handlers[i] else null} />));
+            };
+            return (
+                <fragment @{allocator}>
+                    {if (options.search) |placeholder| (
+                        <input class={css.class("input")} type="search" name="q" {placeholder} aria-label="Search" value={if (props.oninput != null) @as(?[]const u8, null) else props.query.search} oninput={props.oninput} onchange={props.onchange} />
+                    )}
+                    {for (filters.items) |filter| (<>{filter}</>)}
+                </fragment>
+            );
+        }
+
+        fn Rows(allocator: zx.Allocator, props: struct {
+            rows: []const Row,
+            sort: ?Sort,
+            address: ?Address = null,
+            onsort: ?zx.EventHandler = null,
+        }) zx.Component {
+            return (
+                <div @{allocator} class={css.class("table-wrap")}>
+                    <table class={css.class("table")}>
+                        <Head sort={props.sort} address={props.address} onsort={props.onsort} />
+                        <tbody>
+                            {for (props.rows) |row| (<Line {row} />)}
+                            {if (props.rows.len == 0) (<Nothing />)}
+                        </tbody>
+                    </table>
+                </div>
+            );
+        }
+
+        fn Head(allocator: zx.Allocator, props: struct {
+            sort: ?Sort,
+            address: ?Address = null,
+            onsort: ?zx.EventHandler = null,
+        }) zx.Component {
+            return (
+                <thead @{allocator}>
+                    <tr>{for (columns) |column| (<Title {column} sort={props.sort} address={props.address} onsort={props.onsort} />)}</tr>
+                </thead>
+            );
+        }
+
+        fn Title(allocator: zx.Allocator, props: struct {
+            column: Column(Row),
+            sort: ?Sort,
+            address: ?Address,
+            onsort: ?zx.EventHandler,
+        }) !zx.Component {
+            const field = props.column.field;
+            const label = props.column.label orelse switch (field) {
+                inline else => |tag| comptime Option.labelOf(@tagName(tag)),
+            };
+            const class = if (isNumeric(field)) "is-num" else "";
+            if (!props.column.sort) return (<th @{allocator} scope="col" {class}>{label}</th>);
+
+            const active = if (props.sort) |sort| sort.field == field else false;
+            const descending = active and props.sort.?.descending;
+            const icon = if (!active) (<Icon name={.arrow_up_down} />) else if (descending) (<Icon name={.arrow_down} />) else (<Icon name={.arrow_up} />);
+            return (
+                <th @{allocator} scope="col" {class} aria-sort={if (!active) @as(?[]const u8, null) else if (descending) "descending" else "ascending"}>
+                    {if (props.address) |address| (
+                        <a class={css.class("table-sort")} href={try sortHref(allocator, address, next(props.sort, field))}>{label}{icon}</a>
+                    ) else (
+                        <button type="button" class={css.class("table-sort")} value={@tagName(field)} onclick={props.onsort}>{label}{icon}</button>
+                    )}
+                </th>
+            );
+        }
+
+        const Address = struct { pathname: []const u8, search: []const u8 };
+
+        fn sortValue(arena: std.mem.Allocator, sort: Sort) ![]const u8 {
+            return std.fmt.allocPrint(arena, "{s}{t}", .{ if (sort.descending) "-" else "", sort.field });
+        }
+
+        fn sortHref(arena: std.mem.Allocator, address: Address, sort: ?Sort) ![]const u8 {
+            const value: ?[]const u8 = if (sort) |s| try sortValue(arena, s) else null;
+            return url.with(arena, address.pathname, address.search, &.{ .{ "sort", value }, .{ "page", null } });
+        }
+
+        fn Line(allocator: zx.Allocator, props: struct { row: Row, index: usize = 0, fixed: bool = false }) !zx.Component {
+            var cells: [columns.len]zx.Component = undefined;
+            inline for (columns, &cells) |column, *out| {
+                const class = if (comptime isNumeric(column.field)) "is-num" else "";
+                const value = @field(props.row, @tagName(column.field));
+                out.* = if (column.cell) |cell| (<td @{allocator} {class}>{cell(allocator, props.row)}</td>) else (<td @{allocator} {class}>{try textOf(allocator, value)}</td>);
+            }
+            return (
+                <tr
+                    @{allocator}
+                    aria-rowindex={if (props.index > 0) @as(?usize, props.index) else null}
+                    style={if (props.fixed) std.fmt.comptimePrint("height:{d}px", .{options.row_height}) else ""}
+                >{for (cells) |cell| (<>{cell}</>)}</tr>
+            );
+        }
+
+        fn Gap(allocator: zx.Allocator, props: struct { rows: usize }) zx.Component {
+            return (<tr @{allocator} class={css.class("table-gap")} aria-hidden="true"><td colspan={columns.len} style=`height:{props.rows * options.row_height}px`></td></tr>);
+        }
+
+        fn Nothing(allocator: zx.Allocator) zx.Component {
+            return (<tr @{allocator}><td class={css.class("empty")} colspan={columns.len}>{options.empty}</td></tr>);
+        }
+
+        fn isNumeric(field: Field) bool {
+            return switch (field) {
+                inline else => |tag| switch (@typeInfo(Child(@FieldType(Row, @tagName(tag))))) {
+                    .int, .float => true,
+                    else => false,
+                },
+            };
+        }
+    };
+}
+
+fn every(comptime Row: type) []const Column(Row) {
+    comptime {
+        var out: []const Column(Row) = &.{};
+        for (std.enums.values(std.meta.FieldEnum(Row))) |field| out = out ++ .{Column(Row){ .field = field }};
+        return out;
+    }
+}
+
+fn labelOf(comptime column: anytype) []const u8 {
+    return column.label orelse Option.labelOf(@tagName(column.field));
+}
+
+fn Child(comptime T: type) type {
+    return switch (@typeInfo(T)) {
+        .optional => |optional| optional.child,
+        else => T,
+    };
+}
+
+fn choices(comptime T: type) []const Option {
+    return switch (@typeInfo(Child(T))) {
+        .@"enum" => Option.of(Child(T)),
+        .bool => &.{ .{ .value = "true", .label = "Yes" }, .{ .value = "false", .label = "No" } },
+        else => @compileError("a table can filter by an enum or a bool, not by " ++ @typeName(T)),
+    };
+}
+
+fn plain(value: anytype) []const u8 {
+    return switch (@typeInfo(@TypeOf(value))) {
+        .optional => if (value) |v| plain(v) else "",
+        .@"enum" => @tagName(value),
+        .bool => if (value) "true" else "false",
+        .pointer => value,
+        else => "",
+    };
+}
+
+fn textOf(allocator: std.mem.Allocator, value: anytype) ![]const u8 {
+    return switch (@typeInfo(@TypeOf(value))) {
+        .optional => if (value) |v| textOf(allocator, v) else "–",
+        .@"enum" => switch (value) {
+            inline else => |tag| comptime Option.labelOf(@tagName(tag)),
+        },
+        .bool => if (value) "Yes" else "No",
+        .int, .float => std.fmt.allocPrint(allocator, "{d}", .{value}),
+        .pointer => value,
+        else => @compileError("a column of " ++ @typeName(@TypeOf(value)) ++ " needs a `cell`"),
+    };
+}
+
+fn compare(a: anytype, b: @TypeOf(a)) std.math.Order {
+    return switch (@typeInfo(@TypeOf(a))) {
+        .optional => if (a == null or b == null) std.math.order(@intFromBool(a == null), @intFromBool(b == null)) else compare(a.?, b.?),
+        .@"enum" => std.math.order(@backingInt(a), @backingInt(b)),
+        .bool => std.math.order(@intFromBool(a), @intFromBool(b)),
+        .pointer => std.ascii.orderIgnoreCase(a, b),
+        .int, .float => std.math.order(a, b),
+        else => .eq,
+    };
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const url = @import("url.zig");
+const Option = @import("Option.zig");
+const Pager = @import("Pager.zig");
+const Pagination = @import("pagination.zx").Pagination;
+const Select = @import("select.zx").Select;
+const Icon = @import("icon.zx").Icon;
+const Alert = @import("alert.zx").Alert;
+
+test Table {
+    const Role = enum { admin, member };
+    const Person = struct { name: []const u8, age: ?u8, role: Role };
+    const People = Table(Person, .{ .columns = &.{ .{ .field = .name }, .{ .field = .age }, .{ .field = .role, .filter = true } } });
+    const rows: []const Person = &.{
+        .{ .name = "grace", .age = 45, .role = .admin },
+        .{ .name = "Ada", .age = null, .role = .member },
+        .{ .name = "Alan", .age = 41, .role = .admin },
+    };
+    const cases: []const struct { People.Query, []const u32 } = &.{
+        .{ .{}, &.{ 0, 1, 2 } },
+        .{ .{ .search = "A" }, &.{ 0, 1, 2 } },
+        .{ .{ .search = "al" }, &.{2} },
+        .{ .{ .sort = .{ .field = .name } }, &.{ 1, 2, 0 } },
+        .{ .{ .sort = .{ .field = .age } }, &.{ 2, 0, 1 } },
+        .{ .{ .sort = .{ .field = .name, .descending = true }, .filters = .{ "", "", "admin" } }, &.{ 0, 2 } },
+    };
+    for (cases) |case| {
+        const kept = try People.select(std.testing.allocator, rows, case[0]);
+        defer std.testing.allocator.free(kept);
+        try std.testing.expectEqualSlices(u32, case[1], kept);
+    }
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const found = try People.find(arena.allocator(), rows, .{ .query = .{ .sort = .{ .field = .name } }, .page = 2, .per_page = 2 });
+    try std.testing.expectEqual(3, found.total);
+    try std.testing.expectEqual(1, found.rows.len);
+    try std.testing.expectEqualStrings("grace", found.rows[0].name);
+    const odd: People.Query = .{ .filters = .{ "x", "", "owner" } };
+    try std.testing.expectEqualDeep(People.Query{}, odd.allowed());
+    try std.testing.expectEqualStrings("\"name\" DESC", cases[5][0].orderBy().?);
+}
+
+test "a server table follows its server events" {
+    const Numbers = Table(struct { n: u32, even: bool }, .{ .columns = &.{ .{ .field = .n }, .{ .field = .even, .filter = true } } });
+    const ServerNumbers = Numbers.Server(struct {
+        fn load(ctx: Context, view: Numbers.View) !Numbers.Found {
+            const rows: []const Numbers.Row = &.{ .{ .n = 3, .even = false }, .{ .n = 1, .even = false }, .{ .n = 2, .even = true } };
+            return Numbers.find(ctx.arena, rows, view);
+        }
+    }.load, .{ .per_page = 2 });
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var data: zx.State(?ServerNumbers.Data) = .init(null, "");
+    var failed: zx.State(bool) = .init(false, "");
+    const steps: []const struct { Numbers.Control, []const u8, []const u32 } = &.{
+        .{ .{ .kind = .page }, "2", &.{2} },
+        .{ .{ .kind = .page }, "99", &.{2} },
+        .{ .{ .kind = .page }, "18446744073709551615", &.{2} },
+        .{ .{ .kind = .page }, "0", &.{ 3, 1 } },
+        .{ .{ .kind = .sort }, "n", &.{ 1, 2 } },
+        .{ .{ .kind = .sort }, "n", &.{ 3, 2 } },
+        .{ .{ .kind = .filter, .column = 1 }, "true", &.{2} },
+        .{ .{ .kind = .filter, .column = 1 }, "nonsense", &.{ 3, 2 } },
+        .{ .{ .kind = .filter, .column = 0 }, "true", &.{ 3, 2 } },
+    };
+    for (steps) |step| {
+        var event: zx.server.Event = .{ .arena = arena.allocator(), .io = std.testing.io, .kind = .click, .dom = .{ .value = step[1] } };
+        ServerNumbers.update(&event, if (data.get()) |d| d.view else .{}, .{ .state = &data }, .{ .state = &failed }, step[0]);
+        var wire: std.Io.Writer.Allocating = .init(arena.allocator());
+        try zx.util.zxon.serialize(data.get(), &wire.writer, .{});
+        try std.testing.expectEqualDeep(data.get(), try zx.util.zxon.parse(?ServerNumbers.Data, arena.allocator(), wire.written(), .{}));
+        const rows = data.get().?.found.rows;
+        try std.testing.expectEqual(step[2].len, rows.len);
+        for (step[2], rows) |n, row| try std.testing.expectEqual(n, row.n);
+    }
+}
+
+test "the window always covers the screen" {
+    const Numbers = Table(struct { n: u32 }, .{ .row_height = 40, .height = 400 });
+    for ([_]usize{ 0, 3, 11, 500, 10_000 }) |count| {
+        var first: usize = 0;
+        while (first <= count) : (first += 1) {
+            const shown = Numbers.window(first, count);
+            const last = @min(count, first + 11);
+            try std.testing.expect(shown.start <= @min(first, count -| 11));
+            try std.testing.expect(shown.end >= last);
+        }
+    }
+}

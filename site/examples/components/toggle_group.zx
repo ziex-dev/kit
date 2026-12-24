@@ -1,0 +1,14 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.ToggleGroup @allocator={page.arena} label="Period" name="period" value="week" options={kit.Option.of(Period)} />);
+}
+
+const Period = enum { day, week, month };
+
+pub const meta = .{
+    .summary = "A radio group drawn as joined buttons.",
+    .group = .forms,
+    .parts = .{.{ "ToggleGroup", kit.ToggleGroup }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

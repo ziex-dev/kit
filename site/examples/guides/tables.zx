@@ -1,0 +1,53 @@
+const Status = enum { active, archived };
+const Project = struct { name: []const u8, status: Status, stars: ?u32 };
+
+const Projects = kit.Table(Project, .{
+    .columns = &.{
+        .{ .field = .name, .cell = nameCell },
+        .{ .field = .status, .filter = true },
+        .{ .field = .stars },
+    },
+});
+
+fn nameCell(allocator: zx.Allocator, project: Project) zx.Component {
+    return (<a @{allocator} href=`/projects/{project.name}`>{project.name}</a>);
+}
+
+pub const ProjectTable = Projects.Client;
+
+pub fn InBrowser(page: zx.Page, projects: []const Project) zx.Component {
+    return (<ProjectTable @allocator={page.arena} @client rows={projects} />);
+}
+
+const LiveProjects = Projects.Server(loadProjects, .{ .per_page = 20 });
+pub const LiveTable = LiveProjects.Component;
+pub const updateProjects = LiveProjects.update;
+
+pub fn OnServer(page: zx.Page) !zx.Component {
+    return (<LiveTable @allocator={page.arena} @client data={try LiveProjects.read(page)} />);
+}
+
+fn loadProjects(ctx: kit.table.Context, view: Projects.View) !Projects.Found {
+    const user = ctx.request.cookies.get("session") orelse return error.Unauthorized;
+    return .{
+        .rows = try findProjects(ctx.arena, user, view, view.query.orderBy() orelse "\"name\" ASC"),
+        .total = try countProjects(user, view.query),
+    };
+}
+
+const LinkedProjects = Projects.Server(loadProjects, .{ .reload = true });
+
+pub fn WithReload(page: zx.Page) !zx.Component {
+    return (<LinkedProjects.Component @allocator={page.arena} data={try LinkedProjects.read(page)} />);
+}
+
+fn countProjects(_: []const u8, _: Projects.Query) !usize {
+    return 0;
+}
+
+fn findProjects(_: zx.Allocator, _: []const u8, _: Projects.View, _: []const u8) ![]const Project {
+    return &.{};
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

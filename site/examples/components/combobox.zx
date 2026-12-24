@@ -1,0 +1,24 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<Country @allocator={page.arena} @client name="country" label="Country" options={countries} />);
+}
+
+pub const Country = kit.Combobox;
+
+const countries: []const kit.Option = &.{
+    .{ .value = "bd", .label = "Bangladesh" },
+    .{ .value = "br", .label = "Brazil" },
+    .{ .value = "de", .label = "Germany" },
+    .{ .value = "jp", .label = "Japan" },
+    .{ .value = "ng", .label = "Nigeria" },
+    .{ .value = "no", .label = "Norway" },
+    .{ .value = "us", .label = "United States" },
+};
+
+pub const meta = .{
+    .summary = "A select you can search, for long lists.",
+    .group = .forms,
+    .parts = .{.{ "Combobox", kit.Combobox }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

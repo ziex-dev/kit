@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="prose">
+            <p>Press <kbd class="kbd">⌘</kbd> <kbd class="kbd">K</kbd> to search.</p>
+            <hr class="separator" />
+            <p class="muted">Muted text, and <span class="mono">mono</span> text.</p>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .title = "Text",
+    .summary = "Classes for keys, separators, and articles with class prose.",
+    .group = .display,
+    .parts = .{},
+};
+
+const zx = @import("zx");

@@ -1,0 +1,25 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<SignInForm @allocator={page.arena} @client />);
+}
+
+pub fn SignInForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const action = hooks.action(onEmail, .{reply}, .{});
+    return (<kit.auth.EmailForm @{allocator} {action} reply={reply.get()} />);
+}
+
+pub fn onEmail(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { email: []const u8 = "" });
+    if (input.email.len == 0) return kit.Reply.fail(ctx, reply, "Enter your email.");
+    kit.Reply.ok(ctx, reply, "This is where you would sign in.");
+}
+
+pub const meta = .{
+    .live = true,
+    .summary = "Asks for an email to send a code to.",
+    .group = .sign_in,
+    .parts = .{.{ "auth.EmailForm", kit.auth.EmailForm }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

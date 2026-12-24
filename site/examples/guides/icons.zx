@@ -1,0 +1,15 @@
+pub fn CopyLabel(allocator: zx.Allocator, props: struct { copied: bool }) zx.Component {
+    return (
+        <span @{allocator}>
+            {if (props.copied) (<kit.Icon name={.check} />) else (<kit.Icon name={.copy} />)}
+            {if (props.copied) "Copied" else "Copy"}
+        </span>
+    );
+}
+
+pub fn Navigation(allocator: zx.Allocator) zx.Component {
+    return (<kit.shell.NavLink @{allocator} href="/" label="Home" icon={(<kit.Icon name={.house} />)} />);
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

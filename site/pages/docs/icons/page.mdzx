@@ -1,0 +1,28 @@
+---
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+
+pub const IconList = @import("../../../reference.zx").IconList;
+---
+
+# Icons
+
+The icons are from [Lucide](https://lucide.dev/icons). Set `.icons = .lucide` in `kit.init` to use them all, as in [Get started](/docs). Only the ones you use are compiled into your app.
+
+<IconList @client icons={kit.icon.all} />
+
+## Use an icon
+
+The name must be known at compile time. To choose between two icons, choose between two elements:
+
+<Code file={comptime code.decls("guides/icons.zx", &.{"CopyLabel"})} />
+
+To pass an icon to a component, pass the element:
+
+<Code file={comptime code.decls("guides/icons.zx", &.{"Navigation"})} />
+
+## License
+
+Lucide is under the ISC License, and the icons it took from Feather are under the MIT License. Include their notices with your app.

@@ -1,0 +1,26 @@
+.{
+    .name = .kit,
+    .version = "0.1.0",
+    .fingerprint = 0x58949818cf40d8a9,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ziex = .{
+            .url = "git+https://github.com/ziex-dev/ziex#b6cb2240a2eda8e0139890c66b20a46beeff12f0",
+            .hash = "ziex-0.2.0-dev-Z3YcvcU-nAAA--M3w4b2EjEWaNy58G_jUScn4sx_Q84n",
+            .lazy = true,
+        },
+        .lucide = .{
+            .url = "https://github.com/lucide-icons/lucide/archive/refs/tags/1.96.0.tar.gz",
+            .hash = "N-V-__8AAIBvlgBj-Z0KZv_e2wwkJITzMnTrj8-9fXPPhoxt",
+            .lazy = true,
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tools",
+        "LICENSE",
+        "README.md",
+    },
+}

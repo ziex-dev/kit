@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Button toggles="share">Share</kit.Button>
+            <kit.Popover id="share" label="Share">
+                <kit.Field label="Link"><input class="input" value="https://acme.example/p/1" readonly /></kit.Field>
+            </kit.Popover>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A small panel next to the button that opens it.",
+    .group = .overlays,
+    .parts = .{.{ "Popover", kit.Popover }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

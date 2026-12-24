@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Alert kind={.ok}>Your changes are live.</kit.Alert>
+            <kit.Alert kind={.err}>The last build failed.</kit.Alert>
+            <kit.Alert>Maintenance starts at 22:00.</kit.Alert>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A message with an icon and a color.",
+    .group = .display,
+    .parts = .{ .{ "Alert", kit.Alert }, .{ "FlashAlert", kit.FlashAlert }, .{ "ReplyAlert", kit.ReplyAlert } },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

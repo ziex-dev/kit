@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.PageHeader @allocator={page.arena} title="Projects" description="Everything your team is building.">
+            <kit.Button variant={.primary}>New project</kit.Button>
+        </kit.PageHeader>
+    );
+}
+
+pub const meta = .{
+    .summary = "The title of a page, with its actions.",
+    .group = .pages,
+    .parts = .{.{ "PageHeader", kit.PageHeader }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

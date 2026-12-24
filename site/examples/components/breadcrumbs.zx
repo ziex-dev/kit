@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.shell.Breadcrumbs @allocator={page.arena} items={crumbs} />);
+}
+
+const crumbs: []const kit.shell.Crumb = &.{
+    .{ .label = "Projects", .href = "#projects" },
+    .{ .label = "Ziex Kit" },
+};
+
+pub const meta = .{
+    .summary = "Links to the pages above this one.",
+    .group = .pages,
+    .parts = .{.{ "shell.Breadcrumbs", kit.shell.Breadcrumbs }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

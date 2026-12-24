@@ -1,0 +1,33 @@
+pub const store = @import("auth/store.zig");
+
+pub const Methods = @import("auth/Methods.zig");
+pub const CodeForm = code.CodeForm;
+pub const EmailForm = forms.EmailForm;
+pub const Page = login.Page;
+pub const Passkey = login.Passkey;
+pub const PasskeyScript = login.PasskeyScript;
+pub const PasswordForm = forms.PasswordForm;
+pub const SignIn = login.SignIn;
+
+pub const messages: []const Flash.Message = &.{
+    .{ "signed_out", "Signed out." },
+    .{ "sign_in_required", "Sign in first." },
+    .{ "not_allowed", "That account isn't allowed to sign in here." },
+    .{ "expired", "The sign-in took too long or was started elsewhere. Try again." },
+    .{ "denied", "Sign-in was cancelled." },
+    .{ "provider", "The sign-in provider didn't respond as expected. Try again." },
+    .{ "not_configured", "That sign-in method isn't set up yet." },
+    .{ "unknown_provider", "Unknown sign-in method." },
+    .{ "passkey", "That passkey couldn't be verified. Try again." },
+    .{ "passkey_unknown", "That passkey isn't registered here. It may have been removed." },
+    .{ "failed", "Something went wrong. Try again." },
+};
+
+const code = @import("auth/code.zx");
+const forms = @import("auth/forms.zx");
+const login = @import("auth/login.zx");
+const Flash = @import("Flash.zig");
+
+test {
+    _ = code;
+}

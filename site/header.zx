@@ -1,0 +1,86 @@
+pub const Section = enum { home, docs, components, demo };
+
+pub fn Header(allocator: zx.Allocator, props: struct { section: Section }) zx.Component {
+    return (
+        <header @{allocator} class={css.header}>
+            <div class={css.bar}>
+                <a class={css.brand} href="/"><img src="/favicon.svg" alt="" width="24" height="24" />Ziex Kit</a>
+                <nav class={css.links} aria-label="Main">
+                    <a href="/docs" aria-current={current(props.section == .docs)}>Docs</a>
+                    <a href="/docs/components" aria-current={current(props.section == .components)}>Components</a>
+                    <a class={css.wide_only} href="/demo">Demo</a>
+                </nav>
+                <ThemePicker @client />
+                <kit.Button variant={.ghost} size={.icon} href={repository} title="GitHub"><kit.Icon name={.code_xml} /></kit.Button>
+            </div>
+        </header>
+    );
+}
+
+pub fn Footer() zx.Component {
+    return (
+        <footer class={css.footer}>
+            <div>
+                <span>Built with <a href="https://ziex.dev">Ziex</a>.</span>
+                <a href={repository}>GitHub</a>
+            </div>
+        </footer>
+    );
+}
+
+pub fn ThemePicker(allocator: zx.Allocator) zx.Component {
+    if (zx.platform.role == .client) showSavedTheme();
+    return (
+        <select @{allocator} id={picker_id} class=`select {css.picker}` aria-label="Theme" onchange={onTheme}>
+            {for (themes.options) |option| (
+                <option value={option.value} selected={std.mem.eql(u8, option.value, themes.default)}>{option.label}</option>
+            )}
+        </select>
+    );
+}
+
+fn showSavedTheme() void {
+    const window = web.window();
+    defer window.deinit();
+    const storage = window.localStorage();
+    defer storage.deinit();
+    const name = (storage.getItem(zx.allocator, themes.storage_key) catch return) orelse return;
+    defer zx.allocator.free(name);
+    const document = web.document();
+    defer document.deinit();
+    const picker = document.getElementById(picker_id) orelse return;
+    defer picker.deinit();
+    picker.as(web.HTMLSelectElement).setValue(name);
+}
+
+fn onTheme(e: *zx.client.Event) void {
+    const select = e.currentTarget() orelse return;
+    defer select.deinit();
+    const name = select.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    defer zx.allocator.free(name);
+    const window = web.window();
+    defer window.deinit();
+    const storage = window.localStorage();
+    defer storage.deinit();
+    storage.setItem(themes.storage_key, name);
+    const document = web.document();
+    defer document.deinit();
+    const root = document.documentElement() orelse return;
+    defer root.deinit();
+    root.setAttribute("data-theme", name);
+}
+
+const picker_id = "theme";
+
+pub fn current(active: bool) ?[]const u8 {
+    return if (active) "page" else null;
+}
+
+pub const repository = "https://github.com/ziex-dev/kit";
+
+const std = @import("std");
+const zx = @import("zx");
+const web = zx.client.web;
+const kit = @import("kit");
+const themes = @import("themes.zig");
+const css = zx.css(@import("style.zig"));

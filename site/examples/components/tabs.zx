@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Tabs @allocator={page.arena} {tabs} />);
+}
+
+const tabs: []const kit.tabs.Tab = &.{
+    .{ .label = "Open", .href = "#open", .active = true, .count = 3 },
+    .{ .label = "Closed", .href = "#closed", .count = 12 },
+};
+
+pub const meta = .{
+    .summary = "Links between views of the same thing, with counts.",
+    .group = .pages,
+    .parts = .{.{ "Tabs", kit.Tabs }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

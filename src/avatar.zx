@@ -1,0 +1,23 @@
+pub const Size = enum { xs, sm, md, lg };
+
+pub fn Avatar(allocator: zx.Allocator, props: struct {
+    name: []const u8,
+    src: []const u8 = "",
+    size: Size = .sm,
+    square: bool = false,
+    tint: ?u64 = null,
+}) zx.Component {
+    const shape = if (props.square) "is-square" else "is-round";
+    const tint = (props.tint orelse std.hash.Wyhash.hash(0, props.name)) % 6;
+    return (
+        <span @{allocator} class=`{css.class("avatar")} is-{@tagName(props.size)} {shape} is-tint-{tint}` aria-hidden="true">
+            {fmt.initials(allocator, props.name)}
+            {if (props.src.len > 0) (<img src={props.src} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />)}
+        </span>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const fmt = @import("fmt.zig");

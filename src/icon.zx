@@ -1,0 +1,28 @@
+pub fn Icon(comptime props: struct { name: @EnumLiteral(), class: []const u8 = "" }) zx.Component {
+    return (<svg class={css.class("icon") ++ (if (props.class.len > 0) " " ++ props.class else "")} viewBox="0 0 24 24" aria-hidden="true" @escaping={.none}>{markup(props.name)}</svg>);
+}
+
+fn markup(comptime name: @EnumLiteral()) []const u8 {
+    if (!@hasDecl(icons, @tagName(name))) @compileError("no icon named `" ++ @tagName(name) ++ "`; " ++ switch (options.icons) {
+        .basic => "for every Lucide icon, pass `.icons = .lucide` to `kit.init` in build.zig",
+        .lucide => "see https://lucide.dev/icons and write `-` as `_`",
+    });
+    return @field(icons, @tagName(name));
+}
+
+pub const Entry = struct { name: []const u8, markup: []const u8 };
+
+// Using this compiles in every icon.
+pub const all: []const Entry = all: {
+    const names = @typeInfo(icons).@"struct".decl_names;
+    @setEvalBranchQuota(names.len * 10);
+    var out: [names.len]Entry = undefined;
+    for (names, &out) |name, *entry| entry.* = .{ .name = name, .markup = @field(icons, name) };
+    const final = out;
+    break :all &final;
+};
+
+const zx = @import("zx");
+const css = @import("css.zig");
+const icons = @import("icons");
+const options = @import("kit_options");

@@ -1,0 +1,31 @@
+---
+const zx = @import("zx");
+const code = @import("../../code.zx");
+const Code = code.Code;
+---
+
+# Get started
+
+## Add the package
+
+```sh
+zig fetch --save git+https://github.com/ziex-dev/kit
+```
+
+## Set up build.zig
+
+The prefix and the icons are optional:
+
+<Code file={comptime code.decls("starter/build.zig", &.{"build"})} />
+
+## Link the styles
+
+Put `kit.Styles` in the root layout, before your own stylesheets:
+
+<Code file={comptime code.file("starter/app/pages/layout.zx")} />
+
+## Use a component
+
+<Code file={comptime code.file("starter/app/pages/page.zx")} />
+
+See all [components](/docs/components).

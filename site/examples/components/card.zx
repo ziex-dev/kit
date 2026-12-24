@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Card
+            @allocator={page.arena}
+            title="Billing"
+            description="Your plan renews on the 1st."
+            footer={(<kit.Button variant={.primary}>Change plan</kit.Button>)}
+        >
+            <p class="muted">You are on the Free plan.</p>
+        </kit.Card>
+    );
+}
+
+pub const meta = .{
+    .summary = "A box with an optional title, actions and footer.",
+    .group = .display,
+    .parts = .{.{ "Card", kit.Card }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

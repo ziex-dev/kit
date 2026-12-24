@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="accordions">
+            <kit.Accordion title="Does it need JavaScript?" group="faq" open={true}>No. It is a details element.</kit.Accordion>
+            <kit.Accordion title="Can two be open?" group="faq">Not in the same group. Leave the group out to allow it.</kit.Accordion>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "Sections that open and close.",
+    .group = .display,
+    .parts = .{.{ "Accordion", kit.Accordion }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

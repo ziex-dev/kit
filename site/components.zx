@@ -1,0 +1,155 @@
+pub const Part = struct { name: []const u8, rows: []const Row };
+
+pub const Entry = struct {
+    slug: []const u8,
+    href: []const u8,
+    // Needs the server for each request, so it isn't prerendered.
+    live: bool,
+    title: []const u8,
+    summary: []const u8,
+    file: File,
+    parts: []const Part,
+    render: *const fn (zx.Page) anyerror!zx.Component,
+};
+
+pub const Group = enum { display, forms, data, overlays, pages, sign_in };
+
+const examples = .{
+    .{ "accordion", @import("examples/components/accordion.zx") },
+    .{ "alert", @import("examples/components/alert.zx") },
+    .{ "avatar", @import("examples/components/avatar.zx") },
+    .{ "badge", @import("examples/components/badge.zx") },
+    .{ "breadcrumbs", @import("examples/components/breadcrumbs.zx") },
+    .{ "button", @import("examples/components/button.zx") },
+    .{ "button_group", @import("examples/components/button_group.zx") },
+    .{ "card", @import("examples/components/card.zx") },
+    .{ "checkbox", @import("examples/components/checkbox.zx") },
+    .{ "code_form", @import("examples/components/code_form.zx") },
+    .{ "combobox", @import("examples/components/combobox.zx") },
+    .{ "copy_button", @import("examples/components/copy_button.zx") },
+    .{ "dialog", @import("examples/components/dialog.zx") },
+    .{ "email_form", @import("examples/components/email_form.zx") },
+    .{ "empty", @import("examples/components/empty.zx") },
+    .{ "field", @import("examples/components/field.zx") },
+    .{ "icon", @import("examples/components/icon.zx") },
+    .{ "input", @import("examples/components/input.zx") },
+    .{ "menu", @import("examples/components/menu.zx") },
+    .{ "metric", @import("examples/components/metric.zx") },
+    .{ "page_header", @import("examples/components/page_header.zx") },
+    .{ "pagination", @import("examples/components/pagination.zx") },
+    .{ "password_form", @import("examples/components/password_form.zx") },
+    .{ "popover", @import("examples/components/popover.zx") },
+    .{ "print_button", @import("examples/components/print_button.zx") },
+    .{ "progress", @import("examples/components/progress.zx") },
+    .{ "radio_group", @import("examples/components/radio_group.zx") },
+    .{ "select", @import("examples/components/select.zx") },
+    .{ "sign_in", @import("examples/components/sign_in.zx") },
+    .{ "skeleton", @import("examples/components/skeleton.zx") },
+    .{ "spinner", @import("examples/components/spinner.zx") },
+    .{ "switch", @import("examples/components/switch.zx") },
+    .{ "table", @import("examples/components/table.zx") },
+    .{ "table_pages", @import("examples/components/table_pages.zx") },
+    .{ "table_live", @import("examples/components/table_live.zx") },
+    .{ "table_links", @import("examples/components/table_links.zx") },
+    .{ "tabs", @import("examples/components/tabs.zx") },
+    .{ "text", @import("examples/components/text.zx") },
+    .{ "toast", @import("examples/components/toast.zx") },
+    .{ "toggle_group", @import("examples/components/toggle_group.zx") },
+    .{ "tooltip", @import("examples/components/tooltip.zx") },
+};
+
+pub const all: [examples.len]Entry = all: {
+    @setEvalBranchQuota(1_000_000);
+    var out: [examples.len]Entry = undefined;
+    for (examples, &out) |example, *entry| entry.* = entryOf(example[0], example[1]);
+    break :all out;
+};
+
+pub fn in(comptime group: Group) []const Entry {
+    return comptime entries: {
+        var out: []const Entry = &.{};
+        for (examples, all) |example, entry| if (example[1].meta.group == group) {
+            out = out ++ .{entry};
+        };
+        break :entries out;
+    };
+}
+
+pub fn find(href: []const u8) ?Entry {
+    for (all) |entry| if (std.mem.eql(u8, entry.href, href)) return entry;
+    return null;
+}
+
+fn entryOf(comptime name: []const u8, comptime Example: type) Entry {
+    const file = code.file("components/" ++ name ++ ".zx");
+    if (snippet.importsFile(file.source)) @compileError(name ++ ".zx is shown on its own, so it can't import another file");
+    var parts: []const Part = &.{};
+    for (Example.meta.parts) |part| parts = parts ++ .{Part{ .name = part[0], .rows = rowsOf(part[1]) }};
+    const slug = slugOf(name);
+    const live = @hasField(@TypeOf(Example.meta), "live") and Example.meta.live;
+    return .{
+        .slug = slug,
+        .href = "/docs/components/" ++ (if (live) "live/" else "") ++ slug,
+        .live = live,
+        .title = if (@hasField(@TypeOf(Example.meta), "title")) Example.meta.title else lastPart(Example.meta.parts[0][0]),
+        .summary = Example.meta.summary,
+        .file = file,
+        .parts = parts,
+        .render = &struct {
+            fn render(page: zx.Page) anyerror!zx.Component {
+                return Example.Example(page);
+            }
+        }.render,
+    };
+}
+
+fn slugOf(comptime name: []const u8) []const u8 {
+    var out = name[0..name.len].*;
+    std.mem.replaceScalar(u8, &out, '_', '-');
+    const final = out;
+    return &final;
+}
+
+fn lastPart(comptime name: []const u8) []const u8 {
+    return name[(std.mem.findScalarLast(u8, name, '.') orelse return name) + 1 ..];
+}
+
+comptime {
+    @setEvalBranchQuota(1_000_000);
+    const elsewhere = .{ "Shell", "Styles" };
+    next: for (@typeInfo(kit).@"struct".decl_names) |name| {
+        if (!std.ascii.isUpper(name[0]) or @typeInfo(@TypeOf(@field(kit, name))) != .@"fn") continue;
+        for (elsewhere) |known| if (std.mem.eql(u8, known, name)) continue :next;
+        for (examples) |example| for (example[1].meta.parts) |part| {
+            const known = std.mem.cutPrefix(u8, part[0], name) orelse continue;
+            if (known.len == 0 or known[0] == '.') continue :next;
+        };
+        @compileError("kit." ++ name ++ " has no example in site/examples/components");
+    }
+}
+
+// The guides only quote these as text, so compile them here.
+comptime {
+    for (.{
+        @import("examples/guides/auth.zx"),
+        @import("examples/guides/classes.zx"),
+        @import("examples/guides/forms.zx"),
+        @import("examples/guides/helpers.zig"),
+        @import("examples/guides/helpers.zx"),
+        @import("examples/guides/icons.zx"),
+        @import("examples/guides/tables.zx"),
+        @import("examples/guides/theme.zig"),
+    }) |guide| {
+        for (@typeInfo(guide).@"struct".decl_names) |name| _ = &@field(guide, name);
+    }
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("code.zx");
+const props = @import("props.zx");
+const snippet = @import("snippet.zig");
+const File = snippet.File;
+const Row = props.Row;
+const rowsOf = props.rowsOf;

@@ -1,0 +1,10 @@
+pub fn Popover(allocator: zx.Allocator, props: struct { id: []const u8, label: ?[]const u8 = null }, children: zx.Component) zx.Component {
+    return (<div @{allocator} id={props.id} class={css.class("popover")} popover="auto" role="dialog" aria-label={props.label}>{children}</div>);
+}
+
+pub fn Tooltip(allocator: zx.Allocator, props: struct { text: []const u8 }, children: zx.Component) zx.Component {
+    return (<span @{allocator} class={css.class("tooltip")}>{children}<span role="tooltip">{props.text}</span></span>);
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

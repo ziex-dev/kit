@@ -1,0 +1,39 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<PeopleTable @allocator={page.arena} @client rows={people} per_page={3} />);
+}
+
+pub const PeopleTable = People.Client;
+
+const Role = enum { owner, admin, member };
+const Person = struct { name: []const u8, role: Role, commits: u32 };
+
+const People = kit.Table(Person, .{
+    .columns = &.{
+        .{ .field = .name },
+        .{ .field = .role, .filter = true },
+        .{ .field = .commits },
+    },
+    .one = "person",
+    .many = "people",
+});
+
+const people: []const Person = &.{
+    .{ .name = "Ada Lovelace", .role = .owner, .commits = 912 },
+    .{ .name = "Grace Hopper", .role = .admin, .commits = 640 },
+    .{ .name = "Alan Turing", .role = .member, .commits = 385 },
+    .{ .name = "Katherine Johnson", .role = .admin, .commits = 271 },
+    .{ .name = "Edsger Dijkstra", .role = .member, .commits = 158 },
+    .{ .name = "Radia Perlman", .role = .member, .commits = 530 },
+    .{ .name = "Barbara Liskov", .role = .admin, .commits = 447 },
+    .{ .name = "Margaret Hamilton", .role = .member, .commits = 806 },
+};
+
+pub const meta = .{
+    .title = "Table: pages",
+    .summary = "A table in the browser with pages instead of scrolling.",
+    .group = .data,
+    .parts = .{.{ "Table.Client", People.Client }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");
