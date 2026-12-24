@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ziex = .{
-            .url = "git+https://github.com/ziex-dev/ziex#b6cb2240a2eda8e0139890c66b20a46beeff12f0",
-            .hash = "ziex-0.2.0-dev-Z3YcvcU-nAAA--M3w4b2EjEWaNy58G_jUScn4sx_Q84n",
+            .url = "git+https://github.com/ziex-dev/ziex#9d0ad32440d0de1b5335fcb41e5286aceb1013cb",
+            .hash = "ziex-0.2.0-dev-Z3YcvfZenADrAjplRozZGKJleHCFCG1fut7U6fMYptsB",
             .lazy = true,
         },
         .lucide = .{

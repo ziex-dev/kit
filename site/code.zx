@@ -3,7 +3,7 @@ pub const CopyButton = kit.CopyButton;
 pub fn Code(allocator: zx.Allocator, props: struct { file: File }) zx.Component {
     const source = props.file.source;
     const is_zig = std.mem.endsWith(u8, props.file.name, ".zx") or std.mem.endsWith(u8, props.file.name, ".zig");
-    const html = if (is_zig) lang.Highlight.html(allocator, source) catch null else null;
+    const html = if (is_zig) lang.Highlight.html(allocator, source, .{ .class_prefix = "hl-" }) catch null else null;
     return (
         <figure @{allocator} class={css.code} translate="no">
             <figcaption>{props.file.name}<CopyButton @client value={source} /></figcaption>
