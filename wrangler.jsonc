@@ -7,7 +7,7 @@
 	"routes": [{ "pattern": "kit.ziex.dev", "custom_domain": true }],
 	"build": {
 		"watch_dir": "./site",
-		"command": "zig build zx -- build --target wasm32-wasi --release small --prerender"
+		"command": "zig build zx -- build --target wasm32-freestanding --release small --prerender"
 	},
 	"assets": {
 		"directory": "./zig-out/static",

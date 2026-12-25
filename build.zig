@@ -30,10 +30,14 @@ pub fn styles(kit: Kit) std.Build.Module.Import {
 }
 
 pub fn addImport(kit: Kit, app: anytype) void {
+    app.addImport("kit", kit.component(app));
+}
+
+fn component(kit: Kit, app: anytype) *std.Build.Module {
     const module = app.addComponent(.{ .root_source_file = kit.package.path("src/kit.zx") });
     module.addOptions("kit_options", kit.options());
     module.addAnonymousImport("icons", .{ .root_source_file = kit.iconSource() });
-    app.addImport("kit", module);
+    return module;
 }
 
 fn iconSource(kit: Kit) std.Build.LazyPath {
@@ -78,7 +82,8 @@ pub fn build(b: *std.Build) !void {
             .client = .{ .bindings = .{ .install_subdir = "bindings" } },
         },
     });
-    kit.addImport(app);
+    const module = kit.component(app);
+    app.addImport("kit", module);
     app.addImport("lang", b.dependencyFromBuildZig(ziex, .{}).module("lang"));
 
     const examples = b.addWriteFiles();
@@ -93,7 +98,6 @@ pub fn build(b: *std.Build) !void {
         ),
     }));
 
-    const module = exe.root_module.import_table.get("kit").?;
     try addEditorGraph(b, module);
 
     const starter = b.addSystemCommand(&.{ b.graph.zig_exe, "build", "--prefix" });
