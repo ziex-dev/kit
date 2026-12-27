@@ -1,0 +1,177 @@
+// Markdown as elements: HTML in it shows as text, and links with other schemes than the web's are dropped.
+pub fn Markdown(allocator: zx.Allocator, props: struct {
+    text: []const u8,
+    // More is coming, so unfinished marks at the end don't show.
+    streaming: bool = false,
+    // The level of its `#` headings, to fit below the page's own.
+    heading: u8 = 1,
+    // Copy buttons on code, for use inside an island.
+    copy: bool = false,
+}) !zx.Component {
+    const blocks = try parse(allocator, props.text, .{ .streaming = props.streaming });
+    const look: Look = .{ .heading = props.heading, .copy = props.copy };
+    return (
+        <div @{allocator} class={css.class("prose markdown")}>
+            <Blocks {blocks} {look} />
+        </div>
+    );
+}
+
+pub const parse = @import("markdown/parse.zig").parse;
+pub const isSafe = @import("markdown/parse.zig").isSafe;
+
+const Look = struct { heading: u8, copy: bool };
+
+fn Blocks(allocator: zx.Allocator, props: struct { blocks: []const Block, look: Look }) zx.Component {
+    return (<fragment @{allocator}>{for (props.blocks) |block| (<One {block} look={props.look} />)}</fragment>);
+}
+
+fn One(allocator: zx.Allocator, props: struct { block: Block, look: Look }) zx.Component {
+    return switch (props.block) {
+        .heading => |heading| (<Heading @{allocator} level={heading.level -| 1 +| props.look.heading} text={heading.text} />),
+        .paragraph => |text| (<p @{allocator}><Text {text} /></p>),
+        .code => |code| (<CodeBlock @{allocator} code={code.text} language={code.language} copy={props.look.copy} />),
+        .quote => |blocks| (<blockquote @{allocator}><Blocks {blocks} look={props.look} /></blockquote>),
+        .table => |table| (<Table @{allocator} {table} />),
+        .rule => (<hr @{allocator} class={css.class("separator")} />),
+        .list => |list| if (list.start) |start| (
+            <ol @{allocator} {start}>{for (list.items) |item| (<Item {item} look={props.look} />)}</ol>
+        ) else (
+            <ul @{allocator}>{for (list.items) |item| (<Item {item} look={props.look} />)}</ul>
+        ),
+    };
+}
+
+fn Heading(allocator: zx.Allocator, props: struct { level: u8, text: []const Inline }) zx.Component {
+    const text = (<Text @{allocator} text={props.text} />);
+    return switch (props.level) {
+        0, 1 => (<h1 @{allocator}>{text}</h1>),
+        2 => (<h2 @{allocator}>{text}</h2>),
+        3 => (<h3 @{allocator}>{text}</h3>),
+        4 => (<h4 @{allocator}>{text}</h4>),
+        5 => (<h5 @{allocator}>{text}</h5>),
+        else => (<h6 @{allocator}>{text}</h6>),
+    };
+}
+
+fn Item(allocator: zx.Allocator, props: struct { item: Block.Item, look: Look }) zx.Component {
+    const blocks = props.item.blocks;
+    // Its first line sits next to the bullet, not in a paragraph below it.
+    const line: []const Inline = if (blocks.len > 0 and blocks[0] == .paragraph) blocks[0].paragraph else &.{};
+    const rest = if (line.len > 0) blocks[1..] else blocks;
+    return (
+        <li @{allocator} class={if (props.item.checked != null) "is-task" else null}>
+            {if (props.item.checked) |checked| (<input type="checkbox" disabled {checked} />)}
+            <Text text={line} />
+            <Blocks blocks={rest} look={props.look} />
+        </li>
+    );
+}
+
+fn Table(allocator: zx.Allocator, props: struct { table: Block.Table }) zx.Component {
+    const table = props.table;
+    return (
+        <div @{allocator} class={css.class("markdown-table")}>
+            <table class={css.class("table")}>
+                <thead><tr>{for (table.head, 0..) |cell, i| (<th class=`is-{@tagName(table.aligns[i])}`><Text text={cell} /></th>)}</tr></thead>
+                <tbody>{for (table.rows) |row| (<Row {row} aligns={table.aligns} />)}</tbody>
+            </table>
+        </div>
+    );
+}
+
+fn Row(allocator: zx.Allocator, props: struct { row: []const Block.Cell, aligns: []const Block.Align }) zx.Component {
+    return (<tr @{allocator}>{for (props.row, 0..) |cell, i| (<td class=`is-{@tagName(props.aligns[i])}`><Text text={cell} /></td>)}</tr>);
+}
+
+fn Text(allocator: zx.Allocator, props: struct { text: []const Inline }) zx.Component {
+    return (<fragment @{allocator}>{for (props.text) |span| (<Span {span} />)}</fragment>);
+}
+
+fn Span(allocator: zx.Allocator, props: struct { span: Inline }) zx.Component {
+    return switch (props.span) {
+        .text => |text| (<fragment @{allocator}>{text}</fragment>),
+        .code => |code| (<code @{allocator}>{code}</code>),
+        .strong => |text| (<strong @{allocator}><Text {text} /></strong>),
+        .em => |text| (<em @{allocator}><Text {text} /></em>),
+        .strike => |text| (<del @{allocator}><Text {text} /></del>),
+        .line_break => (<br @{allocator} />),
+        .link => |link| if (std.ascii.startsWithIgnoreCase(link.href, "http")) (
+            <a @{allocator} href={link.href} target="_blank" rel="noopener noreferrer nofollow"><Text text={link.text} /></a>
+        ) else (
+            <a @{allocator} href={link.href}><Text text={link.text} /></a>
+        ),
+    };
+}
+
+test Markdown {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const cases = [_][2][]const u8{
+        .{ "Hi **bold** and *it* `a*b`", "<p>Hi <strong>bold</strong> and <em>it</em> <code>a*b</code></p>" },
+        .{ "**a *b*** ***c*** ~~d~~", "<p><strong>a <em>b</em></strong> <strong><em>c</em></strong> <del>d</del></p>" },
+        .{ "2 * 3 * 4, snake_case_name, \\*no\\*", "<p>2 * 3 * 4, snake_case_name, *no*</p>" },
+        .{ "**open", "<p>**open</p>" },
+        .{ "## Title ##\ntext", "<h2>Title</h2><p>text</p>" },
+        .{ "- a\n- b\n  - c\n\n1. x\n2. y", "<ul><li>a</li><li>b<ul><li>c</li></ul></li></ul><ol start=\"1\"><li>x</li><li>y</li></ol>" },
+        .{ "1. a\n\n   more\n\n2. b", "<ol start=\"1\"><li>a<p>more</p></li><li>b</li></ol>" },
+        .{ "> q\n> - z", "<blockquote><p>q</p><ul><li>z</li></ul></blockquote>" },
+        .{ "a  \nb<br>c", "<p>a<br />b<br />c</p>" },
+        .{ "[1] and [x](/y) ![p](http://e.vil/?s)", "<p>[1] and <a href=\"/y\">x</a> <a href=\"http://e.vil/?s\" target=\"_blank\" rel=\"noopener noreferrer nofollow\">p</a></p>" },
+        .{ "[x](javascript:alert(1)) end", "<p>x end</p>" },
+        .{ "See (https://a.b/c_(d)).", "<p>See (<a href=\"https://a.b/c_(d)\" target=\"_blank\" rel=\"noopener noreferrer nofollow\">https://a.b/c_(d)</a>).</p>" },
+        .{ "<script>x</script>", "<p>&lt;script&gt;x&lt;/script&gt;</p>" },
+    };
+    for (cases) |case| try expectHtml(arena.allocator(), case[0], false, case[1]);
+}
+
+test "Markdown while it streams" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const cases = [_][2][]const u8{
+        .{ "a **bo", "<p>a <strong>bo</strong></p>" },
+        .{ "a **", "<p>a </p>" },
+        .{ "a `co", "<p>a <code>co</code></p>" },
+        .{ "see [the docs](https://zi", "<p>see <strong>the docs</strong></p>" },
+        .{ "**done** then\n\n| a | b |", "<p><strong>done</strong> then</p>" },
+        .{ "**open\n\nnext", "<p>**open</p><p>next</p>" },
+    };
+    for (cases) |case| try expectHtml(arena.allocator(), case[0], true, case[1]);
+}
+
+// Whatever a model writes, and wherever the stream is cut, it renders.
+test "Markdown cut anywhere" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "# A\n\n- [x] **b** `c`\n  1. ***d*** [e](f \"g\") ![h](i)\n\n| j | k |\n|:-|-:|\n| l \\| m | `n|o` |\n\n```zig\nconst p = 1;\n```\n> > q\n---\n~~r~~ <https://s.t> \\\n*u _v* w_ )](( `` ` ``";
+    for (0..text.len + 1) |end| for ([_]bool{ true, false }) |streaming| {
+        _ = try html(arena.allocator(), text[0..end], streaming);
+        _ = try html(arena.allocator(), text[text.len - end ..], streaming);
+        _ = arena.reset(.retain_capacity);
+    };
+    for ([_][]const u8{ "*a ", "[", "> ", "`a", "- ", "**a*", "](", "|", "~~", "_a" }) |piece| {
+        const many = try arena.allocator().alloc(u8, piece.len * 2000);
+        for (many, 0..) |*c, i| c.* = piece[i % piece.len];
+        for ([_]bool{ true, false }) |streaming| _ = try html(arena.allocator(), many, streaming);
+        _ = arena.reset(.retain_capacity);
+    }
+}
+
+fn expectHtml(arena: std.mem.Allocator, text: []const u8, streaming: bool, wanted: []const u8) !void {
+    const full = try html(arena, text, streaming);
+    const open = std.mem.findScalar(u8, full, '>').? + 1;
+    try std.testing.expectEqualStrings(wanted, full[open .. full.len - "</div>".len]);
+}
+
+fn html(arena: std.mem.Allocator, text: []const u8, streaming: bool) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try (<Markdown @allocator={arena} {text} {streaming} />).render(&out.writer, .{});
+    return out.written();
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const Block = @import("markdown/parse.zig").Block;
+const Inline = @import("markdown/parse.zig").Inline;
+const CodeBlock = @import("code_block.zx").CodeBlock;

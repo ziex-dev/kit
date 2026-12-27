@@ -1,0 +1,11 @@
+pub fn AspectRatio(allocator: zx.Allocator, props: struct { width: u16 = 16, height: u16 = 9 }, children: zx.Component) zx.Component {
+    return (<div @{allocator} class={css.class("aspect")} style=`aspect-ratio:{props.width}/{props.height}`>{children}</div>);
+}
+
+// Each child is a slide. Scrolls by touch, trackpad and arrow keys, without JavaScript.
+pub fn Carousel(allocator: zx.Allocator, props: struct { label: []const u8 }, children: zx.Component) zx.Component {
+    return (<div @{allocator} class={css.class("carousel")} role="region" aria-label={props.label} tabindex="0">{children}</div>);
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

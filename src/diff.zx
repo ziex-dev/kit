@@ -1,0 +1,263 @@
+pub const File = @import("diff/File.zig");
+pub const View = enum { unified, split };
+pub const Patch = @import("diff/Patch.zig");
+// Reads the text of a .patch or .diff file.
+pub const parse = Patch.parse;
+// The diff of two texts.
+pub const compare = File.compare;
+
+// What changed in one file: two texts in `old` and `new`, or a `file` from `kit.diff`.
+pub fn Diff(allocator: zx.Allocator, props: struct {
+    // Shown above the lines, and says what language they are in.
+    name: []const u8 = "",
+    old: []const u8 = "",
+    new: []const u8 = "",
+    file: ?File = null,
+    view: View = .unified,
+    wrap: bool = true,
+    // Unchanged lines around each change. The rest is folded.
+    context: usize = 3,
+    open: bool = true,
+}) !zx.Component {
+    const file = props.file orelse try File.compare(allocator, .{ .name = props.name, .old = props.old, .new = props.new });
+    const body = try bodyOf(allocator, file, .{ .context = props.context, .split = props.view == .split });
+    const class = try std.mem.concat(allocator, u8, &.{
+        css.class("diff"),
+        if (props.view == .split) " is-split" else "",
+        if (props.wrap) " is-wrapped" else "",
+    });
+    if (file.name.len == 0) return (<div @{allocator} {class}>{body}</div>);
+    return (<div @{allocator} {class}><details open={props.open}><Head {file} />{body}</details></div>);
+}
+
+const views: []const Option = &.{ .{ .value = "unified", .label = "Unified" }, .{ .value = "split", .label = "Split" } };
+
+// The changes of many files, with a list of them. Works without a script, apart from the
+// buttons that act on several files.
+pub fn DiffViewer(allocator: zx.Allocator, props: struct {
+    // The text of a .patch or .diff file, or the `files` of one or from `kit.diff.compare`.
+    patch: []const u8 = "",
+    files: []const File = &.{},
+    // Differs between the viewers of a page.
+    id: []const u8 = "diff",
+    // The one it starts with.
+    view: View = .unified,
+    wrap: bool = true,
+    context: usize = 3,
+    // Files with more changed lines start closed.
+    most_open: usize = 1000,
+    // The names of files already viewed. Each checkbox is a `viewed` field with the file's name.
+    viewed: []const []const u8 = &.{},
+    // Remembers viewed files in this browser under this name, until they change again.
+    save_as: []const u8 = "",
+    // j and k go to the next and previous file, v marks one as viewed.
+    shortcuts: bool = true,
+}) !zx.Component {
+    const unnamed: [1]Patch.Commit = .{.{ .files = props.files }};
+    const patch: Patch = if (props.patch.len > 0) try .parse(allocator, props.patch) else .{ .commits = &unnamed };
+    const files = try patch.filesOf(allocator);
+    if (files.len == 0 and props.patch.len > 0 and patch.commits.len == 0) return (<Alert @{allocator} kind={.err}>This text has no changes in it that can be read.</Alert>);
+    var added: usize = 0;
+    var removed: usize = 0;
+    var damaged: usize = 0;
+    for (files) |file| {
+        added += file.added;
+        removed += file.removed;
+        damaged += @intFromBool(file.is_damaged);
+    }
+    const starts = try allocator.alloc(usize, patch.commits.len);
+    var start: usize = 1;
+    for (patch.commits, starts) |commit, *first| {
+        first.* = start;
+        start += commit.files.len;
+    }
+    return (
+        <section @{allocator} class={css.class("diff-viewer")} aria-label="Changes" data-save={if (props.save_as.len > 0) props.save_as else null} data-shortcuts={if (props.shortcuts) "" else null}>
+            <div class={css.class("diff-bar")}>
+                <p><strong>{files.len} {if (files.len == 1) "file" else "files"}</strong> changed {if (patch.commits.len > 1) (<>in {patch.commits.len} commits </>)}<Counts {added} {removed} /></p>
+                <ToggleGroup label="View" name=`{props.id}-view` value={@tagName(props.view)} options={views} />
+                <Checkbox name=`{props.id}-wrap` value="wrap" label="Wrap lines" checked={props.wrap} />
+                <DiffTools @client />
+            </div>
+            {if (damaged > 0) (<Alert kind={.err}>Part of this patch is missing or damaged. The files it touches say so.</Alert>)}
+            <div class={css.class("diff-layout")}>
+                <FileList {files} id={props.id} />
+                <div class={css.class("diff-list")}>
+                    {for (patch.commits, starts) |commit, first| (
+                        <>
+                            {if (commit.isNamed()) (<CommitHead {commit} />)}
+                            {for (commit.files, first..) |file, i| (
+                                <article class={css.class("diff")} id=`{props.id}-{i}` aria-label={file.name} data-hash={try allocator.print("{x}", .{file.hash()})}>
+                                    <details open={file.added + file.removed <= props.most_open and !contains(props.viewed, file.name)}>
+                                        <Head {file} />
+                                        {try bodyOf(allocator, file, .{ .context = props.context, .split = true })}
+                                    </details>
+                                    <div class={css.class("diff-actions")}>
+                                        <Button variant={.ghost} size={.sm} name="diff" value="copy" title="Copy path"><Icon name={.copy} /><Icon name={.check} /></Button>
+                                        <Checkbox name="viewed" value={file.name} label="Viewed" checked={contains(props.viewed, file.name)} />
+                                    </div>
+                                </article>
+                            )}
+                        </>
+                    )}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+// Each file links to `#<id>-<number>`, from 1.
+fn FileList(allocator: zx.Allocator, props: struct { files: []const File, id: []const u8 }) !zx.Component {
+    const files = try allocator.alloc(files_zx.File, props.files.len);
+    for (files, props.files, 1..) |*out, file, i| out.* = .{
+        .path = file.name,
+        .href = try allocator.print("#{s}-{d}", .{ props.id, i }),
+        .change = switch (file.status) {
+            .added, .copied => .added,
+            .deleted => .removed,
+            .renamed => .renamed,
+            else => .changed,
+        },
+        .added = file.added,
+        .removed = file.removed,
+    };
+    return (<div @{allocator} class={css.class("diff-files")}><files_zx.FileTree {files} label="Changed files" /></div>);
+}
+
+fn CommitHead(allocator: zx.Allocator, props: struct { commit: Patch.Commit }) zx.Component {
+    const commit = props.commit;
+    return (
+        <header @{allocator} class={css.class("diff-commit")}>
+            <strong>{if (commit.subject.len > 0) commit.subject else "No message"}</strong>
+            <p>
+                {if (commit.author.len > 0) (<span>{commit.author}</span>)}
+                {if (commit.date.len > 0) (<span>{commit.date}</span>)}
+                {if (commit.hash.len > 0) (<code title={commit.hash}>{commit.hash[0..@min(commit.hash.len, 8)]}</code>)}
+            </p>
+            {if (commit.message.len > 0) (<pre>{commit.message}</pre>)}
+        </header>
+    );
+}
+
+fn Head(allocator: zx.Allocator, props: struct { file: File }) zx.Component {
+    const file = props.file;
+    const moved = file.old_name.len > 0 and !std.mem.eql(u8, file.old_name, file.name);
+    return (
+        <summary @{allocator}>
+            <Icon name={.chevron_right} />
+            <span>{if (moved) (<><s>{file.old_name}</s> → </>)}{file.name}</span>
+            {if (file.status != .modified) (<Badge variant={badgeOf(file.status)}>{@tagName(file.status)}</Badge>)}
+            <Counts added={file.added} removed={file.removed} />
+        </summary>
+    );
+}
+
+fn badgeOf(status: File.Status) badge.Variant {
+    return switch (status) {
+        .added => .ok,
+        .deleted => .err,
+        else => .neutral,
+    };
+}
+
+pub fn Counts(allocator: zx.Allocator, props: struct { added: usize, removed: usize }) zx.Component {
+    return (
+        <span @{allocator} class={css.class("diff-counts")}>
+            {if (props.added > 0) (<span class="is-added">+{props.added}</span>)}
+            {if (props.removed > 0) (<span class="is-removed">−{props.removed}</span>)}
+        </span>
+    );
+}
+
+fn bodyOf(allocator: zx.Allocator, file: File, options: html.Options) !zx.Component {
+    const language = file.language();
+    const note = try noteOf(allocator, file);
+    const size = html.sizeOf(file);
+    var lines: std.Io.Writer.Allocating = .init(allocator);
+    try html.write(allocator, &lines.writer, file, options);
+    return (
+        <fragment @{allocator}>
+            {if (file.is_damaged) (<Alert kind={.err}>{if (file.isEmpty()) "The patch breaks off here. None of this file's changes could be read." else "Part of this file's patch is missing or damaged. This is what could be read."}</Alert>)}
+            {if (note.len > 0) (<p class={css.class("diff-note")}>{note}</p>)}
+            {if (!file.isEmpty()) (<div class={css.class("diff-body")} data-syntax={if (language.len > 0) language else null} style=`--digits:{size.digits};--columns:{size.columns}` @escaping={.none}>{lines.written()}</div>)}
+        </fragment>
+    );
+}
+
+fn noteOf(allocator: zx.Allocator, file: File) ![]const u8 {
+    if (file.old_mode.len > 0 and file.new_mode.len > 0) return allocator.print("Mode changed from {s} to {s}", .{ file.old_mode, file.new_mode });
+    if (!file.isEmpty() or file.is_damaged) return "";
+    return switch (file.body) {
+        .binary => "Binary file",
+        .merge => "Merged from several versions. Compare it with one of them to see its lines.",
+        .text => switch (file.status) {
+            .modified => "No changes",
+            .added, .deleted => "Empty file",
+            .renamed, .copied => "Nothing else changed",
+        },
+    };
+}
+
+fn contains(names: []const []const u8, name: []const u8) bool {
+    for (names) |other| if (std.mem.eql(u8, other, name)) return true;
+    return false;
+}
+
+pub const PatchOpener = @import("diff/opener.zx").PatchOpener;
+
+// Draws nothing that changes, so what it does to the page stays.
+pub fn DiffTools(allocator: zx.Allocator) zx.Component {
+    tools.listen();
+    return (
+        <div @{allocator} class={css.class("diff-tools")}>
+            <output></output>
+            <Button variant={.ghost} size={.sm} name="diff" value="previous" title="Previous file (k)"><Icon name={.arrow_up} /></Button>
+            <Button variant={.ghost} size={.sm} name="diff" value="next" title="Next file (j)"><Icon name={.arrow_down} /></Button>
+            <Button variant={.ghost} size={.sm} name="diff" value="close">Collapse all</Button>
+            <Button variant={.ghost} size={.sm} name="diff" value="open">Expand all</Button>
+        </div>
+    );
+}
+
+test {
+    _ = File;
+    _ = html;
+    _ = tools;
+    _ = @import("diff/myers.zig");
+    _ = Patch;
+    _ = @import("diff/words.zig");
+}
+
+test DiffViewer {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const cases = [_]struct { []const u8, []const []const u8 }{
+        .{ @embedFile("diff/examples/mail.patch"), &.{ "14 files</strong> changed in 2 commits", "<strong>Größer</strong>", "Jörg Müller", "And a second paragraph.", "Mode changed from 100644 to 100755", "<s>old name.txt</s> → moved.txt", "Binary file", "Empty file", "id=\"diff-14\"", "href=\"#diff-14\"" } },
+        .{ @embedFile("diff/examples/merge.patch"), &.{ "<strong>merged</strong>", "Merged from several versions" } },
+        .{ "--- a/x.ts\n+++ b/x.ts\n@@ -1,3 +1,3 @@\n a\n-b\n", &.{ "Part of this patch is missing", "This is what could be read", "data-syntax=\"typescript\"", "data-side=old>b</code>" } },
+        .{ "Dear all,", &.{"has no changes in it"} },
+    };
+    for (cases) |case| {
+        var out: std.Io.Writer.Allocating = .init(arena.allocator());
+        try (<DiffViewer @allocator={arena.allocator()} patch={case[0]} />).render(&out.writer, .{});
+        for (case[1]) |part| {
+            errdefer std.debug.print("no {s} in {s}\n", .{ part, out.written() });
+            try std.testing.expect(std.mem.find(u8, out.written(), part) != null);
+        }
+    }
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const files_zx = @import("files.zx");
+const html = @import("diff/html.zig");
+const tools = @import("diff/tools.zx");
+const Option = @import("Option.zig");
+const badge = @import("badge.zx");
+const Badge = badge.Badge;
+const Alert = @import("alert.zx").Alert;
+const Button = @import("button.zx").Button;
+const Checkbox = @import("choice.zx").Checkbox;
+const ToggleGroup = @import("choice.zx").ToggleGroup;
+const Icon = @import("icon.zx").Icon;

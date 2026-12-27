@@ -136,7 +136,7 @@ pub const article: Style = .{
     .max_width = .px(780),
     .padding = .raw("36px 0 80px"),
     .nest = &.{
-        .{ "& h1 + p", .{ .margin = .raw("0 0 28px"), .color = .raw("var(--muted-foreground)"), .font_size = .px(17) } },
+        .{ "& h1 + p:not(.editor-text *)", .{ .margin = .raw("0 0 28px"), .color = .raw("var(--muted-foreground)"), .font_size = .px(17) } },
     },
 };
 
@@ -160,8 +160,8 @@ pub const preview: Style = .{
     .padding = .px(32),
     .line_height = .raw("1.5"),
     .nest = &.{
-        .{ "& > :is(form, nav, .card, .field, .alert, .page-head, .empty, .metric, .progress, .auth-methods, .choices, .combobox, .accordions, .prose)", .{ .width = .raw("100%"), .max_width = .px(460), .margin = .raw("0") } },
-        .{ "& > :is(.page-head, .pager, div:has(> :is(.table-wrap, .table-scroll)))", .{ .max_width = .none } },
+        .{ "& > :is(form, nav, .card, .field, .alert, .page-head, .empty, .metric, .progress, .skeleton-text, .auth-methods, .choices, .combobox, .accordions, .prose, .trace, .queue, .stack-trace, div:has(> .trace))", .{ .width = .raw("100%"), .max_width = .px(460), .margin = .raw("0") } },
+        .{ "& > :is(.page-head, .pager, .chart, .bar-list, .tracker, .calendar, div:has(> :is(.table-wrap, .table-scroll)))", .{ .max_width = .none } },
         .{ "@media (max-width: 640px)", .{ .padding = .px(20) } },
     },
 };
@@ -211,6 +211,43 @@ pub const table: Style = .{
         .{ "& :is(th, td)", .{ .padding = .raw("10px 14px"), .text_align = .left, .vertical_align = .top } },
         .{ "& th", .{ .background = .raw("var(--muted)"), .color = .raw("var(--muted-foreground)"), .font_size = .px(13), .font_weight = .raw("550") } },
         .{ "& tr + tr td, & tbody td", .{ .border_top = .raw("1px solid var(--border)") } },
+    },
+};
+
+pub const playground: Style = .{ .margin_bottom = .px(32) };
+
+// Stays in view while you go down a long table.
+pub const stage: Style = .{
+    .margin_bottom = .px(12),
+    .border = line,
+    .border_radius = .raw("var(--radius)"),
+    .background = .raw("var(--background)"),
+    .nest = &.{
+        .{ "@media (min-width: 961px) and (min-height: 860px)", .{ .position = .sticky, .top = .px(72), .z_index = .number(3) } },
+        .{ ".site-preview", .{ .padding = .px(24) } },
+    },
+};
+
+pub const live_code: Style = .{
+    .max_height = .px(150),
+    .margin = .px(0),
+    .padding = .raw("12px 16px"),
+    .border_top = .raw("1px solid var(--border)"),
+    .background = .raw("var(--muted)"),
+    .overflow = .auto,
+    .font = .raw("12.5px/1.6 var(--font-mono)"),
+    .white_space = .pre_wrap,
+    .nest = &.{.{ "& code", .{ .font = .raw("inherit") } }},
+};
+
+pub const mail: Style = .{
+    .width = .raw("100%"),
+    .nest = &.{
+        .{ "& > p", .{ .display = .flex, .gap = .px(8), .margin = .raw("0 0 12px"), .overflow = .hidden, .white_space = .nowrap } },
+        .{ "& > p > span", .{ .color = .raw("var(--muted-foreground)") } },
+        .{ "& > iframe", .{ .display = .block, .width = .raw("100%"), .height = .px(560), .border = line, .border_radius = .raw("var(--radius)"), .background = .raw("#fff") } },
+        .{ "& > details", .{ .margin_top = .px(10), .font_size = .px(13) } },
+        .{ "& pre", .{ .white_space = .pre_wrap } },
     },
 };
 

@@ -13,7 +13,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A short status next to something else.",
     .group = .display,
-    .parts = .{.{ "Badge", kit.Badge }},
+    .parts = .{.{ "Badge", kit.Badge, .{ .props = .{ .variant = .ok, .dot = true }, .children = "Active" } }},
 };
 
 const zx = @import("zx");

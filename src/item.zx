@@ -1,0 +1,25 @@
+pub fn ItemGroup(allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<div @{allocator} class={css.class("item-group")}>{children}</div>);
+}
+
+pub fn Item(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    href: []const u8 = "",
+    media: ?zx.Component = null,
+    actions: ?zx.Component = null,
+}) zx.Component {
+    return (
+        <div @{allocator} class={css.class("item")}>
+            {props.media}
+            <div class={css.class("item-text")}>
+                {if (props.href.len > 0) (<a class={css.class("item-title")} href={props.href}>{props.title}</a>) else (<span class={css.class("item-title")}>{props.title}</span>)}
+                {if (props.description.len > 0) (<span class={css.class("hint")}>{props.description}</span>)}
+            </div>
+            {if (props.actions) |actions| (<div class={css.class("actions")}>{actions}</div>)}
+        </div>
+    );
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

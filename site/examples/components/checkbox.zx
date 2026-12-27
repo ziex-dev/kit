@@ -11,7 +11,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A box to tick, with its label.",
     .group = .forms,
-    .parts = .{.{ "Checkbox", kit.Checkbox }},
+    .parts = .{.{ "Checkbox", kit.Checkbox, .{ .props = .{ .name = "news", .label = "Send me news", .hint = "About once a month." } } }},
 };
 
 const zx = @import("zx");

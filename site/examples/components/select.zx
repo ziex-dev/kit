@@ -11,7 +11,7 @@ const Role = enum { owner, admin, member, read_only };
 pub const meta = .{
     .summary = "A native select, with options from a list or an enum.",
     .group = .forms,
-    .parts = .{ .{ "Select", kit.Select }, .{ "Option", kit.Option } },
+    .parts = .{ .{ "Select", kit.Select, .{ .props = .{ .name = "role", .options = kit.Option.of(Role), .value = "member" } } }, .{ "Option", kit.Option } },
 };
 
 const zx = @import("zx");

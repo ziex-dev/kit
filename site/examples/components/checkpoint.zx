@@ -1,0 +1,14 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Checkpoint @allocator={page.arena} id="turn_3" label="Discount field added" url="#" />);
+}
+
+pub const meta = .{
+    .summary = "A point in a conversation to go back to.",
+    .group = .agents,
+    .parts = .{
+        .{ "Checkpoint", kit.Checkpoint, .{ .props = .{ .id = "turn_3", .label = "Discount field added", .url = "#" } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

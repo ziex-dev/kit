@@ -1,9 +1,12 @@
 pub fn Example(page: zx.Page) zx.Component {
     return (
-        <div @allocator={page.arena} class="form">
-            <kit.Skeleton width="60%" />
-            <kit.Skeleton />
-            <kit.Skeleton height="96px" />
+        <div @allocator={page.arena} class="form" style="width:100%;max-width:360px">
+            <div style="display:flex;align-items:center;gap:12px">
+                <kit.Skeleton shape={.circle} height="40px" />
+                <kit.Skeleton shape={.text} width="180px" lines={2} />
+            </div>
+            <kit.Skeleton height="140px" />
+            <kit.Skeleton shape={.text} />
         </div>
     );
 }
@@ -11,7 +14,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "The shape of content that is still loading.",
     .group = .display,
-    .parts = .{.{ "Skeleton", kit.Skeleton }},
+    .parts = .{.{ "Skeleton", kit.Skeleton, .{ .props = .{ .height = "96px" } } }},
 };
 
 const zx = @import("zx");

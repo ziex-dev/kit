@@ -1,0 +1,10 @@
+pub fn Details(allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<dl @{allocator} class={css.class("details")}>{children}</dl>);
+}
+
+pub fn Detail(allocator: zx.Allocator, props: struct { label: []const u8 }, children: zx.Component) zx.Component {
+    return (<div @{allocator}><dt>{props.label}</dt><dd>{children}</dd></div>);
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");

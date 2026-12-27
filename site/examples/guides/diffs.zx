@@ -1,0 +1,47 @@
+// A page that reviews a branch.
+pub fn Page(page: zx.Page) !zx.Component {
+    const patch = try git(page.arena, page.request.io);
+    return (<kit.DiffViewer @allocator={page.arena} {patch} view={.split} save_as="review-main" />);
+}
+
+fn git(arena: std.mem.Allocator, io: std.Io) ![]const u8 {
+    const run = try std.process.run(arena, io, .{ .argv = &.{ "git", "diff", "main...HEAD" } });
+    return run.stdout;
+}
+
+// Only the Zig files of a patch.
+pub fn ZigFiles(allocator: zx.Allocator, props: struct { patch: []const u8 }) !zx.Component {
+    const patch = try kit.diff.parse(allocator, props.patch);
+    var files: std.ArrayList(kit.diff.File) = .empty;
+    for (try patch.filesOf(allocator)) |file| if (std.mem.endsWith(u8, file.name, ".zig")) try files.append(allocator, file);
+    return (<kit.DiffViewer @{allocator} files={files.items} />);
+}
+
+pub const Open = kit.PatchOpener;
+
+pub fn OpenPage(page: zx.Page) zx.Component {
+    return (<Open @allocator={page.arena} @client view={.split} />);
+}
+
+// Two versions of a text, such as a saved draft and the published page.
+pub fn Versions(allocator: zx.Allocator, props: struct { published: []const u8, draft: []const u8 }) zx.Component {
+    return (<kit.Diff @{allocator} name="page.md" old={props.published} new={props.draft} view={.split} />);
+}
+
+// Several of them, in one viewer. A large page stays small without the far unchanged lines.
+pub fn Drafts(allocator: zx.Allocator, props: struct { texts: []const kit.diff.File.Texts }) !zx.Component {
+    const files = try allocator.alloc(kit.diff.File, props.texts.len);
+    for (props.texts, files) |texts, *file| {
+        const whole = try kit.diff.compare(allocator, texts);
+        file.* = try whole.trimmed(allocator, 3);
+    }
+    return (<kit.DiffViewer @{allocator} {files} />);
+}
+
+pub const colors: zx.Style = .{
+    .extra = "--diff-added: #0969da; --diff-removed: #bc4c00; --diff-font-size: 13px; --diff-line-height: 22px; --diff-top: 56px;",
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

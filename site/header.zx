@@ -50,7 +50,7 @@ fn showSavedTheme() void {
     defer document.deinit();
     const picker = document.getElementById(picker_id) orelse return;
     defer picker.deinit();
-    picker.as(web.HTMLSelectElement).setValue(name);
+    picker.as(web.HtmlSelectElement).setValue(name);
 }
 
 fn onTheme(e: *zx.client.Event) void {
@@ -83,4 +83,4 @@ const zx = @import("zx");
 const web = zx.client.web;
 const kit = @import("kit");
 const themes = @import("themes.zig");
-const css = zx.css(@import("style.zig"));
+const css = zx.style.css(@import("style.zig"));

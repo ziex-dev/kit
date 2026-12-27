@@ -1,0 +1,113 @@
+pub const Group = enum { account, team, billing, orders, updates };
+
+const t = kit.email.templates;
+const Row = kit.email.Row;
+const site = "https://acme.example";
+
+pub const brand: kit.email.Brand = .{
+    .name = "Acme",
+    .url = site,
+    .support = "help@acme.example",
+};
+
+pub const samples = .{
+    .{ .group = .account, .Template = t.Welcome, .summary = "After signing up.", .props = .{ .name = "Ada", .url = site, .steps = steps } },
+    .{ .group = .account, .Template = t.VerifyEmail, .summary = "Checks that an address is theirs.", .props = .{ .url = site ++ "/confirm/8f2c" } },
+    .{ .group = .account, .Template = t.SignInCode, .summary = "A code to type in.", .props = .{ .code = "482915" } },
+    .{ .group = .account, .Template = t.SignInLink, .summary = "Signs in with one click.", .props = .{ .url = site ++ "/sign-in/8f2c" } },
+    .{ .group = .account, .Template = t.ResetPassword, .summary = "A link to choose a new password.", .props = .{ .url = site ++ "/reset/8f2c" } },
+    .{ .group = .account, .Template = t.PasswordChanged, .summary = "Warns that the password changed.", .props = .{ .reset_url = site ++ "/reset", .time = "3 June at 14:20 UTC" } },
+    .{ .group = .account, .Template = t.EmailChanged, .summary = "Goes to the old address.", .props = .{ .new_email = "ada@example.com", .url = site ++ "/recover" } },
+    .{ .group = .account, .Template = t.NewSignIn, .summary = "A sign-in from a new device.", .props = .{ .device = "Firefox on Linux", .time = "3 June at 14:20 UTC", .place = "Dhaka, Bangladesh", .url = site ++ "/sessions" } },
+    .{ .group = .account, .Template = t.AccountDeleted, .summary = "With or without time to undo it.", .props = .{ .days = 14, .url = site ++ "/restore" } },
+
+    .{ .group = .team, .Template = t.Invite, .summary = "An invite to a team.", .props = .{ .team = "Design", .by = "Grace Hopper", .role = "an admin", .url = site ++ "/invites/8f2c", .note = "This is where we keep the brand files." } },
+    .{ .group = .team, .Template = t.Comment, .summary = "A comment or a mention.", .props = .{ .by = "Grace Hopper", .on = "Homepage draft", .text = "Can we try a shorter title?", .url = site ++ "/p/12#comment-3", .mention = true, .settings_url = site ++ "/settings" } },
+    .{ .group = .team, .Template = t.Assigned, .summary = "A task that is theirs now.", .props = .{ .by = "Grace Hopper", .task = "Write the release notes", .due = "on Friday", .url = site ++ "/tasks/7", .settings_url = site ++ "/settings" } },
+
+    .{ .group = .billing, .Template = t.Receipt, .summary = "After a payment.", .props = .{ .number = "R-1042", .date = "1 June 2027", .lines = bill, .total = "$36.00", .paid_with = "Visa ending in 4242", .url = site ++ "/receipts/1042" } },
+    .{ .group = .billing, .Template = t.InvoiceDue, .summary = "An invoice to pay, or a reminder.", .props = .{ .number = "INV-207", .due = "15 June 2027", .lines = bill, .total = "$36.00", .url = site ++ "/invoices/207" } },
+    .{ .group = .billing, .Template = t.PaymentFailed, .summary = "A card that was declined.", .props = .{ .amount = "$36.00", .url = site ++ "/billing", .retry = "4 June", .ends = "15 June" } },
+    .{ .group = .billing, .Template = t.TrialEnding, .summary = "A few days before a trial ends.", .props = .{ .plan = "Pro", .ends = "15 June", .url = site ++ "/billing", .price = "$12 a month" } },
+    .{ .group = .billing, .Template = t.PlanChanged, .summary = "A new or different plan.", .props = .{ .plan = "Pro", .price = "$12 a month", .renews = "1 July 2027", .perks = perks, .url = site ++ "/billing" } },
+    .{ .group = .billing, .Template = t.PlanCanceled, .summary = "Until when it still works.", .props = .{ .plan = "Pro", .ends = "1 July", .url = site ++ "/billing" } },
+    .{ .group = .billing, .Template = t.Refund, .summary = "Money on its way back.", .props = .{ .amount = "$36.00", .number = "R-1042" } },
+
+    .{ .group = .orders, .Template = t.OrderConfirmed, .summary = "What was ordered.", .props = .{ .number = "#2210", .lines = order, .total = "$74.00", .ship_to = "Ada Lovelace, 12 Main Street, London", .url = site ++ "/orders/2210" } },
+    .{ .group = .orders, .Template = t.OrderShipped, .summary = "When it arrives and how to track it.", .props = .{ .number = "#2210", .carrier = "DHL", .tracking = "JD0146", .arrives = "on Thursday", .url = site ++ "/orders/2210" } },
+
+    .{ .group = .updates, .Template = t.Digest, .summary = "Numbers and highlights for a period.", .props = .{ .figures = figures, .highlights = highlights, .url = site ++ "/reports", .settings_url = site ++ "/settings" } },
+    .{ .group = .updates, .Template = t.Announcement, .summary = "Product news, with a way to unsubscribe.", .props = .{ .title = "Dark mode is here", .paragraphs = news, .url = site ++ "/blog/dark-mode", .unsubscribe_url = site ++ "/unsubscribe/8f2c" } },
+    .{ .group = .updates, .Template = t.ExportReady, .summary = "A file they asked for.", .props = .{ .url = site ++ "/exports/8f2c", .size = "24 MB" } },
+    .{ .group = .updates, .Template = t.Incident, .summary = "A problem, a fix or planned work.", .props = .{ .title = "Slow uploads in Europe", .text = "Uploads are taking longer than usual. We found the cause and are working on a fix.", .url = site ++ "/status" } },
+    .{ .group = .updates, .Template = t.ContactForm, .summary = "A message from your site, sent to you.", .props = .{ .name = "Ada Lovelace", .email = "ada@example.com", .topic = "Question about pricing", .text = "Hello,\nis there a discount for schools?" } },
+};
+
+const steps: []const []const u8 = &.{ "Create your first project", "Invite your team", "Connect your repository" };
+const bill: []const Row = &.{ .{ .label = "Pro, 3 seats", .value = "$30.00" }, .{ .label = "VAT", .value = "$6.00" } };
+const perks: []const []const u8 = &.{ "Unlimited projects", "Email support" };
+const order: []const Row = &.{ .{ .label = "2 × Notebook", .value = "$24.00" }, .{ .label = "1 × Desk lamp", .value = "$50.00" } };
+const figures: []const Row = &.{ .{ .label = "Visitors", .value = "4,812" }, .{ .label = "Sign-ups", .value = "96" }, .{ .label = "Sales", .value = "$1,240" } };
+const highlights: []const []const u8 = &.{ "Your busiest day was Tuesday.", "The pricing page got twice as many visits." };
+const news: []const []const u8 = &.{ "Acme now follows the theme of your device.", "You can also pick one yourself in your settings." };
+
+pub const Entry = struct { name: []const u8, title: []const u8, slug: []const u8, summary: []const u8, group: Group };
+
+pub const all: [samples.len]Entry = all: {
+    @setEvalBranchQuota(1_000_000);
+    var out: [samples.len]Entry = undefined;
+    for (samples, &out) |sample, *entry| entry.* = .{
+        .name = nameOf(sample.Template),
+        .title = spaced(lastPart(@typeName(sample.Template)), ' '),
+        .slug = spaced(lastPart(@typeName(sample.Template)), '-'),
+        .summary = sample.summary,
+        .group = sample.group,
+    };
+    break :all out;
+};
+
+pub fn find(slug: []const u8) ?Entry {
+    for (all) |entry| if (std.mem.eql(u8, entry.slug, slug)) return entry;
+    return null;
+}
+
+pub fn nameOf(comptime Template: type) []const u8 {
+    return "email.templates." ++ comptime lastPart(@typeName(Template));
+}
+
+// The email as an inbox shows it, in a frame that can't run scripts.
+pub fn Preview(comptime Template: type) fn (zx.Allocator, Template) anyerror!zx.Component {
+    return struct {
+        fn preview(allocator: zx.Allocator, template: Template) anyerror!zx.Component {
+            const mail = try template.message(allocator, brand);
+            return (
+                <div @{allocator} class={css.mail}>
+                    <p><strong>{mail.subject}</strong><span>{mail.preheader}</span></p>
+                    <iframe title={mail.subject} sandbox="" srcdoc={try mail.html(allocator)}></iframe>
+                    <details><summary>Plain text</summary><pre>{try mail.text(allocator)}</pre></details>
+                </div>
+            );
+        }
+    }.preview;
+}
+
+fn lastPart(comptime name: []const u8) []const u8 {
+    return name[std.mem.findScalarLast(u8, name, '.').? + 1 ..];
+}
+
+// "SignInCode" is "Sign in code" with spaces and "sign-in-code" with dashes.
+fn spaced(comptime name: []const u8, comptime separator: u8) []const u8 {
+    comptime {
+        var out: []const u8 = "";
+        for (name, 0..) |c, i| {
+            if (i > 0 and std.ascii.isUpper(c)) out = out ++ .{separator};
+            out = out ++ .{if (i > 0 or separator == '-') std.ascii.toLower(c) else c};
+        }
+        return out;
+    }
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const css = zx.style.css(@import("style.zig"));

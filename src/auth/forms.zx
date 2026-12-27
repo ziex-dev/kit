@@ -49,6 +49,65 @@ pub fn EmailForm(allocator: zx.Allocator, props: struct {
     );
 }
 
+pub fn SignUpForm(allocator: zx.Allocator, props: struct {
+    action: zx.ActionHandle,
+    reply: Reply,
+    next: []const u8 = "",
+    email: []const u8 = "",
+    email_label: []const u8 = "Email",
+    placeholder: []const u8 = "you@example.com",
+    min_length: u8 = 8,
+    submit: []const u8 = "Create account",
+    pending: []const u8 = "Creating your account…",
+    sign_in_href: []const u8 = "",
+}, children: zx.Component) zx.Component {
+    const busy = props.action.pending or props.reply.isLeaving();
+    return (
+        <form @{allocator} class={css.class("form")} action={props.action}>
+            <ReplyAlert reply={props.reply} />
+            <input type="hidden" name="next" value={props.next} />
+            <Field label="Name">
+                <input class={css.class("input")} name="name" autocomplete="name" autofocus required readonly={busy} />
+            </Field>
+            <Field label={props.email_label}>
+                <input class={css.class("input")} type="email" name="email" autocomplete="username" spellcheck="false" autocapitalize="off" required placeholder={props.placeholder} value={props.email} readonly={busy} />
+            </Field>
+            <Field label="Password" hint=`At least {props.min_length} characters.`>
+                <input class={css.class("input")} type="password" name="password" autocomplete="new-password" required minlength={props.min_length} readonly={busy} />
+            </Field>
+            {children}
+            <button class={css.class("btn btn-lg btn-primary")} type="submit" disabled={busy}>{if (busy) props.pending else props.submit}</button>
+            {if (props.sign_in_href.len > 0) (<a class={css.class("auth-link")} href={props.sign_in_href}>Already have an account? Sign in</a>)}
+        </form>
+    );
+}
+
+// `children` is for hidden inputs, such as the token from an emailed link.
+pub fn NewPasswordForm(allocator: zx.Allocator, props: struct {
+    action: zx.ActionHandle,
+    reply: Reply,
+    username: []const u8 = "",
+    min_length: u8 = 8,
+    submit: []const u8 = "Save password",
+    pending: []const u8 = "Saving…",
+}, children: zx.Component) zx.Component {
+    const busy = props.action.pending or props.reply.isLeaving();
+    return (
+        <form @{allocator} class={css.class("form")} action={props.action}>
+            <ReplyAlert reply={props.reply} />
+            {children}
+            {if (props.username.len > 0) (<input type="hidden" name="username" value={props.username} autocomplete="username" />)}
+            <Field label="New password" hint=`At least {props.min_length} characters.`>
+                <input class={css.class("input")} type="password" name="password" autocomplete="new-password" autofocus required minlength={props.min_length} readonly={busy} />
+            </Field>
+            <Field label="Confirm password">
+                <input class={css.class("input")} type="password" name="confirm" autocomplete="new-password" required minlength={props.min_length} readonly={busy} />
+            </Field>
+            <button class={css.class("btn btn-lg btn-primary")} type="submit" disabled={busy}>{if (busy) props.pending else props.submit}</button>
+        </form>
+    );
+}
+
 const zx = @import("zx");
 const css = @import("../css.zig");
 const Reply = @import("../Reply.zig");

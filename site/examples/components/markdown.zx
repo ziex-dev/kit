@@ -1,0 +1,34 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Markdown @allocator={page.arena} {text} heading={3} />);
+}
+
+const text =
+    \\# Release notes
+    \\
+    \\Exports are **twice as fast**, and `kit export` takes *several* files.
+    \\
+    \\1. Update the package
+    \\2. Run the migration:
+    \\
+    \\```sh
+    \\zig build migrate
+    \\```
+    \\
+    \\| Format | Before | Now |
+    \\| :-- | --: | --: |
+    \\| CSV | 4.1 s | 2.0 s |
+    \\| PDF | 9.8 s | 4.7 s |
+    \\
+    \\> Questions? See the [guide](/docs).
+;
+
+pub const meta = .{
+    .summary = "Shows Markdown, also while it is being written.",
+    .group = .chat,
+    .parts = .{
+        .{ "Markdown", kit.Markdown, .{ .props = .{ .text = "Some **bold** text, a [link](/docs) and `code`.", .heading = 3 } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

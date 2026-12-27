@@ -1,0 +1,254 @@
+// One row of the list.
+pub const Conversation = struct {
+    name: []const u8,
+    href: []const u8,
+    subject: []const u8 = "",
+    // The start of the last message.
+    preview: []const u8 = "",
+    // Such as `kit.fmt.ago` gives.
+    when: []const u8 = "",
+    avatar: []const u8 = "",
+    unread: u32 = 0,
+    active: bool = false,
+    tags: []const []const u8 = &.{},
+};
+
+pub const Search = struct {
+    action: []const u8,
+    value: []const u8 = "",
+    name: []const u8 = "q",
+    placeholder: []const u8 = "Search conversations…",
+    // Sent along, such as the folder that is open.
+    keep: []const Kept = &.{},
+
+    pub const Kept = struct { name: []const u8, value: []const u8 };
+};
+
+// A list of conversations next to the open one, its children: a `Thread`, or a `kit.Chat`.
+// Narrow places show one at a time, the open one when `is_open`.
+pub fn Inbox(allocator: zx.Allocator, props: struct {
+    items: []const Conversation,
+    is_open: bool = false,
+    title: []const u8 = "Inbox",
+    // Such as "Unread" and "Closed".
+    folders: []const Tab = &.{},
+    search: ?Search = null,
+    // Next to the title.
+    actions: ?zx.Component = null,
+    // Below the list, such as a `kit.Pagination`.
+    foot: ?zx.Component = null,
+    empty: []const u8 = "No conversations here.",
+    height: []const u8 = "640px",
+}, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class={if (props.is_open) css.class("inbox is-open") else css.class("inbox")} style=`height:{props.height}`>
+            <div>
+                <section class={css.class("inbox-side")} aria-label={props.title}>
+                    <header>
+                        <strong>{props.title}</strong>
+                        {if (props.actions) |actions| (<div class={css.class("actions")}>{actions}</div>)}
+                    </header>
+                    {if (props.search) |search| (<SearchForm {search} />)}
+                    {if (props.folders.len > 0) (<Tabs tabs={props.folders} label="Folders" />)}
+                    {if (props.items.len > 0) (
+                        <ul>{for (props.items) |item| (<li><Row {item} /></li>)}</ul>
+                    ) else (
+                        <p class={css.class("inbox-none")}>{props.empty}</p>
+                    )}
+                    {props.foot}
+                </section>
+                <div class={css.class("inbox-main")}>{children}</div>
+            </div>
+        </div>
+    );
+}
+
+fn SearchForm(allocator: zx.Allocator, props: struct { search: Search }) zx.Component {
+    const search = props.search;
+    return (
+        <form @{allocator} method="get" action={search.action} role="search">
+            <input class={css.class("input")} type="search" name={search.name} value={search.value} placeholder={search.placeholder} aria-label="Search" />
+            {for (search.keep) |pair| (<input type="hidden" name={pair.name} value={pair.value} />)}
+        </form>
+    );
+}
+
+fn Row(allocator: zx.Allocator, props: struct { item: Conversation }) zx.Component {
+    const item = props.item;
+    return (
+        <a
+            @{allocator}
+            class=`{css.class("inbox-row")}{if (item.active) " is-active" else ""}{if (item.unread > 0) " is-unread" else ""}`
+            href={item.href}
+            aria-current={if (item.active) @as(?[]const u8, "true") else null}
+        >
+            <Avatar name={item.name} src={item.avatar} size={.md} />
+            <span>
+                <span><strong>{item.name}</strong><small>{item.when}</small></span>
+                {if (item.subject.len > 0) (<span>{item.subject}</span>)}
+                <span>
+                    <span>{item.preview}</span>
+                    {if (item.unread > 0) (<b aria-label=`{item.unread} unread`>{if (item.unread > 99) "99+" else allocator.print("{d}", .{item.unread}) catch ""}</b>)}
+                </span>
+                {if (item.tags.len > 0) (<span>{for (item.tags) |tag| (<Badge>{tag}</Badge>)}</span>)}
+            </span>
+        </a>
+    );
+}
+
+pub const Status = enum { none, sending, sent, delivered, read, failed };
+
+pub const Message = struct {
+    from: []const u8 = "",
+    text: []const u8 = "",
+    // Yours, on the right.
+    mine: bool = false,
+    // Seconds since 1970, or 0 to show no time.
+    at: i64 = 0,
+    avatar: []const u8 = "",
+    files: []const File = &.{},
+    // Only the team sees it.
+    note: bool = false,
+    status: Status = .none,
+
+    // Follows `before` closely enough to sit in one group with it.
+    fn continues(message: Message, before: Message) bool {
+        return message.mine == before.mine and message.note == before.note and
+            std.mem.eql(u8, message.from, before.from) and message.at -| before.at < 5 * std.time.s_per_min;
+    }
+};
+
+// What people wrote to each other, by day, with the newest in view. Its children go below, such as a `kit.PromptBox`.
+pub fn Thread(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    messages: []const Message,
+    // Back to the list, where only one of them fits.
+    back: []const u8 = "",
+    actions: ?zx.Component = null,
+    // For "Today" and "Yesterday".
+    today: ?Date = null,
+    utc_offset_minutes: i32 = 0,
+}, children: zx.Component) !zx.Component {
+    const clock: Clock = .{ .offset = @as(i64, props.utc_offset_minutes) * std.time.s_per_min, .today = props.today };
+    return (
+        <section @{allocator} class={css.class("thread")} aria-label={props.title}>
+            <header>
+                {if (props.back.len > 0) (<a class={css.class("btn btn-ghost btn-icon thread-back")} href={props.back} aria-label="Back to the list"><Icon name={.chevron_left} /></a>)}
+                <div>
+                    <strong>{props.title}</strong>
+                    {if (props.description.len > 0) (<small>{props.description}</small>)}
+                </div>
+                {if (props.actions) |actions| (<div class={css.class("actions")}>{actions}</div>)}
+            </header>
+            <div class={css.class("messages")} role="log" tabindex="0" aria-label="Messages">
+                <ol class={css.class("messages-list")}>
+                    {for (props.messages, 0..) |message, i| (<Entry {message} before={if (i > 0) props.messages[i - 1] else null} {clock} />)}
+                </ol>
+            </div>
+            <footer>{children}</footer>
+        </section>
+    );
+}
+
+const Clock = struct {
+    offset: i64,
+    today: ?Date,
+
+    fn day(clock: Clock, at: i64) Date {
+        return .of(at + clock.offset);
+    }
+
+    fn dayName(clock: Clock, arena: std.mem.Allocator, at: i64) ![]const u8 {
+        const date = clock.day(at);
+        if (clock.today) |today| {
+            if (date.order(today) == .eq) return "Today";
+            if (date.order(today.addDays(-1)) == .eq) return "Yesterday";
+        }
+        return date.short(arena);
+    }
+
+    fn time(clock: Clock, arena: std.mem.Allocator, at: i64) ![]const u8 {
+        const minutes: u64 = @intCast(@divTrunc(@mod(at + clock.offset, std.time.s_per_day), std.time.s_per_min));
+        return arena.print("{d:0>2}:{d:0>2}", .{ minutes / 60, minutes % 60 });
+    }
+};
+
+fn Entry(allocator: zx.Allocator, props: struct { message: Message, before: ?Message, clock: Clock }) !zx.Component {
+    const message = props.message;
+    const clock = props.clock;
+    const new_day = message.at > 0 and (props.before == null or clock.day(message.at).order(clock.day(props.before.?.at)) != .eq);
+    const joined = !new_day and props.before != null and message.continues(props.before.?);
+    const who = if (message.from.len > 0) message.from else if (message.mine) "You" else "Them";
+    return (
+        <fragment @{allocator}>
+            {if (new_day) (<li class={css.class("thread-day")}><span>{try clock.dayName(allocator, message.at)}</span></li>)}
+            <li class=`{css.class("thread-message")}{if (message.mine) " is-mine" else ""}{if (message.note) " is-note" else ""}{if (joined) " is-joined" else ""}`>
+                {if (!message.mine and !joined) (<Avatar name={who} src={message.avatar} size={.sm} />)}
+                <div>
+                    {if (joined) (<span class={css.class("sr-only")}>{who}:</span>) else (<small>{who}{if (message.note) " left a note" else ""}</small>)}
+                    <Files files={message.files} />
+                    {if (message.text.len > 0) (<p>{message.text}</p>)}
+                    {if (message.at > 0 or message.status != .none) (
+                        <small class={if (message.status == .failed) "is-failed" else null}>
+                            {if (message.at > 0) (<time>{try clock.time(allocator, message.at)}</time>)}
+                            {if (message.status != .none) (<span>{statusOf(message.status)}</span>)}
+                        </small>
+                    )}
+                </div>
+            </li>
+        </fragment>
+    );
+}
+
+fn statusOf(status: Status) []const u8 {
+    return switch (status) {
+        .none => "",
+        .sending => "Sending…",
+        .sent => "Sent",
+        .delivered => "Delivered",
+        .read => "Read",
+        .failed => "Not sent",
+    };
+}
+
+test Clock {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    // 2026-12-27 23:30 UTC, which is the next day two hours east.
+    const at = 1_798_414_200;
+    const utc: Clock = .{ .offset = 0, .today = .{ .year = 2026, .month = 12, .day = 28 } };
+    const east: Clock = .{ .offset = 2 * std.time.s_per_hour, .today = utc.today };
+    try std.testing.expectEqualStrings("Yesterday", try utc.dayName(arena.allocator(), at));
+    try std.testing.expectEqualStrings("Today", try east.dayName(arena.allocator(), at));
+    try std.testing.expectEqualStrings("23:30", try utc.time(arena.allocator(), at));
+    try std.testing.expectEqualStrings("01:30", try east.time(arena.allocator(), at));
+}
+
+test Thread {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const messages: []const Message = &.{
+        .{ .from = "Ada", .text = "One", .at = 1000 },
+        .{ .from = "Ada", .text = "<b>", .at = 1060 },
+        .{ .mine = true, .text = "Three", .at = 1070, .status = .read },
+        .{ .mine = true, .text = "Later", .at = 1070 + 2 * std.time.s_per_day },
+    };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Thread @allocator={arena.allocator()} title="Ada" {messages}>end</Thread>).render(&out.writer, .{});
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "is-joined"));
+    try std.testing.expectEqual(2, std.mem.count(u8, out.written(), "thread-day"));
+    try std.testing.expect(std.mem.find(u8, out.written(), "<p>&lt;b&gt;</p>") != null);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const Date = @import("Date.zig");
+const File = @import("chat.zx").File;
+const Files = @import("chat.zx").Files;
+const Avatar = @import("avatar.zx").Avatar;
+const Badge = @import("badge.zx").Badge;
+const Icon = @import("icon.zx").Icon;
+const Tab = @import("tabs.zx").Tab;
+const Tabs = @import("tabs.zx").Tabs;

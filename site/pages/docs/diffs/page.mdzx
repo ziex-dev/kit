@@ -1,0 +1,57 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Diffs
+
+`kit.DiffViewer` shows the files of a patch and `kit.Diff` what changed between two texts. See them [in one file](/docs/components/diff) and [in several](/docs/components/diff-viewer).
+
+## A .patch or .diff file
+
+Pass the text of the file as it is:
+
+<Code file={comptime code.decls("guides/diffs.zx", &.{ "Page", "git" })} />
+
+It can come from `git diff`, `git show`, `git log -p`, `git format-patch` or `diff -u`, with or without `a/` and `b/` before the names. Commits show their subject, author and message above their files. Renames, copies, new and deleted files, binary files, changed modes and changed line endings are all marked.
+
+If part of a patch is missing or damaged, the rest still shows, with a message where it breaks off. The versions of a merge (`git show` of a merge commit) are listed without their lines.
+
+`kit.diff.parse` gives you the commits and files to work with first:
+
+<Code file={comptime code.decls("guides/diffs.zx", &.{"ZigFiles"})} />
+
+## Opening one in the browser
+
+[`kit.PatchOpener`](/docs/components/patch-opener) lets people choose, drop or paste a file. It is read in their browser and never uploaded:
+
+<Code file={comptime code.decls("guides/diffs.zx", &.{ "Open", "OpenPage" })} />
+
+## Reviewing
+
+With `save_as` the browser remembers which files were viewed. A file that changes afterwards shows again. To keep that on your server instead, pass the names in `viewed`: each checkbox is a form field called `viewed`.
+
+`j` and `k` go to the next and previous file and `v` marks one as viewed. Turn them off with `shortcuts={false}`.
+
+## Two texts
+
+<Code file={comptime code.decls("guides/diffs.zx", &.{ "Versions", "Drafts" })} />
+
+A patch has only a few lines around each change. Two texts have all of them, folded until you open them. `trimmed` leaves those out.
+
+## Large diffs
+
+The browser draws only the lines in view. Files with over 1,000 changed lines start closed, which `most_open` changes.
+
+## Without a script
+
+Files, folded lines, the split view and wrapping are HTML and CSS. Copying a path, going from file to file, and closing a file once it is viewed need the script.
+
+## Colors
+
+Diffs take the theme's `success` and `destructive` colors. Set these variables to use others, or to make room for a fixed bar at the top:
+
+<Code file={comptime code.decls("guides/diffs.zx", &.{"colors"})} />
+
+To color the code itself, each file's lines are in an element with `data-syntax`, such as `data-syntax="zig"`, and each line is a `code` element with `data-line`.

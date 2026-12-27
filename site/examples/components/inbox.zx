@@ -1,0 +1,43 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <kit.Inbox @allocator={page.arena} {items} {folders} is_open={true} height="520px">
+            <kit.Thread title="Ada Lovelace" description="Order 1042" back="#list" {messages}>
+                <kit.PromptBox placeholder="Reply to Ada…" />
+            </kit.Thread>
+        </kit.Inbox>
+    );
+}
+
+const items: []const kit.inbox.Conversation = &.{
+    .{ .name = "Ada Lovelace", .href = "#ada", .subject = "Order 1042", .preview = "That works, thank you!", .when = "2m ago", .active = true },
+    .{ .name = "Grace Hopper", .href = "#grace", .subject = "Invoice for May", .preview = "Could you add our tax number?", .when = "1h ago", .unread = 2, .tags = &.{"Billing"} },
+    .{ .name = "Alan Turing", .href = "#alan", .subject = "Can't sign in", .preview = "You: Try the link we just sent.", .when = "1d ago" },
+};
+
+const folders: []const kit.tabs.Tab = &.{
+    .{ .label = "Open", .href = "#open", .active = true, .count = 3 },
+    .{ .label = "Closed", .href = "#closed" },
+};
+
+const messages: []const kit.inbox.Message = &.{
+    .{ .from = "Ada Lovelace", .text = "Hi! My order arrived without the cable.", .at = 1_798_362_000 },
+    .{ .from = "Ada Lovelace", .text = "Can you send one?", .at = 1_798_362_060 },
+    .{ .from = "Sam", .mine = true, .note = true, .text = "Second time this week. Told the warehouse.", .at = 1_798_363_000 },
+    .{ .from = "Sam", .mine = true, .text = "Sorry about that. It ships today and arrives on Tuesday.", .at = 1_798_363_200, .status = .read },
+    .{ .from = "Ada Lovelace", .text = "That works, thank you!", .at = 1_798_364_000 },
+};
+
+pub const meta = .{
+    .summary = "A list of conversations next to the open one.",
+    .group = .chat,
+    .parts = .{
+        .{ "Inbox", kit.Inbox },
+        .{ "Thread", kit.Thread },
+        .{ "inbox.Conversation", kit.inbox.Conversation },
+        .{ "inbox.Message", kit.inbox.Message },
+        .{ "inbox.Search", kit.inbox.Search },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

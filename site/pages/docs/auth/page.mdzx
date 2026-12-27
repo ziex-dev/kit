@@ -8,7 +8,7 @@ const Code = code.Code;
 
 ## The page
 
-`kit.auth.Page` has the brand, title and message. `kit.auth.SignIn` lists the providers set up in `zx.Auth`, and shows a passkey button once someone has registered one.
+`kit.auth.Page` has the brand, title and message. `kit.auth.SignIn` lists the providers set up in `zx.Auth`, and a passkey button when you pass `.{ .passkey = true }`.
 
 <Code file={comptime code.decls("guides/auth.zx", &.{ "LoginPage", "messages" })} />
 
@@ -16,16 +16,31 @@ const Code = code.Code;
 
 ## Forms
 
+- [SignUpForm](/docs/components/live/sign-up-form) asks for a name, an email and a new password.
+- [NewPasswordForm](/docs/components/live/new-password-form) asks for a new password twice.
 - [PasswordForm](/docs/components/live/password-form) asks for an email and a password.
 - [EmailForm](/docs/components/live/email-form) asks for an email to send a code to.
 - [CodeForm](/docs/components/live/code-form) takes that code.
 
-Your action checks the password or the code.
+Your action does the rest: the forms only post what was typed.
 
-## Sessions and passkeys in a database
+## Sessions
 
-`kit.auth.store` keeps them in `zx.db`. Create the tables from `kit.auth.store.schema`, then give `zx.Auth` the store:
+The kit has no database code. You keep sessions in your own tables, or anywhere else, and give `zx.Auth` the functions that read and write them:
 
-<Code file={comptime code.decls("guides/auth.zx", &.{ "store", "authOf", "config", "authorize" })} />
+<Code file={comptime code.decls("guides/auth.zx", &.{ "store", "authOf", "putSession", "getSession", "deleteSession" })} />
+
+`token_hash` is safe to store: the token itself is only in the cookie.
 
 `config` returns a provider's credentials, and `authorize` decides who may sign in. **This example lets everyone in**, so check the account in yours.
+
+<Code file={comptime code.decls("guides/auth.zx", &.{ "config", "authorize" })} />
+
+## Passkeys
+
+Without `.passkeys`, the store has none. To keep them, pass your own `put`, `get`, `list`, `use` and `delete`:
+
+- `delete` must check the owner, so one account can't remove another's passkey.
+- `use` saves the new sign count and the time.
+
+[Passkeys](/docs/components/passkeys) is the list for an account page, `kit.auth.passkeys.Links.of` fills in its links, and `kit.auth.account_messages` has the text for the page it lands on.

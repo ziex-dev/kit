@@ -1,0 +1,139 @@
+// A color for each pair of row and column: the darker, the higher.
+pub fn Heatmap(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    columns: []const []const u8,
+    rows: []const []const u8,
+    // A list for each row, with a value for each column.
+    cells: []const []const f64,
+    values: bool = false,
+    before: []const u8 = "",
+    unit: []const u8 = "",
+}) !zx.Component {
+    const format: Format = .{ .before = props.before, .unit = props.unit };
+    var highest: f64 = 0;
+    for (props.cells) |row| for (row) |value| {
+        if (std.math.isFinite(value)) highest = @max(highest, value);
+    };
+    return (
+        <Frame @{allocator} title={props.title} description={props.description}>
+            <div class={css.class("chart-heat")} style=`grid-template-columns:auto repeat({props.columns.len},minmax(0,1fr))`>
+                <span></span>
+                {for (props.columns) |column| (<small class="is-column">{column}</small>)}
+                {for (props.rows, 0..) |row, r| (
+                    <>
+                        <small>{row}</small>
+                        {for (props.columns, 0..) |column, c| (
+                            <Cell label=`{row}, {column}` value={format.text(allocator, cellAt(props.cells, r, c))} level={level(cellAt(props.cells, r, c), highest)} shown={props.values} />
+                        )}
+                    </>
+                )}
+            </div>
+            <Ramp low={format.text(allocator, 0)} high={format.text(allocator, highest)} />
+        </Frame>
+    );
+}
+
+fn Cell(allocator: zx.Allocator, props: struct { label: []const u8, value: []const u8, level: f64, shown: bool }) zx.Component {
+    return (
+        <span @{allocator} class={if (props.level > 55) css.class("chart-cell is-strong") else css.class("chart-cell")} role="img" tabindex="0" aria-label=`{props.label}: {props.value}` data-tip=`{props.label}: {props.value}` style=`--level:{props.level}%`>
+            {if (props.shown) props.value else ""}
+        </span>
+    );
+}
+
+pub const Day = struct { label: []const u8, value: f64 };
+
+// A square for each day in columns of weeks. `first` is the weekday of the first day, from 0.
+pub fn ActivityChart(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    days: []const Day,
+    first: u3 = 0,
+    unit: []const u8 = "",
+}) zx.Component {
+    const format: Format = .{ .unit = props.unit };
+    var highest: f64 = 0;
+    var total: f64 = 0;
+    for (props.days) |day| if (std.math.isFinite(day.value)) {
+        highest = @max(highest, day.value);
+        total += day.value;
+    };
+    return (
+        <Frame @{allocator} title={props.title} description={props.description}>
+            <div class={css.class("chart-days")} role="img" aria-label=`{format.text(allocator, total)} in {props.days.len} days`>
+                {for (props.days, 0..) |day, i| (
+                    <span class={css.class("chart-cell")} data-tip=`{day.label}: {format.text(allocator, day.value)}` style=`--level:{step(day.value, highest)}%{if (i == 0) ";grid-row-start:" else ""}{if (i == 0) weekdays[props.first] else ""}`></span>
+                )}
+            </div>
+            <Ramp low="Less" high="More" />
+        </Frame>
+    );
+}
+
+const weekdays: [8][]const u8 = .{ "1", "2", "3", "4", "5", "6", "7", "7" };
+
+pub const Check = struct { label: []const u8, kind: enum { ok, warn, err, none } = .ok };
+
+// A block for each check, such as a day of uptime.
+pub fn Tracker(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    // Shown at the end, such as "99.9% uptime".
+    note: []const u8 = "",
+    checks: []const Check,
+}) zx.Component {
+    return (
+        <div @{allocator} class={css.class("tracker")}>
+            <header><strong>{props.title}</strong>{if (props.note.len > 0) (<span>{props.note}</span>)}</header>
+            <ol>
+                {for (props.checks) |check| (<li class=`{css.class("chart-cell")} is-{@tagName(check.kind)}` data-tip={check.label} aria-label=`{check.label}: {words(check.kind)}`></li>)}
+            </ol>
+        </div>
+    );
+}
+
+fn words(kind: @FieldType(Check, "kind")) []const u8 {
+    return switch (kind) {
+        .ok => "working",
+        .warn => "degraded",
+        .err => "down",
+        .none => "no data",
+    };
+}
+
+const ramp = [_]u8{ 0, 25, 50, 75, 100 };
+
+fn Ramp(allocator: zx.Allocator, props: struct { low: []const u8, high: []const u8 }) zx.Component {
+    return (
+        <p @{allocator} class={css.class("chart-ramp")} aria-hidden="true">
+            {props.low}{for (ramp) |at| (<i style=`--level:{at}%`></i>)}{props.high}
+        </p>
+    );
+}
+
+fn cellAt(cells: []const []const f64, row: usize, column: usize) f64 {
+    if (row >= cells.len or column >= cells[row].len) return std.math.nan(f64);
+    return cells[row][column];
+}
+
+fn level(value: f64, highest: f64) f64 {
+    if (!(value > 0) or !(highest > 0) or !std.math.isFinite(value)) return 0;
+    return @max(8, @round(value / highest * 100));
+}
+
+fn step(value: f64, highest: f64) f64 {
+    return @ceil(level(value, highest) / 25) * 25;
+}
+
+test step {
+    try std.testing.expectEqual(0, step(0, 10));
+    try std.testing.expectEqual(25, step(1, 10));
+    try std.testing.expectEqual(100, step(10, 10));
+    try std.testing.expectEqual(0, step(std.math.nan(f64), 10));
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Format = @import("Format.zig");
+const Frame = @import("frame.zx").Frame;

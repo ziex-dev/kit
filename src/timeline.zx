@@ -1,0 +1,21 @@
+pub fn Timeline(allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<ol @{allocator} class={css.class("timeline")}>{children}</ol>);
+}
+
+pub fn TimelineItem(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    time: []const u8 = "",
+    kind: Flash.Kind = .info,
+}, children: zx.Component) zx.Component {
+    return (
+        <li @{allocator} class=`is-{@tagName(props.kind)}`>
+            <strong>{props.title}</strong>
+            {if (props.time.len > 0) (<time class={css.class("hint")}>{props.time}</time>)}
+            <div>{children}</div>
+        </li>
+    );
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");
+const Flash = @import("Flash.zig");

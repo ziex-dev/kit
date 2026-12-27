@@ -1,0 +1,26 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <p @allocator={page.arena}>
+            {"Components run on the server unless you mark them as islands "}
+            <kit.InlineCitation sources={sources} />
+            {"."}
+        </p>
+    );
+}
+
+const sources: []const kit.chat.Source = &.{
+    .{ .url = "https://ziex.dev/learn", .title = "Learn Ziex" },
+    .{ .url = "https://ziglang.org/documentation/master/", .title = "Zig Language Reference" },
+};
+
+pub const meta = .{
+    .summary = "Where a sentence comes from, with the pages on hover.",
+    .group = .agents,
+    .parts = .{
+        .{ "InlineCitation", kit.InlineCitation, .{ .props = .{ .sources = &.{kit.chat.Source{ .url = "https://ziex.dev/learn", .title = "Learn Ziex" }} } } },
+        .{ "chat.Source", kit.chat.Source },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -4,11 +4,7 @@
     .fingerprint = 0x58949818cf40d8a9,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .ziex = .{
-            .url = "git+https://github.com/ziex-dev/ziex#9817a3b134824c682e477e9b2063fc3e546e0461",
-            .hash = "ziex-0.2.0-dev-Z3YcvW3jnQDNOVwb8tRdtZr9hu4313O4b5CHwNLkIkbB",
-            .lazy = true,
-        },
+        .ziex = .{ .path = "../ziex", .lazy = true },
         .lucide = .{
             .url = "https://github.com/lucide-icons/lucide/archive/refs/tags/1.96.0.tar.gz",
             .hash = "N-V-__8AAIBvlgBj-Z0KZv_e2wwkJITzMnTrj8-9fXPPhoxt",
@@ -19,6 +15,7 @@
         "build.zig",
         "build.zig.zon",
         "src",
+        "syntax",
         "tools",
         "LICENSE",
         "README.md",

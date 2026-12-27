@@ -1,0 +1,35 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<PostEditor @allocator={page.arena} @client name="post" label="Post" value={post} />);
+}
+
+pub const PostEditor = kit.Editor;
+
+const post =
+    \\## A first post
+    \\
+    \\Type `/` for a menu, or write **Markdown** and see it take effect. It works on [links](https://ziex.dev) too.
+    \\
+    \\- [x] Lists and tasks
+    \\- [ ] Pictures, code and callouts
+    \\
+    \\```zig
+    \\const answer = 42;
+    \\```
+    \\
+    \\> [!TIP]
+    \\> What you don't touch keeps the exact Markdown it was written in.
+;
+
+pub const meta = .{
+    .summary = "Rich text whose value is Markdown, for posts, comments and notes.",
+    .group = .forms,
+    .parts = .{
+        .{ "Editor", kit.Editor, .{ .props = .{ .name = "try-post", .label = "Post", .value = post } } },
+        .{ "editor.Config", kit.editor.Config },
+        .{ "editor.Tools", kit.editor.Tools },
+        .{ "editor.ImageOptions", kit.editor.ImageOptions },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

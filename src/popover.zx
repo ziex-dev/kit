@@ -6,5 +6,9 @@ pub fn Tooltip(allocator: zx.Allocator, props: struct { text: []const u8 }, chil
     return (<span @{allocator} class={css.class("tooltip")}>{children}<span role="tooltip">{props.text}</span></span>);
 }
 
+pub fn HoverCard(props: struct { trigger: zx.Component.Slot, children: zx.Component.Slot }) zx.Component {
+    return (<span class={css.class("hover-card")}>{props.trigger}<span class={css.class("hover-panel")}>{props.children}</span></span>);
+}
+
 const zx = @import("zx");
 const css = @import("css.zig");

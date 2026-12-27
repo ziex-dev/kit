@@ -3,7 +3,6 @@ const Methods = @This();
 
 const std = @import("std");
 const zx = @import("zx");
-const store = @import("store.zig");
 
 providers: []const Provider = &.{},
 passkey: ?Passkey = null,
@@ -11,10 +10,15 @@ passkey: ?Passkey = null,
 pub const Provider = struct { id: []const u8, name: []const u8, href: []const u8 };
 pub const Passkey = struct { options: []const u8, verify: []const u8, failed: []const u8 };
 
-pub fn of(auth: zx.Auth, arena: std.mem.Allocator, next: []const u8) !Methods {
+pub const Options = struct {
+    // Shows the passkey button. Only the app knows whether anyone has a passkey.
+    passkey: bool = false,
+};
+
+pub fn of(auth: zx.Auth, arena: std.mem.Allocator, next: []const u8, options: Options) !Methods {
     return .{
         .providers = try providersOf(auth, arena, next),
-        .passkey = if (store.hasPasskeys(arena)) try passkeyOf(auth, arena, next) else null,
+        .passkey = if (options.passkey) try passkeyOf(auth, arena, next) else null,
     };
 }
 

@@ -28,6 +28,37 @@ pub fn Empty(allocator: zx.Allocator, props: struct {
     );
 }
 
+// A title and a hint beside the fields or content they explain, for settings pages.
+pub fn Section(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+}, children: zx.Component) zx.Component {
+    return (
+        <section @{allocator} class={css.class("section")}>
+            <div>
+                <h2 class={css.class("section-title")}>{props.title}</h2>
+                {if (props.description.len > 0) (<p class={css.class("muted")}>{props.description}</p>)}
+            </div>
+            <div class={css.class("section-body")}>{children}</div>
+        </section>
+    );
+}
+
+pub fn ErrorPage(allocator: zx.Allocator, props: struct {
+    code: []const u8 = "404",
+    title: []const u8 = "Page not found",
+    description: []const u8 = "The page may have moved, or the address may be wrong.",
+}, children: zx.Component) zx.Component {
+    return (
+        <main @{allocator} class={css.class("error-page")}>
+            <p class={css.class("error-code")}>{props.code}</p>
+            <h1 class={css.class("page-title")}>{props.title}</h1>
+            <p class={css.class("muted")}>{props.description}</p>
+            <div class={css.class("actions")}>{children}</div>
+        </main>
+    );
+}
+
 const zx = @import("zx");
 const css = @import("css.zig");
 const Breadcrumbs = @import("shell.zx").Breadcrumbs;

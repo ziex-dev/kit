@@ -83,7 +83,7 @@ fn valueName(comptime T: type, comptime value: T) []const u8 {
 
 const std = @import("std");
 const zx = @import("zx");
-const css = zx.css(@import("style.zig"));
+const css = zx.style.css(@import("style.zig"));
 
 test rowsOf {
     const Example = struct {

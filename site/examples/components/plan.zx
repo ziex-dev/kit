@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Plan @allocator={page.arena} title="Add a discount field" steps={steps} />);
+}
+
+const steps: []const kit.ai.Step = &.{
+    .{ .label = "Read how the cart adds up", .state = .done },
+    .{ .label = "Add the field to the form", .state = .running, .hint = "src/cart.zx" },
+    .{ .label = "Check codes on the server" },
+    .{ .label = "Write a test" },
+};
+
+pub const meta = .{
+    .summary = "The steps an agent means to take, and how far it has got.",
+    .group = .agents,
+    .parts = .{
+        .{ "Plan", kit.Plan, .{ .props = .{ .title = "Add a discount field", .steps = &.{ kit.ai.Step{ .label = "Read the cart", .state = .done }, kit.ai.Step{ .label = "Add the field", .state = .running } } } } },
+        .{ "ai.Step", kit.ai.Step },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

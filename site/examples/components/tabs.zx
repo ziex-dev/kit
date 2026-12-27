@@ -10,7 +10,7 @@ const tabs: []const kit.tabs.Tab = &.{
 pub const meta = .{
     .summary = "Links between views of the same thing, with counts.",
     .group = .pages,
-    .parts = .{.{ "Tabs", kit.Tabs }},
+    .parts = .{.{ "Tabs", kit.Tabs, .{ .props = .{ .tabs = tabs } } }},
 };
 
 const zx = @import("zx");

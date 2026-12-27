@@ -1,4 +1,5 @@
-pub const Part = struct { name: []const u8, rows: []const Row };
+// `can_try` is for a part with a playground.
+pub const Part = struct { name: []const u8, rows: []const Row, can_try: bool };
 
 pub const Entry = struct {
     slug: []const u8,
@@ -10,52 +11,6 @@ pub const Entry = struct {
     file: File,
     parts: []const Part,
     render: *const fn (zx.Page) anyerror!zx.Component,
-};
-
-pub const Group = enum { display, forms, data, overlays, pages, sign_in };
-
-const examples = .{
-    .{ "accordion", @import("examples/components/accordion.zx") },
-    .{ "alert", @import("examples/components/alert.zx") },
-    .{ "avatar", @import("examples/components/avatar.zx") },
-    .{ "badge", @import("examples/components/badge.zx") },
-    .{ "breadcrumbs", @import("examples/components/breadcrumbs.zx") },
-    .{ "button", @import("examples/components/button.zx") },
-    .{ "button_group", @import("examples/components/button_group.zx") },
-    .{ "card", @import("examples/components/card.zx") },
-    .{ "checkbox", @import("examples/components/checkbox.zx") },
-    .{ "code_form", @import("examples/components/code_form.zx") },
-    .{ "combobox", @import("examples/components/combobox.zx") },
-    .{ "copy_button", @import("examples/components/copy_button.zx") },
-    .{ "dialog", @import("examples/components/dialog.zx") },
-    .{ "email_form", @import("examples/components/email_form.zx") },
-    .{ "empty", @import("examples/components/empty.zx") },
-    .{ "field", @import("examples/components/field.zx") },
-    .{ "icon", @import("examples/components/icon.zx") },
-    .{ "input", @import("examples/components/input.zx") },
-    .{ "menu", @import("examples/components/menu.zx") },
-    .{ "metric", @import("examples/components/metric.zx") },
-    .{ "page_header", @import("examples/components/page_header.zx") },
-    .{ "pagination", @import("examples/components/pagination.zx") },
-    .{ "password_form", @import("examples/components/password_form.zx") },
-    .{ "popover", @import("examples/components/popover.zx") },
-    .{ "print_button", @import("examples/components/print_button.zx") },
-    .{ "progress", @import("examples/components/progress.zx") },
-    .{ "radio_group", @import("examples/components/radio_group.zx") },
-    .{ "select", @import("examples/components/select.zx") },
-    .{ "sign_in", @import("examples/components/sign_in.zx") },
-    .{ "skeleton", @import("examples/components/skeleton.zx") },
-    .{ "spinner", @import("examples/components/spinner.zx") },
-    .{ "switch", @import("examples/components/switch.zx") },
-    .{ "table", @import("examples/components/table.zx") },
-    .{ "table_pages", @import("examples/components/table_pages.zx") },
-    .{ "table_live", @import("examples/components/table_live.zx") },
-    .{ "table_links", @import("examples/components/table_links.zx") },
-    .{ "tabs", @import("examples/components/tabs.zx") },
-    .{ "text", @import("examples/components/text.zx") },
-    .{ "toast", @import("examples/components/toast.zx") },
-    .{ "toggle_group", @import("examples/components/toggle_group.zx") },
-    .{ "tooltip", @import("examples/components/tooltip.zx") },
 };
 
 pub const all: [examples.len]Entry = all: {
@@ -84,7 +39,7 @@ fn entryOf(comptime name: []const u8, comptime Example: type) Entry {
     const file = code.file("components/" ++ name ++ ".zx");
     if (snippet.importsFile(file.source)) @compileError(name ++ ".zx is shown on its own, so it can't import another file");
     var parts: []const Part = &.{};
-    for (Example.meta.parts) |part| parts = parts ++ .{Part{ .name = part[0], .rows = rowsOf(part[1]) }};
+    for (Example.meta.parts) |part| parts = parts ++ .{Part{ .name = part[0], .rows = rowsOf(part[1]), .can_try = part.len > 2 }};
     const slug = slugOf(name);
     const live = @hasField(@TypeOf(Example.meta), "live") and Example.meta.live;
     return .{
@@ -116,7 +71,7 @@ fn lastPart(comptime name: []const u8) []const u8 {
 
 comptime {
     @setEvalBranchQuota(1_000_000);
-    const elsewhere = .{ "Shell", "Styles" };
+    const elsewhere = .{ "Shell", "Styles", "Syntax" };
     next: for (@typeInfo(kit).@"struct".decl_names) |name| {
         if (!std.ascii.isUpper(name[0]) or @typeInfo(@TypeOf(@field(kit, name))) != .@"fn") continue;
         for (elsewhere) |known| if (std.mem.eql(u8, known, name)) continue :next;
@@ -131,9 +86,15 @@ comptime {
 // The guides only quote these as text, so compile them here.
 comptime {
     for (.{
+        @import("examples/guides/agents.zx"),
         @import("examples/guides/auth.zx"),
+        @import("examples/guides/chat.zx"),
         @import("examples/guides/classes.zx"),
+        @import("examples/guides/code.zx"),
+        @import("examples/guides/emails.zig"),
+        @import("examples/guides/files.zx"),
         @import("examples/guides/forms.zx"),
+        @import("examples/guides/inbox.zx"),
         @import("examples/guides/helpers.zig"),
         @import("examples/guides/helpers.zx"),
         @import("examples/guides/icons.zx"),
@@ -147,6 +108,9 @@ comptime {
 const std = @import("std");
 const zx = @import("zx");
 const kit = @import("kit");
+const registry = @import("registry.zx");
+const examples = registry.examples;
+pub const Group = registry.Group;
 const code = @import("code.zx");
 const props = @import("props.zx");
 const snippet = @import("snippet.zig");

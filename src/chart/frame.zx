@@ -1,0 +1,76 @@
+pub const Key = struct { name: []const u8, value: []const u8 = "", note: []const u8 = "", color: []const u8 = "" };
+
+// More series than colors share the last one, a gray.
+pub const colors = 8;
+
+pub fn slot(i: usize) []const u8 {
+    return slots[@min(i, colors)];
+}
+
+const slots: [colors + 1][]const u8 = slots: {
+    var out: [colors + 1][]const u8 = undefined;
+    for (&out, 0..) |*name, i| name.* = std.fmt.comptimePrint("is-series-{d}", .{i});
+    break :slots out;
+};
+
+pub fn paint(allocator: zx.Allocator, color: []const u8) ?[]const u8 {
+    if (color.len == 0) return null;
+    return allocator.print("--" ++ css.prefix ++ "series:{s}", .{color}) catch null;
+}
+
+pub fn Frame(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    // One series wears the theme's chart color, more take the palette.
+    many: bool = false,
+    legend: []const Key = &.{},
+    toggles: bool = false,
+    table: ?zx.Component = null,
+}, children: zx.Component) zx.Component {
+    return (
+        <figure @{allocator} class={if (props.many) css.class("chart is-multi") else css.class("chart")}>
+            <figcaption>
+                <div>
+                    <strong>{props.title}</strong>
+                    {if (props.description.len > 0) (<p>{props.description}</p>)}
+                </div>
+                {if (props.legend.len > 0) (<Legend keys={props.legend} toggles={props.toggles} />)}
+            </figcaption>
+            {children}
+            {if (props.table) |table| (<details><summary>Show as a table</summary>{table}</details>)}
+        </figure>
+    );
+}
+
+pub fn Legend(allocator: zx.Allocator, props: struct { keys: []const Key, toggles: bool = false }) zx.Component {
+    return (
+        <ul @{allocator} class={css.class("chart-legend")}>
+            {for (props.keys, 0..) |key, i| (
+                <li class={slot(i)} style={paint(allocator, key.color)}>
+                    {if (props.toggles and i < colors) (
+                        <label title=`Show or hide {key.name}`><input type="checkbox" checked /><i></i>{key.name}</label>
+                    ) else (
+                        <><i></i>{key.name}{if (key.value.len > 0) (<b>{key.value}</b>)}{if (key.note.len > 0) (<small>{key.note}</small>)}</>
+                    )}
+                </li>
+            )}
+        </ul>
+    );
+}
+
+pub fn Values(allocator: zx.Allocator, props: struct { head: []const []const u8, rows: []const []const []const u8 }) zx.Component {
+    return (
+        <div @{allocator} class={css.class("table-wrap")}>
+            <table class={css.class("table")}>
+                <thead><tr>{for (props.head, 0..) |cell, i| (<th class={if (i > 0) "is-num" else null}>{cell}</th>)}</tr></thead>
+                <tbody>
+                    {for (props.rows) |row| (<tr>{for (row, 0..) |cell, i| (<td class={if (i > 0) "is-num" else null}>{cell}</td>)}</tr>)}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");

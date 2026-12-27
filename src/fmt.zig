@@ -14,7 +14,8 @@ pub fn ago(arena: Allocator, io: std.Io, timestamp_s: i64) []const u8 {
     return elapsed(arena, std.Io.Timestamp.now(io, .real).toSeconds() - timestamp_s);
 }
 
-fn elapsed(arena: Allocator, seconds: i64) []const u8 {
+// The same from how many seconds ago it was.
+pub fn elapsed(arena: Allocator, seconds: i64) []const u8 {
     const minute = std.time.s_per_min;
     const hour = std.time.s_per_hour;
     const day = std.time.s_per_day;
@@ -29,6 +30,24 @@ fn elapsed(arena: Allocator, seconds: i64) []const u8 {
     else
         .{ @divTrunc(seconds, month), "mo" };
     return arena.print("{d}{s} ago", .{ amount, unit }) catch "";
+}
+
+pub fn bytes(arena: Allocator, n: u64) []const u8 {
+    if (n < 1000) return arena.print("{d} B", .{n}) catch "";
+    const units = [_][]const u8{ "kB", "MB", "GB", "TB" };
+    var value = @as(f64, @floatFromInt(n)) / 1000;
+    var unit: usize = 0;
+    // From 999.95 it would read "1000.0".
+    while (value >= 999.95 and unit + 1 < units.len) : (unit += 1) value /= 1000;
+    return arena.print("{d:.1} {s}", .{ value, units[unit] }) catch "";
+}
+
+test bytes {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("999 B", bytes(arena.allocator(), 999));
+    try std.testing.expectEqualStrings("1.5 kB", bytes(arena.allocator(), 1_500));
+    try std.testing.expectEqualStrings("1.0 MB", bytes(arena.allocator(), 999_999));
 }
 
 pub fn duration(arena: Allocator, seconds: i64) []const u8 {

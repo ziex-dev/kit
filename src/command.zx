@@ -1,0 +1,165 @@
+pub const Item = struct { label: []const u8, href: []const u8, group: []const u8 = "", keywords: []const u8 = "" };
+
+// A search over the app's pages. ⌘K or Ctrl+K opens it; needs `@client`.
+pub fn Command(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct {
+    items: []const Item,
+    id: []const u8 = "command",
+    label: []const u8 = "Search",
+    placeholder: []const u8 = "Search pages…",
+    empty: []const u8 = "Nothing found.",
+}) !zx.Component {
+    listen(props.id);
+    const s: States = hooks.states(State);
+    // The next diff still reads this render's strings, after the typed text is freed.
+    const text = try allocator.dupe(u8, s.typed.get() orelse "");
+    const matches = try find(allocator, props.items, text);
+    const active = @min(s.active.get(), matches.len -| 1);
+    const list = try allocator.print("{s}-list", .{props.id});
+    return (
+        <div @{allocator}>
+            <button type="button" class={css.class("btn command-open")} command="show-modal" commandfor={props.id}>
+                <Icon name={.search} />
+                <span>{props.label}</span>
+                <kbd class={css.class("kbd")}>⌘K</kbd>
+            </button>
+            <dialog id={props.id} class={css.class("dialog command")} aria-label={props.label} closedby="any">
+                <div class={css.class("command-box")}>
+                    <Icon name={.search} />
+                    <input
+                        type="search"
+                        role="combobox"
+                        autocomplete="off"
+                        spellcheck="false"
+                        autofocus
+                        aria-label={props.label}
+                        aria-expanded="true"
+                        aria-controls={list}
+                        aria-activedescendant={if (matches.len > 0) try allocator.print("{s}-{d}", .{ list, matches[active] }) else null}
+                        placeholder={props.placeholder}
+                        oninput={hooks.bind(onInput, .{s})}
+                        onkeydown={hooks.bind(onKey, .{ s, props.items })}
+                    />
+                </div>
+                <div id={list} class={css.class("command-list")} role="listbox" aria-label={props.label}>
+                    {for (matches, 0..) |match, i| (
+                        <a
+                            id=`{list}-{match}`
+                            role="option"
+                            tabindex="-1"
+                            class={if (i == active) "is-active" else ""}
+                            aria-selected={if (i == active) "true" else "false"}
+                            href={props.items[match].href}
+                        >
+                            <span>{props.items[match].label}</span>
+                            <small class={css.class("hint")}>{props.items[match].group}</small>
+                        </a>
+                    )}
+                    {if (matches.len == 0) (<p class={css.class("muted")}>{props.empty}</p>)}
+                </div>
+            </dialog>
+        </div>
+    );
+}
+
+const State = struct { typed: ?[]const u8 = null, active: usize = 0 };
+const States = zx.States(State);
+
+fn onInput(e: *zx.client.Event, s: States) void {
+    const old = s.typed.get();
+    s.typed.set(e.value() orelse return);
+    s.active.set(0);
+    if (old) |bytes| zx.allocator.free(bytes);
+}
+
+fn onKey(e: zx.client.Event.Keyboard, s: States, items: []const Item) void {
+    const Key = enum { ArrowDown, ArrowUp, Enter };
+    const key = std.meta.stringToEnum(Key, e.dom.key) orelse return;
+    const matches = find(zx.allocator, items, s.typed.get() orelse "") catch return;
+    defer zx.allocator.free(matches);
+    e.preventDefault();
+    if (matches.len == 0) return;
+    const active = @min(s.active.get(), matches.len - 1);
+    switch (key) {
+        .ArrowDown => s.active.set((active + 1) % matches.len),
+        .ArrowUp => s.active.set((active + matches.len - 1) % matches.len),
+        .Enter => open(items[matches[active]].href),
+    }
+}
+
+fn open(href: []const u8) void {
+    const window = zx.client.web.window();
+    defer window.deinit();
+    const location = window.location();
+    defer location.deinit();
+    location.assign(href);
+}
+
+// The one palette the shortcut opens: the last rendered.
+var shortcut_id: [64]u8 = undefined;
+var shortcut_len: usize = 0;
+var listening = false;
+
+fn listen(id: []const u8) void {
+    if (comptime zx.platform.role != .client) return;
+    shortcut_len = @min(id.len, shortcut_id.len);
+    @memcpy(shortcut_id[0..shortcut_len], id[0..shortcut_len]);
+    if (listening) return;
+    listening = true;
+    const document = zx.client.web.document();
+    defer document.deinit();
+    document.addEventListener("keydown", .fromFn(onShortcut, .{}), null);
+}
+
+fn onShortcut(args: []const zx.client.js.Value) void {
+    if (args.len == 0) return;
+    const web = zx.client.web;
+    const event: web.KeyboardEvent = .{ .h = args[0] };
+    if (!event.metaKey() and !event.ctrlKey()) return;
+    const key = event.key(zx.allocator) catch return;
+    defer zx.allocator.free(key);
+    if (!std.ascii.eqlIgnoreCase(key, "k")) return;
+    const document = web.document();
+    defer document.deinit();
+    const element = document.getElementById(shortcut_id[0..shortcut_len]) orelse return;
+    defer element.deinit();
+    event.as(web.Event).preventDefault();
+    const dialog = element.as(web.HtmlDialogElement);
+    if (dialog.open()) dialog.close(null) else dialog.showModal();
+}
+
+fn find(allocator: std.mem.Allocator, items: []const Item, text: []const u8) ![]const usize {
+    const wanted = std.mem.trim(u8, text, " ");
+    var out: std.ArrayList(usize) = .empty;
+    errdefer out.deinit(allocator);
+    for (items, 0..) |item, i| if (matchesAll(item, wanted)) try out.append(allocator, i);
+    return out.toOwnedSlice(allocator);
+}
+
+// Every word has to be somewhere in the item, in any order.
+fn matchesAll(item: Item, text: []const u8) bool {
+    var words = std.mem.tokenizeScalar(u8, text, ' ');
+    while (words.next()) |word| {
+        for ([_][]const u8{ item.label, item.group, item.keywords }) |field| {
+            if (std.ascii.findIgnoreCase(field, word) != null) break;
+        } else return false;
+    }
+    return true;
+}
+
+test find {
+    const items: []const Item = &.{
+        .{ .label = "New invoice", .href = "/invoices/new", .group = "Billing" },
+        .{ .label = "People", .href = "/people", .keywords = "team staff" },
+    };
+    const found = try find(std.testing.allocator, items, "billing NEW");
+    defer std.testing.allocator.free(found);
+    try std.testing.expectEqualSlices(usize, &.{0}, found);
+    const all = try find(std.testing.allocator, items, " ");
+    defer std.testing.allocator.free(all);
+    try std.testing.expectEqual(2, all.len);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const Icon = @import("icon.zx").Icon;

@@ -1,0 +1,24 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Messages @allocator={page.arena} {items} />);
+}
+
+const items: []const kit.chat.Message = &.{
+    .{ .role = .user, .text = "How long do we keep backups?" },
+    .{
+        .text = "**30 days**, and a year for the one from the first of each month.",
+        .sources = &.{.{ .url = "https://example.com/policies/backups", .title = "Backup policy" }},
+    },
+    .{ .role = .user, .text = "Thanks! Does this list match?", .files = &.{.{ .name = "backups.csv", .type = "text/csv" }} },
+};
+
+pub const meta = .{
+    .summary = "What was said in a conversation, with the newest message in view.",
+    .group = .chat,
+    .parts = .{
+        .{ "Messages", kit.Messages, .{ .props = .{ .items = items } } },
+        .{ "chat.Message", kit.chat.Message },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

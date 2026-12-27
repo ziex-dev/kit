@@ -7,7 +7,7 @@ pub const CopyButton = kit.CopyButton;
 pub const meta = .{
     .summary = "Copies its value to the clipboard.",
     .group = .forms,
-    .parts = .{.{ "CopyButton", kit.CopyButton }},
+    .parts = .{.{ "CopyButton", kit.CopyButton, .{ .props = .{ .value = "zig build dev" } } }},
 };
 
 const zx = @import("zx");

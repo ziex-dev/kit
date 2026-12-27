@@ -10,7 +10,7 @@ const crumbs: []const kit.shell.Crumb = &.{
 pub const meta = .{
     .summary = "Links to the pages above this one.",
     .group = .pages,
-    .parts = .{.{ "shell.Breadcrumbs", kit.shell.Breadcrumbs }},
+    .parts = .{.{ "shell.Breadcrumbs", kit.shell.Breadcrumbs, .{ .props = .{ .items = crumbs } } }},
 };
 
 const zx = @import("zx");

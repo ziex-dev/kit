@@ -1,0 +1,29 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<NameForm @allocator={page.arena} @client />);
+}
+
+pub fn NameForm(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const action = hooks.action(onSave, .{reply}, .{});
+    return (
+        <kit.Form @{allocator} {action} reply={reply.get()} cancel_href="#">
+            <kit.Field label="Name"><kit.Input name="name" value="Acme" required={true} /></kit.Field>
+        </kit.Form>
+    );
+}
+
+pub fn onSave(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    const input = ctx.form(struct { name: []const u8 = "" });
+    if (input.name.len < 2) return kit.Reply.fail(ctx, reply, "Enter at least two characters.");
+    kit.Reply.ok(ctx, reply, "Saved.");
+}
+
+pub const meta = .{
+    .live = true,
+    .summary = "Fields for a server action, with its reply and a button that waits.",
+    .group = .forms,
+    .parts = .{.{ "Form", kit.Form }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

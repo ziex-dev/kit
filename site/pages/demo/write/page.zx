@@ -1,0 +1,44 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.PageHeader title="Write" description="The text is Markdown underneath. Pictures stay in your browser, and nothing is saved." />
+            <ArticleEditor @client name="article" label="Article" value={article} rows={16} />
+        </fragment>
+    );
+}
+
+pub const ArticleEditor = kit.editor.With(.{ .upload = keep });
+
+// A real page would send the picture to its server.
+fn keep(image: kit.editor.Image) ?[]const u8 {
+    if (comptime zx.platform.role != .client) return null;
+    const js = zx.client.js;
+    const blob = zx.client.web.Blob.new(.{js.bytes(image.bytes)}, .{ .type = js.string(image.mime) });
+    defer blob.deinit();
+    const url = js.global.get(js.Object, "URL") catch return null;
+    defer url.deinit();
+    return url.callAlloc(js.String, zx.allocator, "createObjectURL", .{js.Object{ .value = blob.h }}) catch null;
+}
+
+const article =
+    \\## Counting what's in the cart
+    \\
+    \\The total took each item **once**, however many were in the cart. Here is the *whole* fix:
+    \\
+    \\```zig
+    \\pub fn total(items: []const Item) u64 {
+    \\    var sum: u64 = 0;
+    \\    for (items) |item| sum += item.price * item.count;
+    \\    return sum;
+    \\}
+    \\```
+    \\
+    \\> [!TIP]
+    \\> Paste a picture, or drop one here, to crop and adjust it.
+    \\
+    \\- [x] Fix the total
+    \\- [ ] Write about it
+;
+
+const zx = @import("zx");
+const kit = @import("kit");

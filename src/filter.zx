@@ -1,0 +1,224 @@
+pub const Filter = struct {
+    name: []const u8,
+    label: []const u8,
+    options: []const Option = &.{},
+    // `dates` asks for a first and last day, in the parameters `<name>_from` and `<name>_to`.
+    kind: Kind = .many,
+
+    pub const Kind = enum { many, one, dates };
+};
+
+// Filters a list by query parameters: each one adds to the address, so a filtered list can be shared
+// and works without JavaScript. Read them with `kit.filter.values` and `kit.filter.value`.
+pub fn FilterBar(allocator: zx.Allocator, props: struct {
+    filters: []const Filter,
+    pathname: []const u8,
+    search: []const u8 = "",
+    // Empty hides the search field.
+    placeholder: []const u8 = "Search…",
+    search_param: []const u8 = "q",
+    // Dropped when a filter changes, since the page may not exist anymore.
+    page_param: []const u8 = "page",
+}) !zx.Component {
+    const has_search = props.placeholder.len > 0;
+    const chips = try chipsOf(allocator, props.filters, props.pathname, props.search, props.page_param);
+    const kept = try othersOf(allocator, props.filters, props.search, &.{ if (has_search) props.search_param else "", props.page_param });
+    return (
+        <div @{allocator} class={css.class("filter-bar")}>
+            <form method="get" action={props.pathname} role="search">
+                {if (has_search) (<input class={css.class("input")} type="search" name={props.search_param} placeholder={props.placeholder} aria-label="Search" value={try value(allocator, props.search, props.search_param)} />)}
+                {for (props.filters) |filter| (<Choices {filter} search={props.search} />)}
+                {for (kept) |pair| (<input type="hidden" name={pair.name} value={pair.value} />)}
+                <Button type={.submit}>Apply</Button>
+            </form>
+            {if (chips.len > 0) (
+                <ul aria-label="Active filters">
+                    {for (chips) |chip| (
+                        <li><a class={css.class("filter-chip")} href={chip.href} aria-label=`Remove {chip.label}: {chip.value}`><span>{chip.label}:</span> {chip.value}<Icon name={.x} /></a></li>
+                    )}
+                    <li><a class={css.class("filter-clear")} href={try clearHref(allocator, props.filters, props.pathname, props.search, props.page_param)}>Clear all</a></li>
+                </ul>
+            )}
+        </div>
+    );
+}
+
+fn Choices(allocator: zx.Allocator, props: struct { filter: Filter, search: []const u8 }) !zx.Component {
+    const filter = props.filter;
+    const id = try allocator.print("filter-{s}", .{filter.name});
+    const picked = if (filter.kind == .dates) &.{} else try values(allocator, props.search, filter.name);
+    const from = try allocator.print("{s}_from", .{filter.name});
+    const to = try allocator.print("{s}_to", .{filter.name});
+    return (
+        <fragment @{allocator}>
+            <button type="button" class={css.class("btn")} popovertarget={id}>
+                <Icon name={.list_filter} />
+                {filter.label}
+                {if (picked.len > 0 and filter.kind == .many) (<span class={css.class("badge is-neutral")}>{picked.len}</span>)}
+            </button>
+            <div {id} class={css.class("popover filter-panel")} popover="auto" role="group" aria-label={filter.label}>
+                {if (filter.kind == .one) (<label class={css.class("check")}><input class={css.class("radio")} type="radio" name={filter.name} value="" checked={picked.len == 0} /><span>Any</span></label>)}
+                {for (filter.options) |option| (
+                    <label class={css.class("check")}>
+                        {if (filter.kind == .one) (
+                            <input class={css.class("radio")} type="radio" name={filter.name} value={option.value} checked={picked.len > 0 and std.mem.eql(u8, picked[0], option.value)} disabled={option.disabled} />
+                        ) else (
+                            <input class={css.class("checkbox")} type="checkbox" name={filter.name} value={option.value} checked={contains(picked, option.value)} disabled={option.disabled} />
+                        )}
+                        <span>{option.label}</span>
+                    </label>
+                )}
+                {if (filter.kind == .dates) (<label class={css.class("field")}>From<input class={css.class("input")} type="date" name={from} value={try value(allocator, props.search, from)} /></label>)}
+                {if (filter.kind == .dates) (<label class={css.class("field")}>To<input class={css.class("input")} type="date" name={to} value={try value(allocator, props.search, to)} /></label>)}
+                <Button variant={.primary} size={.sm} type={.submit}>Apply</Button>
+            </div>
+        </fragment>
+    );
+}
+
+// Every value a parameter has in the address, without the empty ones that forms send.
+pub fn values(arena: std.mem.Allocator, search: []const u8, name: []const u8) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    var pairs = pairsOf(search);
+    while (try pairs.next(arena)) |pair| {
+        if (pair.value.len > 0 and std.mem.eql(u8, pair.name, name)) try out.append(arena, pair.value);
+    }
+    return out.items;
+}
+
+pub fn value(arena: std.mem.Allocator, search: []const u8, name: []const u8) ![]const u8 {
+    const found = try values(arena, search, name);
+    return if (found.len > 0) found[0] else "";
+}
+
+const Pair = struct { name: []const u8, value: []const u8 };
+
+const Pairs = struct {
+    tokens: std.mem.TokenIterator(u8, .scalar),
+
+    fn next(pairs: *Pairs, arena: std.mem.Allocator) !?Pair {
+        const token = pairs.tokens.next() orelse return null;
+        const name, const text = std.mem.cutScalar(u8, token, '=') orelse .{ token, "" };
+        return .{ .name = try decode(arena, name), .value = try decode(arena, text) };
+    }
+};
+
+fn pairsOf(search: []const u8) Pairs {
+    return .{ .tokens = std.mem.tokenizeScalar(u8, std.mem.trimStart(u8, search, "?"), '&') };
+}
+
+fn decode(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
+    const out = try arena.dupe(u8, text);
+    std.mem.replaceScalar(u8, out, '+', ' ');
+    return std.Uri.percentDecodeInPlace(out);
+}
+
+const Chip = struct { label: []const u8, value: []const u8, href: []const u8 };
+
+fn chipsOf(arena: std.mem.Allocator, filters: []const Filter, pathname: []const u8, search: []const u8, page_param: []const u8) ![]const Chip {
+    var out: std.ArrayList(Chip) = .empty;
+    for (filters) |filter| {
+        if (filter.kind == .dates) {
+            for ([_][]const u8{ "from", "to" }) |end| {
+                const name = try arena.print("{s}_{s}", .{ filter.name, end });
+                const day = try value(arena, search, name);
+                if (day.len > 0) try out.append(arena, .{
+                    .label = try arena.print("{s} {s}", .{ filter.label, end }),
+                    .value = if (Date.parse(day)) |date| try date.short(arena) else day,
+                    .href = try url.with(arena, pathname, search, &.{ .{ name, null }, .{ page_param, null } }),
+                });
+            }
+            continue;
+        }
+        const picked = try values(arena, search, filter.name);
+        for (picked, 0..) |one, i| {
+            var changes: std.ArrayList(url.Change) = .empty;
+            try changes.appendSlice(arena, &.{ .{ filter.name, null }, .{ page_param, null } });
+            for (picked, 0..) |other, at| if (at != i) try changes.append(arena, .{ filter.name, other });
+            try out.append(arena, .{ .label = filter.label, .value = labelOf(filter.options, one), .href = try url.with(arena, pathname, search, changes.items) });
+        }
+    }
+    return out.items;
+}
+
+fn clearHref(arena: std.mem.Allocator, filters: []const Filter, pathname: []const u8, search: []const u8, page_param: []const u8) ![]const u8 {
+    var changes: std.ArrayList(url.Change) = .empty;
+    for (try namesOf(arena, filters)) |name| try changes.append(arena, .{ name, null });
+    try changes.append(arena, .{ page_param, null });
+    return url.with(arena, pathname, search, changes.items);
+}
+
+// What else is in the address, such as the sort order, which submitting the form would drop.
+fn othersOf(arena: std.mem.Allocator, filters: []const Filter, search: []const u8, without: []const []const u8) ![]const Pair {
+    const names = try namesOf(arena, filters);
+    var out: std.ArrayList(Pair) = .empty;
+    var pairs = pairsOf(search);
+    while (try pairs.next(arena)) |pair| {
+        if (!contains(names, pair.name) and !contains(without, pair.name)) try out.append(arena, pair);
+    }
+    return out.items;
+}
+
+fn namesOf(arena: std.mem.Allocator, filters: []const Filter) ![]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (filters) |filter| {
+        if (filter.kind != .dates) {
+            try out.append(arena, filter.name);
+        } else for ([_][]const u8{ "from", "to" }) |end| try out.append(arena, try arena.print("{s}_{s}", .{ filter.name, end }));
+    }
+    return out.items;
+}
+
+fn labelOf(options: []const Option, wanted: []const u8) []const u8 {
+    for (options) |option| if (std.mem.eql(u8, option.value, wanted)) return option.label;
+    return wanted;
+}
+
+fn contains(list: []const []const u8, wanted: []const u8) bool {
+    for (list) |one| if (std.mem.eql(u8, one, wanted)) return true;
+    return false;
+}
+
+const test_filters: []const Filter = &.{
+    .{ .name = "status", .label = "Status", .options = &.{ .{ .value = "on", .label = "Live" }, .{ .value = "a b", .label = "Both" } } },
+    .{ .name = "made", .label = "Made", .kind = .dates },
+};
+const test_search = "?q=x&status=on&status=a+b&sort=-name&page=3&made_from=2027-01-02&made_to=";
+
+test values {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const found = try values(arena.allocator(), test_search, "status");
+    try std.testing.expectEqual(2, found.len);
+    try std.testing.expectEqualStrings("a b", found[1]);
+    try std.testing.expectEqual(0, (try values(arena.allocator(), test_search, "made_to")).len);
+    try std.testing.expectEqualStrings("R&D 100%", try value(arena.allocator(), "team=R%26D+100%25", "team"));
+}
+
+test chipsOf {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const chips = try chipsOf(arena.allocator(), test_filters, "/people", test_search, "page");
+    try std.testing.expectEqual(3, chips.len);
+    try std.testing.expectEqualStrings("Live", chips[0].value);
+    try std.testing.expectEqualStrings("/people?q=x&sort=-name&made_from=2027-01-02&made_to=&status=a%20b", chips[0].href);
+    try std.testing.expectEqualStrings("2 Jan 2027", chips[2].value);
+    try std.testing.expectEqualStrings("/people?q=x&sort=-name", try clearHref(arena.allocator(), test_filters, "/people", test_search, "page"));
+}
+
+test othersOf {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const kept = try othersOf(arena.allocator(), test_filters, test_search, &.{ "q", "page" });
+    try std.testing.expectEqual(1, kept.len);
+    try std.testing.expectEqualStrings("-name", kept[0].value);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const url = @import("url.zig");
+const Button = @import("button.zx").Button;
+const Date = @import("Date.zig");
+const Icon = @import("icon.zx").Icon;
+const Option = @import("Option.zig");

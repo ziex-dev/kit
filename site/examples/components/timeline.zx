@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Timeline @allocator={page.arena}>
+            <kit.TimelineItem title="Deployed" time="2h ago" kind={.ok}>Version 1.4 is live.</kit.TimelineItem>
+            <kit.TimelineItem title="Build failed" time="3h ago" kind={.err}>A test timed out.</kit.TimelineItem>
+            <kit.TimelineItem title="Pushed" time="3h ago">Ada pushed two commits.</kit.TimelineItem>
+        </kit.Timeline>
+    );
+}
+
+pub const meta = .{
+    .title = "Timeline",
+    .summary = "What happened, in order.",
+    .group = .data,
+    .parts = .{
+        .{ "Timeline", kit.Timeline },
+        .{ "TimelineItem", kit.TimelineItem, .{ .props = .{ .title = "Deployed", .time = "2h ago", .kind = .ok }, .children = "Version 1.4 is live." } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Context @allocator={page.arena} used={48_200} max={200_000} usage={usage} cost="$0.14" />);
+}
+
+const usage: []const kit.ai.Usage = &.{
+    .{ .label = "Input", .tokens = 41_500 },
+    .{ .label = "Output", .tokens = 4_300 },
+    .{ .label = "Reasoning", .tokens = 2_400 },
+};
+
+pub const meta = .{
+    .summary = "How much of a model's context window is used, with the details on hover.",
+    .group = .agents,
+    .parts = .{
+        .{ "Context", kit.Context, .{ .props = .{ .used = 48_200, .max = 200_000, .cost = "$0.14" } } },
+        .{ "ai.Usage", kit.ai.Usage },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

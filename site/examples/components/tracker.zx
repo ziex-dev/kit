@@ -1,0 +1,27 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Tracker @allocator={page.arena} title="API" note="99.2% uptime" {checks} />);
+}
+
+const checks: []const kit.chart.Check = &.{
+    .{ .label = "1 June" },
+    .{ .label = "2 June" },
+    .{ .label = "3 June", .kind = .warn },
+    .{ .label = "4 June" },
+    .{ .label = "5 June" },
+    .{ .label = "6 June", .kind = .err },
+    .{ .label = "7 June" },
+    .{ .label = "8 June" },
+    .{ .label = "9 June" },
+    .{ .label = "10 June", .kind = .none },
+    .{ .label = "11 June" },
+    .{ .label = "12 June" },
+};
+
+pub const meta = .{
+    .summary = "A block for each check, for a status page.",
+    .group = .charts,
+    .parts = .{.{ "Tracker", kit.Tracker, .{ .props = .{ .title = "API", .note = "99.2% uptime", .checks = checks } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

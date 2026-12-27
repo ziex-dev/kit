@@ -1,0 +1,42 @@
+pub fn FilesPage(page: zx.Page) !zx.Component {
+    const path = try kit.files.opened(page.arena, page.request.search);
+    const open = kit.files.File.find(files, path);
+    return (
+        <kit.FileExplorer
+            @allocator={page.arena}
+            {files}
+            pathname={page.request.pathname}
+            search={page.request.search}
+            now={std.Io.Timestamp.now(page.io, .real).toSeconds()}
+        >
+            {if (open != null) (<kit.CodeBlock code="…" language="zig" line_numbers={true} />)}
+        </kit.FileExplorer>
+    );
+}
+
+const files: []const kit.files.File = &.{
+    .{ .path = "src/main.zig", .size = 980, .at = 1_797_000_000 },
+    .{ .path = "build.zig", .size = 2_200 },
+    .{ .path = "drafts/" },
+};
+
+pub fn RowMenu(allocator: zx.Allocator, node: kit.files.Node) zx.Component {
+    return (
+        <kit.Menu @{allocator} label="Actions" trigger={(<kit.Icon name={.menu} />)}>
+            <kit.MenuItem href=`/download?path={node.path}`>Download</kit.MenuItem>
+        </kit.Menu>
+    );
+}
+
+pub fn Picker(allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
+    const picked = hooks.state([]const u8, "");
+    return (<kit.FileTree @{allocator} {files} selected={picked.get()} onpick={hooks.bind(onPick, .{picked})} />);
+}
+
+fn onPick(e: *zx.client.Event, picked: *zx.State([]const u8)) void {
+    picked.set(e.value() orelse return);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

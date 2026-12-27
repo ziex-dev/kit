@@ -1,0 +1,227 @@
+// What was typed for each prop, in the order of the props struct.
+pub const Edits = [max_props]?[]const u8;
+pub const max_props = 32;
+
+pub const Play = struct {
+    name: []const u8,
+    view: *const fn (Allocator, *const Edits) anyerror!View,
+};
+
+pub const View = struct {
+    preview: Component,
+    code: []const u8,
+    controls: []const Control,
+};
+
+pub const Control = struct {
+    row: props.Row,
+    kind: Kind,
+    value: []const u8 = "",
+    options: []const kit.Option = &.{},
+    // The text typed isn't a value of this type, so the last good one is shown.
+    invalid: bool = false,
+
+    pub const Kind = enum { none, text, number, toggle, choice, literal };
+};
+
+// How a part is tried out: `.props` to begin with, `.children` as text or markup,
+// and `.opens` for the button prop that opens it.
+pub fn of(comptime name: []const u8, comptime component: anytype, comptime given: anytype) Play {
+    const Props = PropsOf(component);
+    const Given = @TypeOf(given);
+    const info = @typeInfo(Props).@"struct";
+    if (info.field_names.len > max_props) @compileError(name ++ " has more props than Edits holds");
+
+    const Impl = struct {
+        const Part = component;
+        const rows = props.rowsOf(Props);
+
+        fn view(arena: Allocator, edits: *const Edits) anyerror!View {
+            const controls = try arena.alloc(Control, rows.len);
+            var values: Props = undefined;
+            inline for (info.field_names, info.field_types, 0..) |field, T, i| {
+                const base = comptime baseOf(Props, given.props, field);
+                controls[i] = try controlOf(T, arena, rows[i], base);
+                @field(values, field) = base;
+                if (edits[i]) |edit| {
+                    // The next diff still reads this render's strings, after the edit is freed.
+                    const typed = try arena.dupe(u8, edit);
+                    if (comptime kindOf(T) != .none) controls[i].value = typed;
+                    if (read(T, arena, typed)) |value| {
+                        @field(values, field) = value;
+                    } else |_| controls[i].invalid = true;
+                }
+            }
+            return .{ .preview = render(arena, values), .code = try codeOf(arena, values), .controls = controls };
+        }
+
+        fn render(arena: Allocator, values: Props) Component {
+            const children: Component = comptime if (!@hasField(Given, "children"))
+                .none
+            else if (@TypeOf(given.children) == Component) given.children else .{ .text = given.children };
+            const main = if (comptime takesChildren(component))
+                (<Part @allocator={arena} {..values}>{children}</Part>)
+            else
+                (<Part @allocator={arena} {..values} />);
+            if (comptime !@hasField(Given, "opens")) return main;
+            return (
+                <fragment @allocator={arena}>
+                    {if (comptime given.opens == .toggles) (<kit.Button toggles={values.id}>Open</kit.Button>) else (<kit.Button opens={values.id}>Open</kit.Button>)}
+                    {main}
+                </fragment>
+            );
+        }
+
+        fn codeOf(arena: Allocator, values: Props) ![]const u8 {
+            var out: std.Io.Writer.Allocating = .init(arena);
+            const w = &out.writer;
+            const is_literal = @hasField(Given, "literal");
+            const many = info.field_names.len > 3;
+            try w.print(if (is_literal) "const email: kit.{s} = .{{" else "<kit.{s}", .{name});
+            inline for (info.field_names, info.field_types, info.field_attrs) |field, T, attr| if (comptime literal.isData(T) or isMarkup(T)) {
+                const value = @field(values, field);
+                const is_default = if (comptime isMarkup(T)) textOf(value).len == 0 else if (comptime attr.defaultValue(T)) |default| literal.eql(T, value, default) else false;
+                if (!is_default) {
+                    try w.writeAll(if (many or is_literal) "\n    " else " ");
+                    try w.print(if (is_literal) ".{s} = " else "{s}=", .{field});
+                    if (comptime isMarkup(T)) {
+                        try w.print("{{(<>{s}</>)}}", .{textOf(value)});
+                    } else if (is_literal) {
+                        try literal.write(w, value);
+                    } else if (T == []const u8 and std.mem.findAny(u8, value, "\"\\\n") == null) {
+                        try w.print("\"{s}\"", .{value});
+                    } else {
+                        try w.writeByte('{');
+                        try literal.write(w, value);
+                        try w.writeByte('}');
+                    }
+                    if (is_literal) try w.writeByte(',');
+                }
+            };
+            if (is_literal) {
+                try w.writeAll("\n};\nconst mail = try email.message(arena, brand);");
+            } else if (@hasField(Given, "children")) {
+                const inner = comptime if (@TypeOf(given.children) == Component) "…" else given.children;
+                try w.print("{s}>{s}</kit.{s}>", .{ if (many) "\n" else "", inner, name });
+            } else try w.writeAll(if (many) "\n/>" else " />");
+            return out.toOwnedSlice();
+        }
+    };
+    return .{ .name = name, .view = Impl.view };
+}
+
+fn takesChildren(comptime component: anytype) bool {
+    for (@typeInfo(@TypeOf(component)).@"fn".param_types) |param| if (param.? == Component) return true;
+    return false;
+}
+
+pub fn PropsOf(comptime component: anytype) type {
+    for (@typeInfo(@TypeOf(component)).@"fn".param_types) |param| {
+        const T = param.?;
+        if (T != Allocator and T != *zx.Hooks and T != Component) return T;
+    }
+    @compileError("the component has no props to try");
+}
+
+fn baseOf(comptime Props: type, comptime given: anytype, comptime name: []const u8) @FieldType(Props, name) {
+    const T = @FieldType(Props, name);
+    if (@hasField(@TypeOf(given), name)) {
+        const value = @field(given, name);
+        if (isMarkup(T) and @TypeOf(value) != Component) return .{ .text = value };
+        return value;
+    }
+    const info = @typeInfo(Props).@"struct";
+    for (info.field_names, info.field_types, info.field_attrs) |field, F, attr| if (std.mem.eql(u8, field, name)) {
+        return attr.defaultValue(F) orelse @compileError("give the required prop " ++ name ++ " a value to begin with");
+    };
+    unreachable;
+}
+
+fn isMarkup(comptime T: type) bool {
+    return T == Component or T == ?Component;
+}
+
+fn textOf(value: ?Component) []const u8 {
+    const component = value orelse return "";
+    return switch (component) {
+        .text => |text| text,
+        else => "",
+    };
+}
+
+fn kindOf(comptime T: type) Control.Kind {
+    if (T == []const u8 or T == ?[]const u8 or isMarkup(T)) return .text;
+    return switch (@typeInfo(T)) {
+        .bool => .toggle,
+        .int, .float => .number,
+        .@"enum" => .choice,
+        .optional => |optional| switch (@typeInfo(optional.child)) {
+            .int, .float => .number,
+            else => if (literal.isData(T)) .literal else .none,
+        },
+        else => if (literal.isData(T)) .literal else .none,
+    };
+}
+
+fn controlOf(comptime T: type, arena: Allocator, row: props.Row, base: T) !Control {
+    var out: Control = .{ .row = row, .kind = comptime kindOf(T) };
+    if (comptime kindOf(T) == .choice) out.options = comptime choices(T);
+    out.value = switch (comptime kindOf(T)) {
+        .none => "",
+        .text => if (comptime isMarkup(T)) textOf(base) else if (comptime T == []const u8) base else base orelse "",
+        .choice => @tagName(base),
+        .toggle, .literal => try literal.print(arena, base),
+        .number => if (comptime @typeInfo(T) != .optional)
+            try arena.print("{d}", .{base})
+        else if (base) |number| try arena.print("{d}", .{number}) else "",
+    };
+    return out;
+}
+
+fn choices(comptime E: type) []const kit.Option {
+    var out: []const kit.Option = &.{};
+    for (@typeInfo(E).@"enum".field_names) |name| out = out ++ .{kit.Option{ .value = name, .label = "." ++ name }};
+    return out;
+}
+
+fn read(comptime T: type, arena: Allocator, typed: []const u8) !T {
+    if (T == []const u8) return typed;
+    if (T == ?[]const u8) return if (typed.len > 0) typed else null;
+    if (T == ?Component) return if (typed.len > 0) .{ .text = typed } else null;
+    if (T == Component) return .{ .text = typed };
+    if (comptime @typeInfo(T) == .@"enum") return std.meta.stringToEnum(T, typed) orelse error.InvalidChoice;
+    if (comptime !literal.isData(T)) return error.NotEditable;
+    if (comptime @typeInfo(T) == .optional) if (std.mem.trim(u8, typed, " ").len == 0) return null;
+    return literal.parse(T, arena, typed);
+}
+
+fn Try(allocator: Allocator, given: struct { label: []const u8, count: u8 = 2, size: enum { sm, md } = .md, note: ?[]const u8 = null, tags: []const []const u8 = &.{} }) Component {
+    _ = allocator;
+    return .{ .text = given.label };
+}
+
+test of {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const play = comptime of("Try", Try, .{ .props = .{ .label = "Hi" } });
+
+    var edits: Edits = @splat(null);
+    const before = try play.view(arena.allocator(), &edits);
+    try std.testing.expectEqualStrings("<kit.Try\n    label=\"Hi\"\n/>", before.code);
+    try std.testing.expectEqual(5, before.controls.len);
+
+    edits[1] = "300";
+    edits[2] = "sm";
+    edits[4] = ".{ \"a\" }";
+    const after = try play.view(arena.allocator(), &edits);
+    try std.testing.expect(after.controls[1].invalid);
+    try std.testing.expectEqualStrings("<kit.Try\n    label=\"Hi\"\n    size={.sm}\n    tags={&.{ \"a\" }}\n/>", after.code);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const literal = @import("literal.zig");
+const props = @import("props.zx");
+const Allocator = std.mem.Allocator;
+const Component = zx.Component;

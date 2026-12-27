@@ -1,0 +1,29 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Button opens="new-customer">New customer</kit.Button>
+            <kit.Drawer
+                id="new-customer"
+                title="New customer"
+                description="They get an email to confirm their address."
+                modal={true}
+                footer={(<><kit.Button closes="new-customer">Cancel</kit.Button><kit.Button variant={.primary} type={.submit} form="customer">Create</kit.Button></>)}
+            >
+                <form id="customer" class="form" method="dialog">
+                    <kit.Field label="Name"><input class="input" name="name" required /></kit.Field>
+                    <kit.Field label="Email"><input class="input" type="email" name="email" required /></kit.Field>
+                    <kit.Field label="Notes"><kit.Textarea name="notes" /></kit.Field>
+                </form>
+            </kit.Drawer>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "A panel from the side for a longer task. On a phone it comes up from the bottom.",
+    .group = .overlays,
+    .parts = .{.{ "Drawer", kit.Drawer, .{ .props = .{ .id = "try-drawer", .title = "Order #2210", .description = "Placed on 3 June.", .footer = "Total: $74.00" }, .children = "The title and footer stay while this part scrolls.", .opens = .opens } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

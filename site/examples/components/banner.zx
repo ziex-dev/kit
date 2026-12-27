@@ -1,0 +1,12 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Banner @allocator={page.arena} kind={.warn} actions={(<kit.Button size={.sm} href="#billing">Update card</kit.Button>)}>Your last payment failed.</kit.Banner>);
+}
+
+pub const meta = .{
+    .summary = "A message across the top of the page.",
+    .group = .pages,
+    .parts = .{.{ "Banner", kit.Banner, .{ .props = .{ .kind = .warn }, .children = "Your last payment failed." } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

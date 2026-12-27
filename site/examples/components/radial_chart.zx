@@ -1,0 +1,26 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.RadialChart title="Storage" values={used} half={true} center="72%" center_note="of 100 GB" />
+            <kit.RadialChart title="Goals this week" unit="%" {values} />
+        </fragment>
+    );
+}
+
+const used: []const kit.chart.Slice = &.{.{ .label = "Used", .value = 72 }};
+
+const values: []const kit.chart.Slice = &.{
+    .{ .label = "Sales", .value = 86 },
+    .{ .label = "Sign-ups", .value = 64 },
+    .{ .label = "Replies", .value = 41 },
+};
+
+pub const meta = .{
+    .title = "RadialChart",
+    .summary = "Progress as rings, or one value as a gauge.",
+    .group = .charts,
+    .parts = .{.{ "RadialChart", kit.RadialChart, .{ .props = .{ .title = "Goals this week", .unit = "%", .values = values } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

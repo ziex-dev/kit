@@ -28,6 +28,15 @@ pub fn Toast(allocator: zx.Allocator, props: struct { flash: ?Flash }) ?zx.Compo
     );
 }
 
+pub fn Banner(allocator: zx.Allocator, props: struct { kind: Flash.Kind = .info, actions: ?zx.Component = null }, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class=`{css.class("banner")} is-{@tagName(props.kind)}` role="status">
+            <div>{children}</div>
+            {props.actions}
+        </div>
+    );
+}
+
 const zx = @import("zx");
 const css = @import("css.zig");
 const Flash = @import("Flash.zig");

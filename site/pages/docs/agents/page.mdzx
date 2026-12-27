@@ -1,0 +1,40 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+const AgentReply = @import("../../../examples/guides/agents.zx").AgentReply;
+---
+
+# AI agents
+
+An agent does more than answer: it thinks, plans, runs tools and asks. The kit has a part for each, modeled on shadcn's [AI Elements](https://ui.shadcn.com/docs/ai-elements). They are made on the server and open without a script.
+
+## One reply
+
+<AgentReply />
+
+The code behind it:
+
+<Code file={comptime code.decls("guides/agents.zx", &.{ "AgentReply", "files", "steps", "suites" })} />
+
+## States
+
+What an agent does is a line with a `kit.ai.State`: `waiting`, `running`, `done`, `failed` or `skipped`. The state picks the icon and the words, such as "Running" and "Ran", and whether it starts out open. Set `open` to decide that yourself.
+
+[Trace](/docs/components/trace) is the line the others are made of. Give it an `icon`, a `note` and children for a step the kit doesn't have.
+
+## Ask before a tool runs
+
+[Confirmation](/docs/components/confirmation) is a form that posts `id` and `answer` to your route. Show a [Tool](/docs/components/tool) in its place afterwards, `skipped` if the answer was no:
+
+<Code file={comptime code.decls("guides/agents.zx", &.{"POST"})} />
+
+A [checkpoint](/docs/components/checkpoint) posts `checkpoint`, and a [questionnaire](/docs/components/questionnaire) the `name` of each question. All of it comes from the browser, so check it in the route.
+
+Inside an island, pass handlers such as `onapprove` and `ondeny` instead.
+
+## Output
+
+[Terminal](/docs/components/terminal) reads ANSI colors, and [StackTrace](/docs/components/stack-trace) reads what JavaScript, Zig and Python print. Both take the text as it is, also while it is still coming in.
+
+To change the terminal's colors, set `--ansi-0` to `--ansi-15`, with your [prefix](/docs/classes) if you have one.

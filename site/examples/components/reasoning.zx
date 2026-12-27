@@ -1,0 +1,20 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Reasoning @allocator={page.arena} text={thoughts} seconds={5} open={true} />);
+}
+
+const thoughts =
+    \\The parcel came on day 9 and the terms promise 5 days, so the fee can go back.
+    \\
+    \\The order itself is fine, so there is **no reason to refund it all**.
+;
+
+pub const meta = .{
+    .summary = "A model's thinking, open while it is written and folded away once it is done.",
+    .group = .agents,
+    .parts = .{
+        .{ "Reasoning", kit.Reasoning, .{ .props = .{ .text = "The parcel came late, so the **delivery fee** can go back.", .seconds = 5, .open = true } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

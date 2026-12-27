@@ -17,7 +17,7 @@ const countries: []const kit.Option = &.{
 pub const meta = .{
     .summary = "A select you can search, for long lists.",
     .group = .forms,
-    .parts = .{.{ "Combobox", kit.Combobox }},
+    .parts = .{.{ "Combobox", kit.Combobox, .{ .props = .{ .name = "try-country", .label = "Country", .options = countries } } }},
 };
 
 const zx = @import("zx");

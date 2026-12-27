@@ -1,0 +1,12 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Textarea @allocator={page.arena} name="notes" label="Notes" placeholder="Anything else?" />);
+}
+
+pub const meta = .{
+    .summary = "Text of several lines.",
+    .group = .forms,
+    .parts = .{.{ "Textarea", kit.Textarea, .{ .props = .{ .name = "notes", .placeholder = "Anything else?" } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

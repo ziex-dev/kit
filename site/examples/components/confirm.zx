@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <kit.Button danger={true} opens="remove-key">Remove key</kit.Button>
+            <kit.Confirm id="remove-key" title="Remove this key?" description="Apps using it stop working." url="#" submit="Remove" danger={true}>
+                <input type="hidden" name="id" value="1" />
+            </kit.Confirm>
+        </fragment>
+    );
+}
+
+pub const meta = .{
+    .summary = "Asks first, then posts a form.",
+    .group = .overlays,
+    .parts = .{.{ "Confirm", kit.Confirm, .{ .props = .{ .id = "try-confirm", .title = "Remove this key?", .description = "Apps using it stop working.", .url = "#", .submit = "Remove", .danger = true }, .opens = .opens } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -48,9 +48,17 @@ const guides: []const struct { href: []const u8, label: []const u8 } = &.{
     .{ .href = "/docs/themes", .label = "Themes" },
     .{ .href = "/docs/classes", .label = "Classes and prefix" },
     .{ .href = "/docs/icons", .label = "Icons" },
+    .{ .href = "/docs/code", .label = "Code" },
     .{ .href = "/docs/tables", .label = "Tables" },
     .{ .href = "/docs/forms", .label = "Forms" },
     .{ .href = "/docs/auth", .label = "Sign in" },
+    .{ .href = "/docs/emails", .label = "Emails" },
+    .{ .href = "/docs/files", .label = "Files" },
+    .{ .href = "/docs/inbox", .label = "Inbox" },
+    .{ .href = "/docs/chat", .label = "AI chat" },
+    .{ .href = "/docs/agents", .label = "AI agents" },
+    .{ .href = "/docs/diffs", .label = "Diffs" },
+    .{ .href = "/docs/editor", .label = "Text editor" },
     .{ .href = "/docs/helpers", .label = "Helpers" },
 };
 
@@ -68,4 +76,4 @@ const header = @import("../../header.zx");
 const Header = header.Header;
 const Section = header.Section;
 const Footer = header.Footer;
-const css = zx.css(@import("../../style.zig"));
+const css = zx.style.css(@import("../../style.zig"));

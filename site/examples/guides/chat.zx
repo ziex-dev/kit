@@ -1,0 +1,41 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (<Assistant @allocator={page.arena} @client url="/api/chat" suggestions={&.{"What can you do?"}} />);
+}
+
+pub const Assistant = kit.Chat;
+
+pub fn GET(route: zx.Route) !void {
+    // Check who is signed in here.
+    try route.socket.upgrade({});
+}
+
+pub fn Socket(socket: zx.Route.Socket, message: zx.Route.Socket.Message) !void {
+    const request: kit.chat.Request = .parse(socket.arena, message.bytes());
+    try kit.chat.respond(socket, zx.ai.gen.stream(socket.allocator, .{
+        .system = "You answer questions about our product, briefly.",
+        .messages = try request.conversation(socket.arena),
+        .max_tokens = 1000,
+    }));
+}
+
+pub const options: zx.Route.Options = .{ .rendering = .streamed };
+
+pub fn POST(route: zx.Route) !void {
+    // Check who is signed in here.
+    const request: kit.chat.Request = .parse(route.arena, route.request.text() orelse "");
+    try kit.chat.respond(route, zx.ai.gen.stream(route.allocator, .{
+        .messages = try request.conversation(route.arena),
+    }));
+}
+
+pub fn answerFrom(socket: zx.Route.Socket, pages: []const kit.chat.Source, messages: []const zx.Ai.Message) !void {
+    for (pages) |page| try kit.chat.send(socket, .{ .source = page });
+    try kit.chat.respond(socket, zx.ai.gen.stream(socket.allocator, .{ .messages = messages }));
+}
+
+pub fn Saved(allocator: zx.Allocator, props: struct { id: []const u8, messages: []const kit.chat.Message }) zx.Component {
+    return (<Assistant @{allocator} @client id={props.id} url="/api/chat" messages={props.messages} />);
+}
+
+const zx = @import("zx");
+const kit = @import("kit");

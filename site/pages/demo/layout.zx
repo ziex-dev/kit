@@ -20,6 +20,9 @@ fn Navigation(allocator: zx.Allocator, props: struct { path: []const u8 }) zx.Co
             <kit.shell.NavSection label="Workspace" />
             <kit.shell.NavLink href="/demo" label="Overview" icon={(<kit.Icon name={.layout_grid} />)} active={std.mem.eql(u8, path, "/demo")} />
             <kit.shell.NavLink href="/demo/projects" label="Projects" icon={(<kit.Icon name={.folder} />)} active={kit.fmt.isUnder(path, "/demo/projects")} />
+            <kit.shell.NavLink href="/demo/inbox" label="Inbox" icon={(<kit.Icon name={.inbox} />)} active={kit.fmt.isUnder(path, "/demo/inbox")} />
+            <kit.shell.NavLink href="/demo/files" label="Files" icon={(<kit.Icon name={.folder_tree} />)} active={kit.fmt.isUnder(path, "/demo/files")} />
+            <kit.shell.NavLink href="/demo/write" label="Write" icon={(<kit.Icon name={.pencil} />)} active={kit.fmt.isUnder(path, "/demo/write")} />
             <kit.shell.NavLink href="/demo/settings" label="Settings" icon={(<kit.Icon name={.settings} />)} active={kit.fmt.isUnder(path, "/demo/settings")} />
             <kit.shell.NavSection label="Outside the shell" />
             <kit.shell.NavLink href="/login" label="Sign in page" icon={(<kit.Icon name={.key} />)} />

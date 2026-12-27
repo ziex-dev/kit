@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} style="width:100%"><kit.auth.Passkeys {keys} {links} /></div>
+    );
+}
+
+const keys: []const kit.auth.passkeys.Key = &.{
+    .{ .id = "1", .name = "MacBook Touch ID", .note = "Added 3 March, last used today" },
+};
+
+// On a real page: `try .of(auth, page.arena)`.
+const links: kit.auth.passkeys.Links = .{ .options = "#", .verify = "#", .remove = "#", .failed = "#", .exists = "#" };
+
+pub const meta = .{
+    .summary = "Lists, adds and removes passkeys on an account page.",
+    .group = .sign_in,
+    .parts = .{.{ "auth.Passkeys", kit.auth.Passkeys }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

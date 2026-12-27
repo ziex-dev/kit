@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.SegmentBar @allocator={page.arena} title="Storage" description="58 of 100 GB used" unit=" GB" max={100} {segments} />);
+}
+
+const segments: []const kit.chart.Slice = &.{
+    .{ .label = "Photos", .value = 31 },
+    .{ .label = "Videos", .value = 18 },
+    .{ .label = "Documents", .value = 9 },
+};
+
+pub const meta = .{
+    .title = "SegmentBar",
+    .summary = "One bar split into parts.",
+    .group = .charts,
+    .parts = .{.{ "SegmentBar", kit.SegmentBar, .{ .props = .{ .title = "Storage", .unit = " GB", .max = 100, .segments = segments } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

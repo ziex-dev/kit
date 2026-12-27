@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.NavBar @allocator={page.arena} brand={(<a href="#home">Acme</a>)} {links}>
+            <kit.Button size={.sm} variant={.primary} href="#start">Get started</kit.Button>
+        </kit.NavBar>
+    );
+}
+
+const links: []const kit.navbar.Link = &.{
+    .{ .label = "Product", .href = "#product", .active = true },
+    .{ .label = "Pricing", .href = "#pricing" },
+    .{ .label = "Docs", .href = "#docs" },
+};
+
+pub const meta = .{
+    .summary = "The header of a public site.",
+    .group = .pages,
+    .parts = .{.{ "NavBar", kit.NavBar, .{ .props = .{ .brand = "Acme", .links = links } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

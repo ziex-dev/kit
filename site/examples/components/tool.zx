@@ -1,0 +1,27 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <div @allocator={page.arena}>
+            <kit.Tool name="find_order" note="0.4s" input={input} output={output} open={true} />
+            <kit.Tool name="ask_courier" state={.failed} output="The courier didn't answer within 10 seconds." />
+            <kit.Tool name="refund_delivery" state={.running} />
+        </div>
+    );
+}
+
+const input =
+    \\{ "order": 1042 }
+;
+const output =
+    \\{ "days": 9, "promised": 5 }
+;
+
+pub const meta = .{
+    .summary = "A call to a tool, with what went in and what came out.",
+    .group = .agents,
+    .parts = .{
+        .{ "Tool", kit.Tool, .{ .props = .{ .name = "find_order", .state = .done, .input = "{ \"order\": 1042 }", .output = "{ \"days\": 9 }", .output_language = "json", .open = true } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

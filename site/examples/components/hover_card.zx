@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.HoverCard @allocator={page.arena} trigger={(<a href="#ada">@ada</a>)}>
+            <strong>Ada Lovelace</strong><br />Wrote the first program.
+        </kit.HoverCard>
+    );
+}
+
+pub const meta = .{
+    .summary = "More about a link, on hover or focus.",
+    .group = .overlays,
+    .parts = .{.{ "HoverCard", kit.HoverCard }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

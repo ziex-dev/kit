@@ -1,20 +1,18 @@
 pub fn Example(page: zx.Page) zx.Component {
     return (
         <div @allocator={page.arena} class="form">
-            <kit.Field label="Email"><input class="input" type="email" placeholder="you@example.com" /></kit.Field>
-            <kit.Field label="Start date"><input class="input" type="date" /></kit.Field>
-            <kit.Field label="Notes"><textarea class="textarea" rows="3"></textarea></kit.Field>
-            <kit.Field label="Name" problem="Enter at least two characters."><input class="input" value="A" aria-invalid="true" /></kit.Field>
-            <kit.Field label="Volume"><input class="slider" type="range" value="40" /></kit.Field>
+            <kit.Field label="Email"><kit.Input type={.email} name="email" placeholder="you@example.com" /></kit.Field>
+            <kit.Field label="Start date"><kit.Input type={.date} name="start" /></kit.Field>
+            <kit.Field label="Name" problem="Enter at least two characters."><kit.Input name="name" value="A" invalid={true} /></kit.Field>
+            <kit.Field label="Any native input"><input class="input" type="month" /></kit.Field>
         </div>
     );
 }
 
 pub const meta = .{
-    .title = "Input",
-    .summary = "Classes for native inputs: text, dates, sliders and text areas.",
+    .summary = "Text, numbers, dates and more. The class works on any native input.",
     .group = .forms,
-    .parts = .{},
+    .parts = .{.{ "Input", kit.Input, .{ .props = .{ .name = "email", .type = .email, .placeholder = "you@example.com" } } }},
 };
 
 const zx = @import("zx");

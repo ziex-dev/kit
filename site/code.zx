@@ -27,4 +27,4 @@ const lang = @import("lang");
 const examples = @import("examples");
 const snippet = @import("snippet.zig");
 const File = snippet.File;
-const css = zx.css(@import("style.zig"));
+const css = zx.style.css(@import("style.zig"));

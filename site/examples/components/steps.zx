@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Steps @allocator={page.arena} {steps} current={1} />);
+}
+
+const steps: []const kit.steps.Step = &.{
+    .{ .label = "Account", .href = "#account" },
+    .{ .label = "Workspace", .hint = "Name and region" },
+    .{ .label = "Invite people" },
+};
+
+pub const meta = .{
+    .summary = "Where someone is in a longer task.",
+    .group = .pages,
+    .parts = .{.{ "Steps", kit.Steps, .{ .props = .{ .steps = steps, .current = 1 } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -1,0 +1,24 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} style="width:100%">
+            <kit.Details>
+                <kit.Detail label="Status"><kit.Badge variant={.ok} dot={true}>Paid</kit.Badge></kit.Detail>
+                <kit.Detail label="Customer">Ada Lovelace</kit.Detail>
+                <kit.Detail label="Due">14 January 2027</kit.Detail>
+            </kit.Details>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .title = "Details",
+    .summary = "Labels and their values, for one record.",
+    .group = .data,
+    .parts = .{
+        .{ "Details", kit.Details },
+        .{ "Detail", kit.Detail, .{ .props = .{ .label = "Status" }, .children = "Paid" } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

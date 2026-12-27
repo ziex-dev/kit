@@ -1,0 +1,59 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Code
+
+[CodeBlock](/docs/components/code-block) shows code, and `Syntax` colors it. The code is on the page from the start, and the colors come once its language has loaded.
+
+## Color code
+
+Put `Syntax` once in the root layout, as an island:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"Layout", "Syntax"})} />
+
+Every code block with a language then gets its colors, also the ones in [Markdown](/docs/components/markdown):
+
+<Code file={comptime code.decls("guides/code.zx", &.{"Query"})} />
+
+A language is fetched when its first code comes near the screen. Colors need the CSS Custom Highlight API, and browsers without it show plain code.
+
+## Copy button
+
+The copy button works in an island. On a page, make the block one:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"CodeBlock", "Install"})} />
+
+## Choose the languages
+
+By default these can be colored: bash, c, css, go, html, javascript, json, python, rust, sql, tsx, typescript, yaml and zig, which includes ZX. Also there: cpp, csharp, diff, java, lua, make, php, ruby and toml. Set the ones you want in `build.zig`:
+
+```zig
+const ui = kit.init(b, .{
+    .languages = kit.Language.default ++ .{ kit.Language.ruby, kit.Language.toml },
+});
+```
+
+They come compiled, so they add nothing to the build but a copy to `assets/syntax`. Most are 60 to 230 KB, and sql is 970 KB.
+
+## Add your own language
+
+Any [tree-sitter](https://tree-sitter.github.io) grammar works. The README in the kit's `syntax` directory shows how to build one:
+
+```zig
+.languages = &.{ .json, .{ .name = "elixir", .aliases = &.{"ex"}, .wasm = b.path("elixir.wasm") } },
+```
+
+## Change the colors
+
+The colors are CSS variables: `--syntax-comment`, `keyword`, `string`, `number`, `constant`, `type`, `function`, `property`, `tag`, `attribute`, `punctuation`, `inserted` and `deleted`. Set them on `:root`, or in a class on the block:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"paper"})} />
+
+## Color your own elements
+
+`Syntax` colors any element with `data-syntax`. If parts of it have `data-line`, each is one line. With `data-side` too, old and new lines are read as two texts, so neither breaks the other's colors:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"Diff"})} />

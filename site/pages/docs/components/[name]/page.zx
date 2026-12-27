@@ -14,7 +14,7 @@ pub fn Page(page: zx.Page) !zx.Component {
             {for (entry.parts) |part| (
                 <>
                     <h2>{part.name}</h2>
-                    <Props rows={part.rows} />
+                    {if (part.can_try) (<Playground @client part={part.name} />) else (<Props rows={part.rows} />)}
                 </>
             )}
         </fragment>
@@ -40,4 +40,5 @@ const kit = @import("kit");
 const components = @import("../../../../components.zx");
 const Props = @import("../../../../props.zx").Props;
 const Code = @import("../../../../code.zx").Code;
-const css = zx.css(@import("../../../../style.zig"));
+pub const Playground = @import("../../../../playground.zx").Playground;
+const css = zx.style.css(@import("../../../../style.zig"));

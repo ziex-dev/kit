@@ -1,8 +1,8 @@
 pub fn NotFound(page: zx.Page) zx.Component {
     return (
-        <kit.auth.Page @allocator={page.arena} title="Page not found" description="Nothing lives at this address.">
+        <kit.ErrorPage @allocator={page.arena} description="Nothing lives at this address.">
             <kit.Button variant={.primary} size={.lg} href="/">Go home</kit.Button>
-        </kit.auth.Page>
+        </kit.ErrorPage>
     );
 }
 

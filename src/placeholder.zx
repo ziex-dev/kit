@@ -2,8 +2,22 @@ pub fn Spinner(props: struct { label: []const u8 = "Loading" }) zx.Component {
     return (<span class={css.class("spinner")} role="status" aria-label={props.label}></span>);
 }
 
-pub fn Skeleton(allocator: zx.Allocator, props: struct { width: []const u8 = "100%", height: []const u8 = "16px" }) zx.Component {
-    return (<span @{allocator} class={css.class("skeleton")} style=`width:{props.width};height:{props.height}` aria-hidden="true"></span>);
+pub const Shape = enum { box, text, circle };
+
+// `.text` draws `lines` rows of text, the last one shorter.
+pub fn Skeleton(allocator: zx.Allocator, props: struct {
+    shape: Shape = .box,
+    width: []const u8 = "100%",
+    height: []const u8 = "16px",
+    lines: u8 = 3,
+}) zx.Component {
+    if (props.shape == .text) return (
+        <span @{allocator} class={css.class("skeleton-text")} style=`width:{props.width}` aria-hidden="true">
+            {for (0..props.lines) |_| (<span class={css.class("skeleton")}></span>)}
+        </span>
+    );
+    const width = if (props.shape == .circle) props.height else props.width;
+    return (<span @{allocator} class={if (props.shape == .circle) css.class("skeleton is-circle") else css.class("skeleton")} style=`width:{width};height:{props.height}` aria-hidden="true"></span>);
 }
 
 const zx = @import("zx");

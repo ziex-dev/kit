@@ -1,0 +1,56 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="form" style="width:100%;gap:36px">
+            <kit.Chart title="Visitors" description="January to June" kind={.area} stack={.sum} gradient={true} {labels} series={visitors} />
+            <kit.Chart title="Revenue and goal" before="$" {labels} series={revenue} {marks} />
+            <kit.Chart title="Response time" kind={.line} dots={true} unit=" ms" {labels} series={response} />
+            <kit.Chart title="Plans" stack={.percent} {labels} series={plans} />
+            <kit.Chart title="Growth" values={true} unit="%" {labels} series={growth} />
+            <kit.Chart title="Time by stage" horizontal={true} values={true} unit=" s" labels={stages} series={build} />
+        </div>
+    );
+}
+
+const labels: []const []const u8 = &.{ "Jan", "Feb", "Mar", "Apr", "May", "Jun" };
+
+const visitors: []const kit.chart.Series = &.{
+    .{ .name = "Desktop", .values = &.{ 186, 305, 237, 173, 209, 264 } },
+    .{ .name = "Mobile", .values = &.{ 80, 200, 120, 190, 130, 140 } },
+};
+
+const revenue: []const kit.chart.Series = &.{
+    .{ .name = "Revenue", .values = &.{ 9_200, 11_400, 10_800, 13_900, 15_600, 17_100 } },
+    .{ .name = "Last year", .kind = .line, .values = &.{ 7_100, 8_300, 9_000, 9_400, 11_200, 12_600 } },
+};
+
+const response: []const kit.chart.Series = &.{
+    .{ .name = "Median", .values = &.{ 82, 79, 91, 84, 88, 71 } },
+    .{ .name = "Slowest 5%", .values = &.{ 210, 190, 265, 230, 244, 180 } },
+};
+
+const plans: []const kit.chart.Series = &.{
+    .{ .name = "Free", .values = &.{ 420, 460, 510, 540, 560, 590 } },
+    .{ .name = "Pro", .values = &.{ 80, 110, 150, 190, 240, 300 } },
+    .{ .name = "Team", .values = &.{ 12, 20, 31, 44, 68, 95 } },
+};
+
+const marks: []const kit.chart.Mark = &.{.{ .value = 15_000, .label = "Goal" }};
+
+const growth: []const kit.chart.Series = &.{
+    .{ .name = "Growth", .values = &.{ 12, 24, -6, 18, -11, 9 } },
+};
+
+const stages: []const []const u8 = &.{ "Install", "Compile", "Test", "Deploy" };
+
+const build: []const kit.chart.Series = &.{
+    .{ .name = "Seconds", .values = &.{ 14, 48, 31, 9 } },
+};
+
+pub const meta = .{
+    .summary = "Bars, lines and areas: stacked, mixed, sideways or below zero. Hover for values, and use the legend to hide a series.",
+    .group = .charts,
+    .parts = .{.{ "Chart", kit.Chart, .{ .props = .{ .title = "Visitors", .kind = .area, .gradient = true, .labels = labels, .series = visitors } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -2,6 +2,16 @@ pub const kit = @import("src/kit.zx");
 
 test {
     _ = kit;
+    _ = @import("site/literal.zig");
+    _ = @import("site/play.zx");
+    _ = @import("site/playground.zx");
     _ = @import("site/props.zx");
     _ = @import("site/snippet.zig");
 }
+
+test "the painter knows every kind a language reports" {
+    const kinds = @typeInfo(@import("syntax/src/Kind.zig").Kind).@"enum".field_names;
+    for (kinds[1..], @import("src/syntax/Painter.zig").kinds) |theirs, ours| try std.testing.expectEqualStrings(theirs, ours);
+}
+
+const std = @import("std");

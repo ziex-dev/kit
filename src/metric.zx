@@ -21,4 +21,4 @@ pub fn Metric(allocator: zx.Allocator, props: struct {
 
 const zx = @import("zx");
 const css = @import("css.zig");
-const chart = @import("chart.zig");
+const chart = @import("chart.zx");

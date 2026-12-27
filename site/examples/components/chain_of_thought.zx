@@ -1,0 +1,20 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <kit.ChainOfThought @allocator={page.arena} title="Researched in 3 steps" note="12s" open={true}>
+            <kit.Trace title="Searched the help pages for “late delivery”" />
+            <kit.Trace title="Read Delivery and returns" href="/docs" />
+            <kit.Trace title="Checked order 1042" />
+        </kit.ChainOfThought>
+    );
+}
+
+pub const meta = .{
+    .summary = "The steps behind an answer in one line, open while they run.",
+    .group = .agents,
+    .parts = .{
+        .{ "ChainOfThought", kit.ChainOfThought, .{ .props = .{ .title = "Researched in 3 steps", .open = true }, .children = "Searched the help pages." } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

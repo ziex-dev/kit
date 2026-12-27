@@ -1,0 +1,32 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="form" style="width:100%;gap:36px">
+            <kit.PieChart title="Visitors by browser" {slices} />
+            <kit.PieChart title="Spending" before="$" slices={spending} hole={68} center="$4,210" center_note="this month" />
+        </div>
+    );
+}
+
+const slices: []const kit.chart.Slice = &.{
+    .{ .label = "Chrome", .value = 275 },
+    .{ .label = "Safari", .value = 200 },
+    .{ .label = "Firefox", .value = 87 },
+    .{ .label = "Edge", .value = 73 },
+};
+
+const spending: []const kit.chart.Slice = &.{
+    .{ .label = "Servers", .value = 1_920 },
+    .{ .label = "Email", .value = 640 },
+    .{ .label = "Storage", .value = 1_150 },
+    .{ .label = "Domains", .value = 500 },
+};
+
+pub const meta = .{
+    .title = "PieChart",
+    .summary = "Parts of a whole, as a pie or a donut.",
+    .group = .charts,
+    .parts = .{.{ "PieChart", kit.PieChart, .{ .props = .{ .title = "Visitors by browser", .slices = slices, .hole = 60, .center = "635", .center_note = "visitors" } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

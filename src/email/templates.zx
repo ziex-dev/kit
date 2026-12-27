@@ -1,0 +1,658 @@
+// The emails most apps send. `message` fills one in, and any part of the result can be changed before sending.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Block = @import("message.zx").Block;
+const Brand = @import("../email.zx").Brand;
+const Message = @import("message.zx").Message;
+const Row = @import("message.zx").Row;
+
+// Account
+
+pub const Welcome = struct {
+    name: []const u8 = "",
+    url: []const u8,
+    // What to do first.
+    steps: []const []const u8 = &.{},
+
+    pub fn message(t: Welcome, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Welcome to {s}", .{brand.name}),
+            .title = if (t.name.len > 0) try arena.print("Welcome, {s}", .{t.name}) else "",
+            .preheader = "Your account is ready.",
+            .blocks = try join(arena, &.{
+                .{ .text = "Your account is ready." },
+                if (t.steps.len > 0) .{ .text = "A good way to start:" } else null,
+                if (t.steps.len > 0) .{ .list = t.steps } else null,
+                .{ .button = .{ .label = try arena.print("Open {s}", .{brand.name}), .url = t.url } },
+            }),
+            .reason = try arena.print("You got this because you signed up for {s}.", .{brand.name}),
+        };
+    }
+};
+
+pub const VerifyEmail = struct {
+    url: []const u8,
+    hours: u16 = 24,
+
+    pub fn message(t: VerifyEmail, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = "Confirm your email address",
+            .preheader = try arena.print("One step left to finish setting up {s}.", .{brand.name}),
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Confirm that this address is yours to finish setting up {s}.", .{brand.name}) },
+                .{ .button = .{ .label = "Confirm email", .url = t.url } },
+                .{ .note = try arena.print("The link works for {s}.", .{try count(arena, t.hours, "hour")}) },
+            }),
+            .reason = try arena.print("Someone used this address to sign up for {s}. If that wasn't you, ignore this email.", .{brand.name}),
+        };
+    }
+};
+
+pub const SignInCode = struct {
+    code: []const u8,
+    minutes: u16 = 10,
+
+    pub fn message(t: SignInCode, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your {s} verification code", .{brand.name}),
+            .title = "Your verification code",
+            .preheader = try arena.print("It works for {s}.", .{try count(arena, t.minutes, "minute")}),
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Enter this code to sign in to {s}:", .{brand.name}) },
+                .{ .code = t.code },
+                .{ .note = try arena.print("It works for {s} and only once. We will never ask you for it.", .{try count(arena, t.minutes, "minute")}) },
+            }),
+            .reason = "If you didn't try to sign in, ignore this email. Nobody can sign in without the code.",
+        };
+    }
+};
+
+pub const SignInLink = struct {
+    url: []const u8,
+    minutes: u16 = 15,
+
+    pub fn message(t: SignInLink, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Sign in to {s}", .{brand.name}),
+            .preheader = "Your sign-in link.",
+            .blocks = try join(arena, &.{
+                .{ .text = "Open this link on the device where you want to be signed in." },
+                .{ .button = .{ .label = "Sign in", .url = t.url } },
+                .{ .note = try arena.print("The link works for {s} and only once.", .{try count(arena, t.minutes, "minute")}) },
+            }),
+            .reason = "If you didn't ask for this link, ignore this email.",
+        };
+    }
+};
+
+pub const ResetPassword = struct {
+    url: []const u8,
+    minutes: u16 = 60,
+
+    pub fn message(t: ResetPassword, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = "Reset your password",
+            .preheader = "Choose a new password.",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Someone asked to reset the password of your {s} account.", .{brand.name}) },
+                .{ .button = .{ .label = "Choose a new password", .url = t.url } },
+                .{ .note = try arena.print("The link works for {s} and only once.", .{try count(arena, t.minutes, "minute")}) },
+            }),
+            .reason = "If that wasn't you, ignore this email. Your password stays the same.",
+        };
+    }
+};
+
+pub const PasswordChanged = struct {
+    reset_url: []const u8,
+    time: []const u8 = "",
+
+    pub fn message(t: PasswordChanged, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = "Your password was changed",
+            .preheader = "If this was you, there is nothing to do.",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("The password of your {s} account was changed{s}{s}.", .{ brand.name, if (t.time.len > 0) " on " else "", t.time }) },
+                .{ .text = "If this was you, there is nothing to do. If not, reset your password now." },
+                .{ .button = .{ .label = "Reset password", .url = t.reset_url } },
+            }),
+            .reason = security,
+        };
+    }
+};
+
+// Goes to the old address, whose owner may not know.
+pub const EmailChanged = struct {
+    new_email: []const u8,
+    url: []const u8,
+
+    pub fn message(t: EmailChanged, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = "Your email address was changed",
+            .preheader = "If this was you, there is nothing to do.",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Your {s} account now uses {s}. We won't write to this address again.", .{ brand.name, t.new_email }) },
+                .{ .text = "If you didn't change it, someone else may have access to your account." },
+                .{ .button = .{ .label = "This wasn't me", .url = t.url } },
+            }),
+            .reason = security,
+        };
+    }
+};
+
+pub const NewSignIn = struct {
+    device: []const u8,
+    time: []const u8,
+    place: []const u8 = "",
+    url: []const u8,
+
+    pub fn message(t: NewSignIn, arena: Allocator, brand: Brand) !Message {
+        const rows = try arena.dupe(Row, &.{
+            .{ .label = "Device", .value = t.device },
+            .{ .label = "Time", .value = t.time },
+            .{ .label = "Near", .value = t.place },
+        });
+        return .{
+            .brand = brand,
+            .subject = try arena.print("New sign-in to {s}", .{brand.name}),
+            .title = "New sign-in to your account",
+            .preheader = t.device,
+            .blocks = try join(arena, &.{
+                .{ .text = "Your account was used on a device we haven't seen before." },
+                .{ .rows = if (t.place.len > 0) rows else rows[0..2] },
+                .{ .text = "If this was you, there is nothing to do." },
+                .{ .button = .{ .label = "Review your sessions", .url = t.url } },
+            }),
+            .reason = security,
+        };
+    }
+};
+
+pub const AccountDeleted = struct {
+    // How long it can still be undone, when it can.
+    days: u16 = 0,
+    url: []const u8 = "",
+
+    pub fn message(t: AccountDeleted, arena: Allocator, brand: Brand) !Message {
+        const undo = t.days > 0 and t.url.len > 0;
+        return .{
+            .brand = brand,
+            .subject = if (undo) "Your account will be deleted" else "Your account was deleted",
+            .preheader = if (undo) "You can still change your mind." else "Your data has been removed.",
+            .blocks = try join(arena, &.{
+                .{ .text = if (undo)
+                    try arena.print("Your {s} account and its data will be deleted in {s}.", .{ brand.name, try count(arena, t.days, "day") })
+                else
+                    try arena.print("Your {s} account and its data have been deleted, as you asked.", .{brand.name}) },
+                if (undo) .{ .button = .{ .label = "Keep my account", .url = t.url } } else null,
+            }),
+            .reason = "This is the last step of a request to delete your account.",
+        };
+    }
+};
+
+// Team
+
+pub const Invite = struct {
+    team: []const u8,
+    by: []const u8,
+    url: []const u8,
+    role: []const u8 = "",
+    note: []const u8 = "",
+    days: u16 = 7,
+
+    pub fn message(t: Invite, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("{s} invited you to {s}", .{ t.by, t.team }),
+            .preheader = try arena.print("Join {s} on {s}.", .{ t.team, brand.name }),
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("{s} invited you to join {s} on {s}{s}{s}.", .{ t.by, t.team, brand.name, if (t.role.len > 0) " as " else "", t.role }) },
+                if (t.note.len > 0) .{ .quote = .{ .text = t.note, .by = t.by } } else null,
+                .{ .button = .{ .label = try arena.print("Join {s}", .{t.team}), .url = t.url } },
+                .{ .note = try arena.print("The invite works for {s}.", .{try count(arena, t.days, "day")}) },
+            }),
+            .reason = "Not expecting this? Ignore it and nothing happens.",
+        };
+    }
+};
+
+pub const Comment = struct {
+    by: []const u8,
+    on: []const u8,
+    text: []const u8,
+    url: []const u8,
+    mention: bool = false,
+    settings_url: []const u8 = "",
+
+    pub fn message(t: Comment, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("{s} {s} {s}", .{ t.by, if (t.mention) "mentioned you in" else "commented on", t.on }),
+            .preheader = t.text,
+            .blocks = try join(arena, &.{
+                .{ .quote = .{ .text = t.text, .by = t.by } },
+                .{ .button = .{ .label = "Reply", .url = t.url } },
+                settings(t.settings_url),
+            }),
+            .reason = try arena.print("You got this because you follow {s}.", .{t.on}),
+        };
+    }
+};
+
+pub const Assigned = struct {
+    by: []const u8,
+    task: []const u8,
+    url: []const u8,
+    due: []const u8 = "",
+    settings_url: []const u8 = "",
+
+    pub fn message(t: Assigned, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("{s} assigned you {s}", .{ t.by, t.task }),
+            .preheader = if (t.due.len > 0) try arena.print("Due {s}", .{t.due}) else "",
+            .blocks = try join(arena, &.{
+                .{ .text = if (t.due.len > 0) try arena.print("It is due {s}.", .{t.due}) else "It has no due date." },
+                .{ .button = .{ .label = "Open the task", .url = t.url } },
+                settings(t.settings_url),
+            }),
+            .reason = "You got this because the task is yours now.",
+        };
+    }
+};
+
+// Billing
+
+pub const Receipt = struct {
+    number: []const u8,
+    date: []const u8,
+    lines: []const Row,
+    total: []const u8,
+    // Such as "Visa ending in 4242".
+    paid_with: []const u8 = "",
+    url: []const u8 = "",
+
+    pub fn message(t: Receipt, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your {s} receipt {s}", .{ brand.name, t.number }),
+            .title = "Thanks for your payment",
+            .preheader = try arena.print("{s}, paid on {s}", .{ t.total, t.date }),
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Receipt {s}, paid on {s}{s}{s}.", .{ t.number, t.date, if (t.paid_with.len > 0) " with " else "", t.paid_with }) },
+                .{ .rows = try withTotal(arena, t.lines, "Total", t.total) },
+                if (t.url.len > 0) .{ .link = .{ .label = "Download the receipt", .url = t.url } } else null,
+            }),
+            .reason = "Keep this email for your records.",
+        };
+    }
+};
+
+pub const InvoiceDue = struct {
+    number: []const u8,
+    due: []const u8,
+    lines: []const Row = &.{},
+    total: []const u8,
+    url: []const u8,
+    overdue: bool = false,
+
+    pub fn message(t: InvoiceDue, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = if (t.overdue)
+                try arena.print("Invoice {s} is overdue", .{t.number})
+            else
+                try arena.print("Invoice {s} from {s}", .{ t.number, brand.name }),
+            .preheader = try arena.print("{s}, due {s}", .{ t.total, t.due }),
+            .blocks = try join(arena, &.{
+                if (t.overdue) .{ .badge = .{ .label = "Overdue", .tone = .warn } } else null,
+                .{ .text = if (t.overdue)
+                    try arena.print("This invoice was due {s}. If you have already paid, thank you, and ignore this email.", .{t.due})
+                else
+                    try arena.print("Payment is due {s}.", .{t.due}) },
+                .{ .rows = try withTotal(arena, t.lines, "Amount due", t.total) },
+                .{ .button = .{ .label = "View and pay", .url = t.url } },
+            }),
+        };
+    }
+};
+
+pub const PaymentFailed = struct {
+    amount: []const u8,
+    url: []const u8,
+    // When it is tried again.
+    retry: []const u8 = "",
+    // When access ends without a payment.
+    ends: []const u8 = "",
+
+    pub fn message(t: PaymentFailed, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = "Your payment didn't go through",
+            .preheader = "Update your payment details to keep your plan.",
+            .blocks = try join(arena, &.{
+                .{ .badge = .{ .label = "Action needed", .tone = .warn } },
+                .{ .text = try arena.print("We couldn't charge {s} for {s}. Often the card has expired or was replaced.", .{ t.amount, brand.name }) },
+                if (t.retry.len > 0) .{ .text = try arena.print("We will try again on {s}.", .{t.retry}) } else null,
+                if (t.ends.len > 0) .{ .text = try arena.print("Without a payment, your plan ends on {s}.", .{t.ends}) } else null,
+                .{ .button = .{ .label = "Update payment details", .url = t.url } },
+            }),
+            .reason = "You got this because you manage billing for this account.",
+        };
+    }
+};
+
+pub const TrialEnding = struct {
+    plan: []const u8,
+    ends: []const u8,
+    url: []const u8,
+    // What the plan costs after, when a card is on file.
+    price: []const u8 = "",
+
+    pub fn message(t: TrialEnding, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your {s} trial ends on {s}", .{ brand.name, t.ends }),
+            .preheader = "What happens next.",
+            .blocks = try join(arena, &.{
+                .{ .text = if (t.price.len > 0)
+                    try arena.print("Your {s} plan starts after that, at {s}. There is nothing to do if you want to keep it.", .{ t.plan, t.price })
+                else
+                    try arena.print("Add a payment method before then to stay on the {s} plan.", .{t.plan}) },
+                .{ .button = .{ .label = if (t.price.len > 0) "Manage plan" else "Choose a plan", .url = t.url } },
+            }),
+            .reason = try arena.print("You got this because you are trying {s}.", .{brand.name}),
+        };
+    }
+};
+
+pub const PlanChanged = struct {
+    plan: []const u8,
+    price: []const u8 = "",
+    renews: []const u8 = "",
+    perks: []const []const u8 = &.{},
+    url: []const u8,
+
+    pub fn message(t: PlanChanged, arena: Allocator, brand: Brand) !Message {
+        var rows: std.ArrayList(Row) = .empty;
+        try rows.append(arena, .{ .label = "Plan", .value = t.plan });
+        if (t.price.len > 0) try rows.append(arena, .{ .label = "Price", .value = t.price });
+        if (t.renews.len > 0) try rows.append(arena, .{ .label = "Renews", .value = t.renews });
+        return .{
+            .brand = brand,
+            .subject = try arena.print("You're on {s} {s}", .{ brand.name, t.plan }),
+            .preheader = "Your new plan is active.",
+            .blocks = try join(arena, &.{
+                .{ .text = "Your new plan is active." },
+                .{ .rows = rows.items },
+                if (t.perks.len > 0) .{ .list = t.perks } else null,
+                .{ .button = .{ .label = "Manage plan", .url = t.url } },
+            }),
+            .reason = "You can change or cancel your plan at any time.",
+        };
+    }
+};
+
+pub const PlanCanceled = struct {
+    plan: []const u8,
+    ends: []const u8,
+    url: []const u8,
+
+    pub fn message(t: PlanCanceled, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your {s} plan is canceled", .{t.plan}),
+            .preheader = try arena.print("It works until {s}.", .{t.ends}),
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("You can use everything in {s} until {s}. You won't be charged again.", .{ t.plan, t.ends }) },
+                .{ .text = "Changed your mind? You can turn it back on before then." },
+                .{ .button = .{ .label = "Keep my plan", .url = t.url } },
+            }),
+        };
+    }
+};
+
+pub const Refund = struct {
+    amount: []const u8,
+    number: []const u8 = "",
+    days: u16 = 10,
+
+    pub fn message(t: Refund, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your refund of {s}", .{t.amount}),
+            .preheader = "It is on its way.",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("We refunded {s}{s}{s}. It goes back to the way you paid.", .{ t.amount, if (t.number.len > 0) " for " else "", t.number }) },
+                .{ .note = try arena.print("Banks can take up to {s} to show it.", .{try count(arena, t.days, "day")}) },
+            }),
+        };
+    }
+};
+
+// Orders
+
+pub const OrderConfirmed = struct {
+    number: []const u8,
+    lines: []const Row,
+    total: []const u8,
+    ship_to: []const u8 = "",
+    url: []const u8,
+
+    pub fn message(t: OrderConfirmed, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("We got your order {s}", .{t.number}),
+            .title = "Thanks for your order",
+            .preheader = "We will write again when it ships.",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("We are preparing order {s} and will write again when it ships.", .{t.number}) },
+                .{ .rows = try withTotal(arena, t.lines, "Total", t.total) },
+                if (t.ship_to.len > 0) .{ .text = try arena.print("Shipping to {s}", .{t.ship_to}) } else null,
+                .{ .button = .{ .label = "View your order", .url = t.url } },
+            }),
+        };
+    }
+};
+
+pub const OrderShipped = struct {
+    number: []const u8,
+    url: []const u8,
+    carrier: []const u8 = "",
+    tracking: []const u8 = "",
+    arrives: []const u8 = "",
+
+    pub fn message(t: OrderShipped, arena: Allocator, brand: Brand) !Message {
+        var rows: std.ArrayList(Row) = .empty;
+        if (t.arrives.len > 0) try rows.append(arena, .{ .label = "Arrives", .value = t.arrives, .strong = true });
+        if (t.carrier.len > 0) try rows.append(arena, .{ .label = "Carrier", .value = t.carrier });
+        if (t.tracking.len > 0) try rows.append(arena, .{ .label = "Tracking number", .value = t.tracking });
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your order {s} has shipped", .{t.number}),
+            .title = "Your order is on its way",
+            .preheader = if (t.arrives.len > 0) try arena.print("It should arrive {s}.", .{t.arrives}) else "",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Order {s} has shipped.", .{t.number}) },
+                if (rows.items.len > 0) .{ .rows = rows.items } else null,
+                .{ .button = .{ .label = "Track the package", .url = t.url } },
+            }),
+        };
+    }
+};
+
+// Updates
+
+pub const Digest = struct {
+    // Such as "this week".
+    period: []const u8 = "this week",
+    figures: []const Row,
+    highlights: []const []const u8 = &.{},
+    url: []const u8,
+    settings_url: []const u8,
+
+    pub fn message(t: Digest, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("{s} {s}", .{ brand.name, t.period }),
+            .title = try arena.print("What happened {s}", .{t.period}),
+            .preheader = if (t.highlights.len > 0) t.highlights[0] else "",
+            .blocks = try join(arena, &.{
+                .{ .figures = t.figures },
+                if (t.highlights.len > 0) .{ .list = t.highlights } else null,
+                .{ .button = .{ .label = "See more", .url = t.url } },
+                settings(t.settings_url),
+            }),
+            .reason = "You got this because summaries are on for your account.",
+        };
+    }
+};
+
+// For product news and newsletters, which need a way to unsubscribe.
+pub const Announcement = struct {
+    title: []const u8,
+    paragraphs: []const []const u8,
+    label: []const u8 = "Read more",
+    url: []const u8,
+    unsubscribe_url: []const u8,
+
+    pub fn message(t: Announcement, arena: Allocator, brand: Brand) !Message {
+        var blocks: std.ArrayList(Block) = .empty;
+        for (t.paragraphs) |line| try blocks.append(arena, .{ .text = line });
+        try blocks.append(arena, .{ .button = .{ .label = t.label, .url = t.url } });
+        try blocks.append(arena, .{ .link = .{ .label = "Unsubscribe", .url = t.unsubscribe_url } });
+        return .{
+            .brand = brand,
+            .subject = t.title,
+            .preheader = if (t.paragraphs.len > 0) t.paragraphs[0] else "",
+            .blocks = blocks.items,
+            .reason = try arena.print("You got this because you asked for news from {s}.", .{brand.name}),
+        };
+    }
+};
+
+pub const ExportReady = struct {
+    what: []const u8 = "export",
+    url: []const u8,
+    size: []const u8 = "",
+    days: u16 = 7,
+
+    pub fn message(t: ExportReady, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("Your {s} is ready", .{t.what}),
+            .preheader = "Download it here.",
+            .blocks = try join(arena, &.{
+                .{ .text = try arena.print("Your {s} is ready to download{s}{s}{s}.", .{ t.what, if (t.size.len > 0) " (" else "", t.size, if (t.size.len > 0) ")" else "" }) },
+                .{ .button = .{ .label = "Download", .url = t.url } },
+                .{ .note = try arena.print("The link works for {s}.", .{try count(arena, t.days, "day")}) },
+            }),
+            .reason = "You got this because you asked for it.",
+        };
+    }
+};
+
+pub const Incident = struct {
+    title: []const u8,
+    text: []const u8,
+    status: enum { investigating, fixed, planned } = .investigating,
+    url: []const u8,
+
+    pub fn message(t: Incident, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("{s}: {s}", .{ switch (t.status) {
+                .investigating => "Problem",
+                .fixed => "Fixed",
+                .planned => "Planned maintenance",
+            }, t.title }),
+            .title = t.title,
+            .preheader = t.text,
+            .blocks = try join(arena, &.{
+                .{ .badge = switch (t.status) {
+                    .investigating => .{ .label = "Investigating", .tone = .warn },
+                    .fixed => .{ .label = "Fixed", .tone = .primary },
+                    .planned => .{ .label = "Planned" },
+                } },
+                .{ .text = t.text },
+                .{ .button = .{ .label = "Status page", .url = t.url } },
+            }),
+            .reason = try arena.print("You got this because you use {s}.", .{brand.name}),
+        };
+    }
+};
+
+// A contact form, sent to you. Set the sender as `reply_to` when sending.
+pub const ContactForm = struct {
+    name: []const u8,
+    email: []const u8,
+    text: []const u8,
+    topic: []const u8 = "",
+
+    pub fn message(t: ContactForm, arena: Allocator, brand: Brand) !Message {
+        return .{
+            .brand = brand,
+            .subject = try arena.print("{s} from {s}", .{ if (t.topic.len > 0) t.topic else "Message", t.name }),
+            .preheader = t.text,
+            .blocks = try join(arena, &.{
+                .{ .quote = .{ .text = t.text, .by = try arena.print("{s}, {s}", .{ t.name, t.email }) } },
+            }),
+            .reason = try arena.print("Sent from the contact form of {s}.", .{brand.name}),
+        };
+    }
+};
+
+const security = "We always write about changes to your account's security.";
+
+fn settings(url: []const u8) ?Block {
+    return if (url.len > 0) .{ .link = .{ .label = "Notification settings", .url = url } } else null;
+}
+
+fn join(arena: Allocator, given: []const ?Block) ![]const Block {
+    var out: std.ArrayList(Block) = .empty;
+    for (given) |block| if (block) |one| try out.append(arena, one);
+    return out.items;
+}
+
+fn withTotal(arena: Allocator, lines: []const Row, label: []const u8, total: []const u8) ![]const Row {
+    const out = try arena.alloc(Row, lines.len + 1);
+    @memcpy(out[0..lines.len], lines);
+    out[lines.len] = .{ .label = label, .value = total, .strong = true };
+    return out;
+}
+
+fn count(arena: Allocator, n: u16, unit: []const u8) ![]const u8 {
+    return arena.print("{d} {s}{s}", .{ n, unit, if (n == 1) "" else "s" });
+}
+
+test Receipt {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const receipt: Receipt = .{ .number = "R-1", .date = "2 May", .lines = &.{.{ .label = "Pro", .value = "$20" }}, .total = "$20" };
+    const mail = try receipt.message(a, .{ .name = "Acme", .url = "https://acme.example" });
+    try std.testing.expectEqualStrings("Your Acme receipt R-1", mail.subject);
+    try std.testing.expectEqualStrings(
+        "Receipt R-1, paid on 2 May.\n\nPro: $20\nTotal: $20\n\n-- \nKeep this email for your records.\n",
+        try mail.text(a),
+    );
+}
+
+test ResetPassword {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const reset: ResetPassword = .{ .url = "https://acme.example/reset?a=1&b=2", .minutes = 1 };
+    const html = try (try reset.message(a, .{ .name = "A<cme", .url = "https://acme.example" })).html(a);
+    try std.testing.expect(std.mem.find(u8, html, "A&lt;cme") != null);
+    try std.testing.expect(std.mem.find(u8, html, "for 1 minute and") != null);
+    try std.testing.expect(std.mem.find(u8, html, "a=1&amp;b=2") != null);
+}

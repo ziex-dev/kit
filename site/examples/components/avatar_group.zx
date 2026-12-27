@@ -1,0 +1,20 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.AvatarGroup @allocator={page.arena} {people} max={3} />);
+}
+
+const people: []const kit.avatar.Person = &.{
+    .{ .name = "Ada Lovelace" },
+    .{ .name = "Grace Hopper" },
+    .{ .name = "Alan Turing" },
+    .{ .name = "Radia Perlman" },
+    .{ .name = "Barbara Liskov" },
+};
+
+pub const meta = .{
+    .summary = "Overlapping avatars, with a count for the rest.",
+    .group = .display,
+    .parts = .{.{ "AvatarGroup", kit.AvatarGroup, .{ .props = .{ .people = people, .max = 3 } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -7,7 +7,7 @@ pub const PrintButton = kit.PrintButton;
 pub const meta = .{
     .summary = "Opens the print dialog.",
     .group = .forms,
-    .parts = .{.{ "PrintButton", kit.PrintButton }},
+    .parts = .{.{ "PrintButton", kit.PrintButton, .{ .props = .{} } }},
 };
 
 const zx = @import("zx");

@@ -2,7 +2,7 @@ pub fn Page(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
             <h1>Components</h1>
-            <p>Each page has an example, its code and its props.</p>
+            <p>Each page has an example, its code and its props. Change a prop in the table to see what it does.</p>
             {for (std.enums.values(components.Group)) |group| (
                 <>
                     <h2>{docs.titleOf(group)}</h2>
@@ -32,4 +32,4 @@ const Props = props.Props;
 const docs = @import("../layout.zx");
 const code = @import("../../../code.zx");
 const Code = code.Code;
-const css = zx.css(@import("../../../style.zig"));
+const css = zx.style.css(@import("../../../style.zig"));

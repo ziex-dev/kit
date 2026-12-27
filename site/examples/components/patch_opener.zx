@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<PatchOpener @allocator={page.arena} @client />);
+}
+
+pub const PatchOpener = kit.PatchOpener;
+
+pub const meta = .{
+    .summary = "Shows a .patch or .diff file that is chosen, dropped or pasted, without uploading it.",
+    .group = .display,
+    .parts = .{
+        .{ "PatchOpener", kit.PatchOpener },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

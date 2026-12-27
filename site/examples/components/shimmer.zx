@@ -1,0 +1,14 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Shimmer @allocator={page.arena}>Looking for your order…</kit.Shimmer>);
+}
+
+pub const meta = .{
+    .summary = "Text that glints while something is going on.",
+    .group = .agents,
+    .parts = .{
+        .{ "Shimmer", kit.Shimmer },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

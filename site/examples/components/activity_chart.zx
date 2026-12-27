@@ -1,0 +1,30 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    const days = try page.arena.alloc(kit.chart.Day, 26 * 7);
+    for (days, 0..) |*day, i| day.* = .{
+        .label = try page.arena.print("Day {d}", .{i + 1}),
+        .value = if (i % 7 > 4) 0 else @floatFromInt((i * 7 + i / 3) % 11),
+    };
+    return (<kit.ActivityChart @allocator={page.arena} title="Commits" {days} />);
+}
+
+const week: []const kit.chart.Day = &.{
+    .{ .label = "1 March", .value = 2 },
+    .{ .label = "2 March", .value = 0 },
+    .{ .label = "3 March", .value = 5 },
+    .{ .label = "4 March", .value = 9 },
+    .{ .label = "5 March", .value = 4 },
+    .{ .label = "6 March", .value = 0 },
+    .{ .label = "7 March", .value = 1 },
+    .{ .label = "8 March", .value = 7 },
+    .{ .label = "9 March", .value = 3 },
+};
+
+pub const meta = .{
+    .title = "ActivityChart",
+    .summary = "A square for each day, like the one on a GitHub profile.",
+    .group = .charts,
+    .parts = .{.{ "ActivityChart", kit.ActivityChart, .{ .props = .{ .title = "Commits", .days = week, .first = 2 } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

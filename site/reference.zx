@@ -87,7 +87,7 @@ fn onIconSearch(e: *zx.client.Event, s: IconStates) void {
 fn onIconCopy(e: *zx.client.Event, s: IconStates) void {
     const old = s.copied.get();
     const name = e.value() orelse return;
-    kit.clipboard.write(name);
+    _ = kit.clipboard.write(name);
     s.copied.set(name);
     if (old) |text| zx.allocator.free(text);
 }
@@ -128,4 +128,4 @@ const std = @import("std");
 const zx = @import("zx");
 const kit = @import("kit");
 const themes = @import("themes.zig");
-const css = zx.css(@import("style.zig"));
+const css = zx.style.css(@import("style.zig"));

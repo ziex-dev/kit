@@ -27,7 +27,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A window over the page, in the center or from a side.",
     .group = .overlays,
-    .parts = .{.{ "Dialog", kit.Dialog }},
+    .parts = .{.{ "Dialog", kit.Dialog, .{ .props = .{ .id = "try-dialog", .title = "Edit profile", .description = "Your team sees this name." }, .children = "Anything can go here.", .opens = .opens } }},
 };
 
 const zx = @import("zx");

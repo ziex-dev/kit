@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Queue @allocator={page.arena} items={items} />);
+}
+
+const items: []const kit.ai.Step = &.{
+    .{ .label = "Read how the cart adds up", .state = .done },
+    .{ .label = "Add the discount field", .state = .done },
+    .{ .label = "Check codes on the server", .state = .running },
+    .{ .label = "Write a test", .hint = "Codes that ran out, too" },
+};
+
+pub const meta = .{
+    .summary = "An agent's to-do list: what is left, with what is done folded away.",
+    .group = .agents,
+    .parts = .{
+        .{ "Queue", kit.Queue, .{ .props = .{ .items = &.{ kit.ai.Step{ .label = "Add the field", .state = .done }, kit.ai.Step{ .label = "Write a test" } } } } },
+        .{ "ai.Step", kit.ai.Step },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");
