@@ -1,0 +1,23 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Heatmap @allocator={page.arena} title="Orders by hour" {columns} {rows} {cells} values={true} />);
+}
+
+const columns: []const []const u8 = &.{ "8–10", "10–12", "12–14", "14–16", "16–18" };
+const rows: []const []const u8 = &.{ "Mon", "Tue", "Wed", "Thu", "Fri" };
+
+const cells: []const []const f64 = &.{
+    &.{ 4, 12, 18, 9, 6 },
+    &.{ 6, 14, 22, 11, 8 },
+    &.{ 5, 11, 25, 13, 7 },
+    &.{ 7, 16, 28, 15, 12 },
+    &.{ 9, 21, 34, 24, 19 },
+};
+
+pub const meta = .{
+    .summary = "A grid of values, where a stronger color is a higher number.",
+    .group = .charts,
+    .parts = .{.{ "Heatmap", kit.Heatmap, .{ .props = .{ .title = "Orders by hour", .columns = columns, .rows = rows, .cells = cells } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

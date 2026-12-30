@@ -101,4 +101,4 @@ const zx = @import("zx");
 const kit = @import("kit");
 const projects = @import("../../../../projects.zig");
 const Project = projects.Project;
-const css = zx.css(@import("../../../../style.zig"));
+const css = zx.style.css(@import("../../../../style.zig"));

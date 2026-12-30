@@ -1,0 +1,27 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Gallery @allocator={page.arena} {albums} />);
+}
+
+const albums: []const kit.media.Album = &.{
+    .{ .title = "June 2026", .note = "2 items", .shots = &.{
+        .{ .src = "/favicon.svg", .href = "#1", .label = "The logo" },
+        .{ .src = "", .href = "#2", .label = "A video", .kind = .video },
+    } },
+    .{ .title = "May 2026", .note = "1 item", .shots = &.{
+        .{ .src = "/favicon.svg", .href = "#3" },
+    } },
+};
+
+pub const meta = .{
+    .summary = "Photos and videos in squares, by album. Its links open a `Lightbox`.",
+    .group = .display,
+    .parts = .{
+        .{ "Gallery", kit.Gallery },
+        .{ "Lightbox", kit.Lightbox },
+        .{ "media.Album", kit.media.Album },
+        .{ "media.Shot", kit.media.Shot },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

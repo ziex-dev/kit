@@ -1,0 +1,95 @@
+pub const Row = struct { label: []const u8, value: f64, href: []const u8 = "" };
+
+// A ranking, such as the most visited pages. Each bar is a share of the largest.
+pub fn BarList(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    value_label: []const u8 = "",
+    rows: []const Row,
+    before: []const u8 = "",
+    unit: []const u8 = "",
+}) zx.Component {
+    const format: Format = .{ .before = props.before, .unit = props.unit };
+    var largest: f64 = 0;
+    for (props.rows) |row| largest = @max(largest, positive(row.value));
+    return (
+        <div @{allocator} class={css.class("bar-list")}>
+            <header><strong>{props.title}</strong><span>{props.value_label}</span></header>
+            <ol>
+                {for (props.rows) |row| (
+                    <li>
+                        <span style=`--size:{shareOf(row.value, largest)}%`>{if (row.href.len > 0) (<a href={row.href}>{row.label}</a>) else row.label}</span>
+                        <b>{format.text(allocator, row.value)}</b>
+                    </li>
+                )}
+            </ol>
+        </div>
+    );
+}
+
+// How many are left after each step, with the share kept from the step before.
+pub fn FunnelChart(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    steps: []const Slice,
+    before: []const u8 = "",
+    unit: []const u8 = "",
+}) zx.Component {
+    const format: Format = .{ .before = props.before, .unit = props.unit };
+    var largest: f64 = 0;
+    for (props.steps) |step| largest = @max(largest, positive(step.value));
+    return (
+        <Frame @{allocator} title={props.title} description={props.description}>
+            <ol class={css.class("funnel")}>
+                {for (props.steps, 0..) |step, i| (
+                    <li style={frame.paint(allocator, step.color)}>
+                        <span>{step.label}</span>
+                        <i style=`--size:{shareOf(step.value, largest)}%`></i>
+                        <b>{format.text(allocator, step.value)}</b>
+                        <small>{if (i == 0) "" else Format.share(allocator, positive(step.value), positive(props.steps[i - 1].value))}</small>
+                    </li>
+                )}
+            </ol>
+        </Frame>
+    );
+}
+
+// One bar split into parts, such as storage by type. `max` leaves the rest empty.
+pub fn SegmentBar(allocator: zx.Allocator, props: struct {
+    title: []const u8,
+    description: []const u8 = "",
+    segments: []const Slice,
+    max: ?f64 = null,
+    before: []const u8 = "",
+    unit: []const u8 = "",
+}) !zx.Component {
+    const format: Format = .{ .before = props.before, .unit = props.unit };
+    var total: f64 = 0;
+    for (props.segments) |segment| total += positive(segment.value);
+    const whole = @max(total, props.max orelse 0);
+    const keys = try allocator.alloc(frame.Key, props.segments.len);
+    for (keys, props.segments) |*key, segment| key.* = .{ .name = segment.label, .value = format.text(allocator, segment.value), .color = segment.color };
+    return (
+        <Frame @{allocator} title={props.title} description={props.description} many={true}>
+            <div class={css.class("segments")} aria-hidden="true">
+                {for (props.segments, 0..) |segment, i| (<i class={frame.slot(i)} style=`width:{shareOf(segment.value, whole)}%;{frame.paint(allocator, segment.color) orelse ""}`></i>)}
+            </div>
+            <frame.Legend {keys} />
+        </Frame>
+    );
+}
+
+fn positive(value: f64) f64 {
+    return if (value > 0 and std.math.isFinite(value)) value else 0;
+}
+
+fn shareOf(value: f64, whole: f64) f64 {
+    return if (whole > 0) @round(positive(value) / whole * 10_000) / 100 else 0;
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const frame = @import("frame.zx");
+const Format = @import("Format.zig");
+const Frame = frame.Frame;
+const Slice = @import("round.zx").Slice;

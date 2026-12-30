@@ -4,11 +4,18 @@
     .fingerprint = 0x58949818cf40d8a9,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        // `zig build --fork=../ziex` for a local one.
         .ziex = .{
-            .url = "git+https://github.com/ziex-dev/ziex#9817a3b134824c682e477e9b2063fc3e546e0461",
-            .hash = "ziex-0.2.0-dev-Z3YcvW3jnQDNOVwb8tRdtZr9hu4313O4b5CHwNLkIkbB",
+            .url = "git+https://github.com/ziex-dev/ziex#b5a717bede47591db9e0e3137ba0355e29d5155c",
+            .hash = "ziex-0.3.0-dev-Z3YcvSh2mwDfPg7Rbpsqzas5AX5VAh8i5VPo8aJZ5cSE",
             .lazy = true,
         },
+        .lsp_kit = .{
+            .url = "git+https://github.com/ziex-dev/lsp-kit.git#3e1058db66079911fdde82f833fdce6856e0a706",
+            .hash = "lsp_kit-0.1.0-bi_PL9o2DADHS1PDra3MGz1MXnsboN_ewNvrc419z7Fb",
+            .lazy = true,
+        },
+        .syntax = .{ .path = "pkg/syntax" },
         .lucide = .{
             .url = "https://github.com/lucide-icons/lucide/archive/refs/tags/1.96.0.tar.gz",
             .hash = "N-V-__8AAIBvlgBj-Z0KZv_e2wwkJITzMnTrj8-9fXPPhoxt",
@@ -19,6 +26,7 @@
         "build.zig",
         "build.zig.zon",
         "src",
+        "pkg/syntax",
         "tools",
         "LICENSE",
         "README.md",

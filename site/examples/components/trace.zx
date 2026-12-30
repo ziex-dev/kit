@@ -1,0 +1,24 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <div @allocator={page.arena}>
+            <kit.Trace title="Looked up the order" note="0.4s" />
+            <kit.Trace title="Read the delivery terms" href="/docs" />
+            <kit.Trace title="Compared the dates" open={true}>
+                <p>It arrived on day 9, and the terms promise 5 days.</p>
+            </kit.Trace>
+            <kit.Trace title="Asking the courier" state={.running} />
+            <kit.Trace title="Refund the delivery" state={.waiting} />
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "One step of an agent, which can open to show more. The other steps are made of it.",
+    .group = .agents,
+    .parts = .{
+        .{ "Trace", kit.Trace, .{ .props = .{ .title = "Looked up the order", .state = .running, .note = "0.4s" }, .children = "It was sent on Monday." } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

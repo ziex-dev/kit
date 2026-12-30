@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} style="width:100%">
+            <kit.ItemGroup>
+                <kit.Item title="Ada Lovelace" description="ada@example.com" href="#ada" media={(<kit.Avatar name="Ada Lovelace" />)} actions={(<kit.Badge>Owner</kit.Badge>)} />
+                <kit.Item title="Grace Hopper" description="grace@example.com" media={(<kit.Avatar name="Grace Hopper" />)} actions={(<kit.Button size={.sm}>Remove</kit.Button>)} />
+            </kit.ItemGroup>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "A row with a picture, two lines of text and actions.",
+    .group = .display,
+    .parts = .{
+        .{ "Item", kit.Item, .{ .props = .{ .title = "Ada Lovelace", .description = "ada@example.com", .actions = "Owner" } } },
+        .{ "ItemGroup", kit.ItemGroup },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

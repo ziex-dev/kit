@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.UserMenu @allocator={page.arena} name="Ada Lovelace" email="ada@example.com">
+            <kit.MenuItem href="#settings"><kit.Icon name={.settings} />Settings</kit.MenuItem>
+            <form method="post" action="#sign-out"><kit.MenuItem type={.submit} danger={true}><kit.Icon name={.log_out} />Sign out</kit.MenuItem></form>
+        </kit.UserMenu>
+    );
+}
+
+pub const meta = .{
+    .title = "UserMenu",
+    .summary = "Who is signed in, and what they can do.",
+    .group = .overlays,
+    .parts = .{
+        .{ "UserMenu", kit.UserMenu, .{ .props = .{ .name = "Ada Lovelace", .email = "ada@example.com" }, .children = (<a class="menu-item" href="#settings">Settings</a>) } },
+        .{ "MenuItem", kit.MenuItem },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

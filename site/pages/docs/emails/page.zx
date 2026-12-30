@@ -1,0 +1,43 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <fragment @allocator={page.arena}>
+            <h1>Emails</h1>
+            <p>Templates for the emails most apps send, as HTML and plain text.</p>
+            <p>Give a template your brand and what it needs to know. The result has a subject, a title and a list of blocks, and you can change any of them before sending.</p>
+            <Code file={comptime code.decls("guides/emails.zig", &.{ "brand", "sendReset", "sendWelcome" })} />
+            <p>The colors come from <code>brand.theme</code>, which can be the theme of your app.</p>
+            {for (std.enums.values(emails.Group)) |group| (
+                <>
+                    <h2>{titleOf(group)}</h2>
+                    <div class={css.cards}>
+                        {for (emails.all) |entry| (
+                            <>{if (entry.group == group) (<a class={css.tile} href=`/docs/emails/{entry.slug}`><strong>{entry.title}</strong><span>{entry.summary}</span></a>)}</>
+                        )}
+                    </div>
+                </>
+            )}
+            <h2>Your own</h2>
+            <p>Build a <code>kit.email.Message</code> from blocks: text, buttons, codes, quotes, lists, rows and figures.</p>
+            <Code file={comptime code.decls("guides/emails.zig", &.{"report"})} />
+            <p>For a layout the blocks don't cover, use <code>kit.email.Layout</code> with <code>kit.email.render</code>.</p>
+            <h2>Brand</h2>
+            <Props rows={comptime props.rowsOf(kit.email.Brand)} />
+        </fragment>
+    );
+}
+
+fn titleOf(group: emails.Group) []const u8 {
+    return switch (group) {
+        inline else => |tag| comptime kit.Option.labelOf(@tagName(tag)),
+    };
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("../../../code.zx");
+const emails = @import("../../../emails.zx");
+const props = @import("../../../props.zx");
+const Code = code.Code;
+const Props = props.Props;
+const css = zx.style.css(@import("../../../style.zig"));

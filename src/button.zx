@@ -10,6 +10,8 @@ pub const Props = struct {
     type: enum { button, submit, reset } = .button,
     name: ?[]const u8 = null,
     value: ?[]const u8 = null,
+    // The id of the form it submits, for a button outside of it.
+    form: ?[]const u8 = null,
     title: ?[]const u8 = null,
     disabled: bool = false,
     pending: bool = false,
@@ -38,6 +40,7 @@ pub fn Button(allocator: zx.Allocator, props: Props, children: zx.Component) zx.
             type={props.type}
             name={props.name}
             value={props.value}
+            form={props.form}
             title={props.title}
             disabled={props.disabled or props.pending}
             aria-busy={if (props.pending) "true" else "false"}

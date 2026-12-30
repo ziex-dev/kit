@@ -1,0 +1,552 @@
+// Rich text whose value is Markdown. Needs `@client`; before that, and without a script, it is a textarea.
+pub const Editor = With(.{});
+
+// What an app decides in code. Everything else is a prop.
+pub const Config = struct {
+    // After every change, in the browser. `markdown()` is the text.
+    onchange: ?*const fn (editor: *Surface) void = null,
+    // Stores a picture and returns its address, or null when it couldn't. The `upload` prop posts it instead.
+    upload: ?*const fn (image: Image) ?[]const u8 = null,
+    // From a picture's address in the text to one the browser can load.
+    resolve: Resolve = view.identity,
+    image: ImageOptions = .{},
+    // For code blocks.
+    languages: []const []const u8 = &.{
+        "bash", "c",      "cpp",  "css", "diff", "go",         "html", "java", "javascript", "json", "markdown",
+        "php",  "python", "ruby", "rust", "sql", "swift", "toml", "tsx",  "typescript", "xml",  "yaml",     "zig",
+    },
+    callouts: []const []const u8 = &.{ "NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION" },
+};
+
+pub const Props = struct {
+    // Of the field in a form.
+    name: []const u8 = "body",
+    // The Markdown to begin with. Another value later replaces the text.
+    value: []const u8 = "",
+    // Each editor of a page needs its own. The name without one.
+    id: []const u8 = "",
+    label: []const u8 = "Text",
+    placeholder: []const u8 = "Write, or press / for commands…",
+    // Without the toolbar, buttons appear over selected text.
+    toolbar: bool = true,
+    // A button to edit the Markdown itself.
+    source: bool = true,
+    tools: Tools = .{},
+    // A route pictures are posted to, as the `file` of a form. It answers with the address.
+    upload: []const u8 = "",
+    readonly: bool = false,
+    // How tall it is at least, in lines.
+    rows: u8 = 8,
+};
+
+pub const Tools = commands.Tools;
+pub const Command = commands.Command;
+pub const Image = image.Image;
+pub const ImageOptions = image.Options;
+pub const Alternate = image.Alternate;
+pub const Pixels = image.Pixels;
+pub const Resolve = view.Resolve;
+pub const Sizes = image.Sizes;
+pub const Document = @import("editor/Document.zig");
+
+// In the browser only. Elsewhere there is nothing in them.
+pub const Surface = if (is_client) @import("editor/Surface.zig") else struct {};
+pub const ImageTools = if (is_client) @import("editor/ImageTools.zig") else struct {};
+pub const images = if (is_client) @import("editor/images.zig") else struct {};
+const is_client = zx.platform.role == .client;
+
+// The editor on the page with this `id`, once it is there. In the browser only.
+pub fn find(id: []const u8) ?*Surface {
+    if (comptime !is_client) return null;
+    return Surface.find(id);
+}
+
+// The words of a Markdown text, as a reader sees them.
+pub fn wordCount(gpa: std.mem.Allocator, markdown: []const u8) !usize {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    return Document.wordCount((try blocks.parse(arena.allocator(), markdown)).blocks);
+}
+
+test wordCount {
+    try std.testing.expectEqual(4, try wordCount(std.testing.allocator, "# Two words\n\n- **and** more\n"));
+}
+
+pub fn With(comptime config: Config) fn (zx.Allocator, *zx.Hooks, Props) anyerror!zx.Component {
+    return struct {
+        fn Editor(allocator: zx.Allocator, hooks: *zx.Hooks, props: Props) anyerror!zx.Component {
+            const id = if (props.id.len > 0) props.id else props.name;
+            const surface = try surfaceOf(hooks, id, props, config);
+            const shown = try shownBy(allocator, surface);
+            const edits = shown.is_ready and !shown.is_source and !props.readonly;
+            const names: []const []const u8 = if (shown.status.tag == .callout) config.callouts else config.languages;
+            return (
+                <div
+                    @{allocator}
+                    id=`{id}-editor`
+                    class={if (shown.is_ready) css.class("editor is-ready") else css.class("editor")}
+                    style=`--rows:{props.rows}`
+                >
+                    {if (props.toolbar and !props.readonly) (<Toolbar {surface} {shown} tools={props.tools} source={props.source} />)}
+                    <div data-part="text" hidden={shown.is_source}></div>
+                    <textarea
+                        id={id}
+                        class={css.class("textarea")}
+                        name={props.name}
+                        rows={props.rows}
+                        placeholder={props.placeholder}
+                        aria-label={props.label}
+                        readonly={props.readonly}
+                        spellcheck="true"
+                        hidden={shown.is_ready and !shown.is_source}
+                        oninput={hooks.bind(onSource, .{surface})}
+                        onblur={hooks.bind(onSourceBlur, .{surface})}
+                    >{props.value}</textarea>
+                    {if (edits) if (shown.menu) |menu| (<SlashMenu {surface} {menu} id={id} tools={props.tools} />)}
+                    {if (edits) if (shown.name_at) |at| (<Names {surface} {at} {names} name={shown.status.name} plain={shown.status.tag == .code} />)}
+                    {if (edits and shown.box != .none) (<Box {surface} {shown} tools={props.tools} />)}
+                    <span class={css.class("sr-only")} role="status">{shown.note}</span>
+                </div>
+            );
+        }
+    }.Editor;
+}
+
+fn surfaceOf(hooks: *zx.Hooks, id: []const u8, props: Props, comptime config: Config) !?*Surface {
+    const state = hooks.state(?*Surface, null);
+    if (comptime !is_client) return null;
+    hooks.onUnmount(onUnmount);
+    const settings: Surface.Settings = .{
+        .placeholder = props.placeholder,
+        .label = props.label,
+        .upload = props.upload,
+        .tools = props.tools,
+        .toolbar = props.toolbar,
+        .readonly = props.readonly,
+    };
+    if (state.value) |surface| if (std.mem.eql(u8, surface.id, id)) {
+        try surface.configure(props.value, settings);
+        return surface;
+    };
+    // Not `set`, which would render again.
+    state.value = try Surface.create(zx.allocator, id, props.value, settings, .{
+        .onchange = config.onchange,
+        .upload = config.upload,
+        .resolve = config.resolve,
+        .image = config.image,
+    });
+    return state.value;
+}
+
+fn onUnmount() void {
+    if (comptime !is_client) return;
+    Surface.sweep();
+}
+
+// The next render still compares with these texts, so they are its own.
+fn shownBy(allocator: zx.Allocator, surface: ?*Surface) !Shown {
+    if (comptime !is_client) return .{};
+    return if (surface) |s| s.shown.dupe(allocator) else .{};
+}
+
+const styles: []const struct { edit.Style, []const u8 } = &.{
+    .{ .paragraph, "Text" },
+    .{ .h1, "Heading 1" },
+    .{ .h2, "Heading 2" },
+    .{ .h3, "Heading 3" },
+    .{ .h4, "Heading 4" },
+    .{ .h5, "Heading 5" },
+    .{ .h6, "Heading 6" },
+};
+
+fn Toolbar(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, shown: Shown, tools: Tools, source: bool }) zx.Component {
+    const shown = props.shown;
+    const style = shown.status.style;
+    return (
+        <div @{allocator} class={css.class("editor-bar")} role="toolbar" aria-label="Formatting" onkeydown={hooks.bind(onToolKey, .{props.surface})}>
+            <span role="group" aria-label="History">
+                <Tool surface={props.surface} command={.undo} index={0} {shown} disabled={!shown.can_undo or shown.is_source} />
+                <Tool surface={props.surface} command={.redo} index={1} {shown} disabled={!shown.can_redo or shown.is_source} />
+            </span>
+            {if (props.tools.headings) (
+                <select class={css.class("select")} aria-label="Style of the text" tabindex={if (shown.tool == 2) "0" else "-1"} data-tool="2" disabled={shown.is_source} onchange={hooks.bind(onStyle, .{props.surface})}>
+                    {if (!isListed(style)) (<option value="" selected={true}>{labelOf(shown.status.tag, style)}</option>)}
+                    {for (styles) |one| (<option value={one[0]} selected={style == one[0]}>{one[1]}</option>)}
+                </select>
+            )}
+            {for (commands.bar, 0..) |group, g| (
+                <>{if (hasAny(props.tools, group)) (
+                    <span role="group">
+                        {for (group, 0..) |command, i| (
+                            <>{if (props.tools.has(command)) (<Tool surface={props.surface} {command} index={3 + g * 8 + i} {shown} disabled={shown.is_source} />)}</>
+                        )}
+                    </span>
+                )}</>
+            )}
+            {if (props.source) (<Tool surface={props.surface} command={.source} index={63} {shown} disabled={false} />)}
+        </div>
+    );
+}
+
+fn isListed(style: ?edit.Style) bool {
+    for (styles) |one| if (one[0] == style) return true;
+    return false;
+}
+
+fn labelOf(tag: model.Tag, style: ?edit.Style) []const u8 {
+    return switch (tag) {
+        .item => if (style == .task) "Task" else "List",
+        .quote => "Quote",
+        .callout => "Callout",
+        .code => "Code",
+        else => "Other",
+    };
+}
+
+fn hasAny(tools: Tools, group: []const Command) bool {
+    for (group) |command| if (tools.has(command)) return true;
+    return false;
+}
+
+fn isOn(shown: Shown, command: Command) ?bool {
+    if (command == .source) return shown.is_source;
+    if (command == .link) return shown.status.link.len > 0;
+    if (command.mark()) |mark| return model.has(shown.status.marks, mark);
+    if (command.style()) |style| return shown.status.style == style;
+    return null;
+}
+
+fn Tool(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, command: Command, index: usize, shown: Shown, disabled: bool }) !zx.Component {
+    const command = props.command;
+    const keys = command.shortcut(props.shown.is_apple);
+    const title = if (keys.len > 0) try allocator.print("{s} ({s})", .{ command.label(), keys }) else command.label();
+    const on = isOn(props.shown, command);
+    return (
+        <button
+            @{allocator}
+            type="button"
+            class={if (on orelse false) css.class("btn btn-ghost btn-sm btn-icon is-active") else css.class("btn btn-ghost btn-sm btn-icon")}
+            {title}
+            aria-label={command.label()}
+            aria-pressed={if (on) |is_on| @as(?[]const u8, if (is_on) "true" else "false") else null}
+            aria-disabled={if (props.disabled) "true" else "false"}
+            data-tool={props.index}
+            tabindex={if (props.shown.tool == props.index or props.index >= 100) "0" else "-1"}
+            onmousedown={onKeepFocus}
+            onclick={hooks.bind(onTool, .{ props.surface, command, props.disabled })}
+        ><Glyph {command} /></button>
+    );
+}
+
+fn Glyph(_: zx.Allocator, props: struct { command: Command }) zx.Component {
+    return switch (props.command) {
+        .undo => (<Icon name={.undo_2} />),
+        .redo => (<Icon name={.redo_2} />),
+        .bold => (<Icon name={.letter_b} />),
+        .italic => (<Icon name={.italic} />),
+        .strike => (<Icon name={.strikethrough} />),
+        .code => (<Icon name={.code} />),
+        .link => (<Icon name={.link} />),
+        .paragraph => (<Icon name={.type} />),
+        .h1 => (<Icon name={.heading_1} />),
+        .h2 => (<Icon name={.heading_2} />),
+        .h3 => (<Icon name={.heading_3} />),
+        .bullet => (<Icon name={.list} />),
+        .ordered => (<Icon name={.list_ordered} />),
+        .task => (<Icon name={.list_checks} />),
+        .outdent => (<Icon name={.list_indent_decrease} />),
+        .indent => (<Icon name={.list_indent_increase} />),
+        .quote => (<Icon name={.text_quote} />),
+        .callout => (<Icon name={.info} />),
+        .code_block => (<Icon name={.square_code} />),
+        .image => (<Icon name={.image} />),
+        .divider => (<Icon name={.minus} />),
+        .source => (<Icon name={.file_code} />),
+    };
+}
+
+fn SlashMenu(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, menu: Shown.Menu, id: []const u8, tools: Tools }) !zx.Component {
+    const found = commands.find(props.menu.query, props.tools);
+    const items = try allocator.dupe(Command, found.slice());
+    return (
+        <div
+            @{allocator}
+            id=`{props.id}-menu`
+            class={if (props.menu.at.is_above) css.class("editor-menu is-above") else css.class("editor-menu")}
+            role="listbox"
+            aria-label="Insert"
+            style={try placed(allocator, props.menu.at)}
+        >
+            {for (items, 0..) |command, i| (
+                <>
+                    {if (i == 0 or i == found.suggested) (<small role="presentation">{if (i < found.suggested) "Suggested" else "Basic"}</small>)}
+                    <div
+                        id=`{props.id}-menu-{i}`
+                        role="option"
+                        aria-selected={if (i == props.menu.active) "true" else "false"}
+                        onmousedown={hooks.bind(onChoose, .{ props.surface, command })}
+                    ><Glyph {command} /><span>{command.label()}</span><kbd>{command.typed()}</kbd></div>
+                </>
+            )}
+        </div>
+    );
+}
+
+fn placed(allocator: zx.Allocator, at: Shown.Place) ![]const u8 {
+    return allocator.print("left:{d}px;top:{d}px", .{ at.left, at.top });
+}
+
+// The language of a code block, or what a callout is.
+fn Names(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, at: Shown.Place, names: []const []const u8, name: []const u8, plain: bool }) !zx.Component {
+    const is_known = for (props.names) |name| {
+        if (std.ascii.eqlIgnoreCase(name, props.name)) break true;
+    } else false;
+    return (
+        <select
+            @{allocator}
+            class={css.class("select editor-names")}
+            style={try placed(allocator, props.at)}
+            aria-label={if (props.plain) "Language of the code" else "Kind of callout"}
+            onchange={hooks.bind(onName, .{props.surface})}
+        >
+            {if (props.plain) (<option value="" selected={props.name.len == 0}>Plain text</option>)}
+            {if (!is_known and props.name.len > 0) (<option value={props.name} selected={true}>{props.name}</option>)}
+            {for (props.names) |name| (<option value={name} selected={std.ascii.eqlIgnoreCase(name, props.name)}>{name}</option>)}
+        </select>
+    );
+}
+
+fn Box(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, shown: Shown, tools: Tools }) !zx.Component {
+    const shown = props.shown;
+    const surface = props.surface;
+    const style = try placed(allocator, shown.box_at);
+    const class = if (shown.box_at.is_above) css.class("editor-box is-above") else css.class("editor-box");
+    const address = model.addressOf(shown.status.link);
+    return switch (shown.box) {
+        .none => (<span @{allocator} hidden></span>),
+        .text => (
+            <div @{allocator} data-part="box" {class} {style} role="toolbar" aria-label="Formatting">
+                {for (commands.selection_bar, 0..) |command, i| (
+                    <>{if (props.tools.has(command)) (<Tool {surface} {command} index={100 + i} {shown} disabled={false} />)}</>
+                )}
+            </div>
+        ),
+        .link => (
+            <div @{allocator} data-part="box" {class} {style} role="group" aria-label="Link">
+                <button type="button" class={css.class("btn btn-link")} title="Open the link" onmousedown={onKeepFocus} onclick={hooks.bind(onAct, .{ surface, .open_link })}><span>{address}</span><Icon name={.external_link} /></button>
+                <Act {surface} act={.edit_link} label="Edit the link"><Icon name={.pencil} /></Act>
+                <Act {surface} act={.unlink} label="Remove the link"><Icon name={.link_broken} /></Act>
+            </div>
+        ),
+        .link_edit, .image_add => (
+            <div @{allocator} data-part="box" {class} {style} role="group" aria-label={if (shown.box == .image_add) "Picture" else "Link"}>
+                <input
+                    class={css.class("input")}
+                    data-part="address"
+                    type="text"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label={if (shown.box == .image_add) "Address of the picture" else "Address of the link"}
+                    placeholder="https://"
+                    value={if (shown.box == .link_edit) address else ""}
+                    onkeydown={hooks.bind(onAddressKey, .{surface})}
+                />
+                <Act {surface} act={.submit} label="Apply"><Icon name={.check} /></Act>
+                <Act {surface} act={.close} label="Cancel"><Icon name={.x} /></Act>
+            </div>
+        ),
+        .image => (
+            <div @{allocator} data-part="box" {class} {style} role="group" aria-label="Picture">
+                <input
+                    class={css.class("input")}
+                    type="text"
+                    aria-label="Description of the picture"
+                    placeholder="Describe it for who can't see it"
+                    value={try altOf(allocator, surface)}
+                    onkeydown={hooks.bind(onAltKey, .{surface})}
+                    onchange={hooks.bind(onAlt, .{surface})}
+                />
+                {if (canEdit(surface)) (<Act {surface} act={.edit_image} label="Crop and adjust"><Icon name={.pencil} /></Act>)}
+                <Act {surface} act={.delete_image} label="Delete the picture"><Icon name={.trash} /></Act>
+            </div>
+        ),
+    };
+}
+
+const Action = enum { open_link, edit_link, unlink, submit, close, edit_image, delete_image };
+
+fn Act(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, act: Action, label: []const u8 }, children: zx.Component) zx.Component {
+    return (
+        <button
+            @{allocator}
+            type="button"
+            class={css.class("btn btn-ghost btn-sm btn-icon")}
+            title={props.label}
+            aria-label={props.label}
+            onmousedown={onKeepFocus}
+            onclick={hooks.bind(onAct, .{ props.surface, props.act })}
+        >{children}</button>
+    );
+}
+
+fn altOf(allocator: zx.Allocator, surface: ?*Surface) ![]const u8 {
+    if (comptime !is_client) return "";
+    return if (surface) |s| s.pickedAlt(allocator) else "";
+}
+
+fn canEdit(surface: ?*Surface) bool {
+    if (comptime !is_client) return false;
+    return if (surface) |s| s.canEditPicked() else false;
+}
+
+// The text keeps its selection while a button is pressed.
+fn onKeepFocus(e: *zx.client.Event) void {
+    e.preventDefault();
+}
+
+fn onTool(_: *zx.client.Event, surface: ?*Surface, command: Command, disabled: bool) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    if (!disabled) s.run(command);
+}
+
+// One stop for Tab, and arrows from button to button.
+fn onToolKey(e: zx.client.Event.Keyboard, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    const Key = enum { ArrowLeft, ArrowRight, Home, End, Escape };
+    const key = std.meta.stringToEnum(Key, e.dom.key) orelse return;
+    if (key == .Escape) return s.focus();
+    const bar = e.base().currentTarget() orelse return;
+    defer bar.deinit();
+    s.moveTool(bar, switch (key) {
+        .ArrowLeft => .back,
+        .ArrowRight => .on,
+        .Home => .first,
+        .End => .last,
+        .Escape => unreachable,
+    });
+    e.preventDefault();
+}
+
+fn onStyle(e: *zx.client.Event, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    const value = e.value() orelse return;
+    defer zx.allocator.free(value);
+    s.setStyle(std.meta.stringToEnum(edit.Style, value) orelse return);
+}
+
+fn onName(e: *zx.client.Event, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    const value = e.value() orelse return;
+    defer zx.allocator.free(value);
+    s.rename(value);
+}
+
+fn onChoose(e: *zx.client.Event, surface: ?*Surface, command: Command) void {
+    e.preventDefault();
+    if (comptime !is_client) return;
+    if (surface) |s| s.choose(command);
+}
+
+fn onAct(_: *zx.client.Event, surface: ?*Surface, act: Action) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    switch (act) {
+        .open_link => s.openLink(),
+        .edit_link => s.openBox(.link_edit),
+        .unlink => s.unlink(),
+        .submit => s.submitTyped(),
+        .close => s.closeBox(),
+        .edit_image => s.editPicked(),
+        .delete_image => s.deletePicked(),
+    }
+}
+
+fn onAddressKey(e: zx.client.Event.Keyboard, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    if (e.dom.is_composing) return;
+    if (std.mem.eql(u8, e.dom.key, "Escape")) {
+        e.preventDefault();
+        s.closeBox();
+    } else if (std.mem.eql(u8, e.dom.key, "Enter")) {
+        // It would submit the form around the editor.
+        e.preventDefault();
+        s.submitTyped();
+    }
+}
+
+fn onAltKey(e: zx.client.Event.Keyboard, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    const s = surface orelse return;
+    if (e.dom.is_composing) return;
+    if (std.mem.eql(u8, e.dom.key, "Escape")) {
+        e.preventDefault();
+        s.closeBox();
+    } else if (std.mem.eql(u8, e.dom.key, "Enter")) {
+        e.preventDefault();
+        setAlt(s, e.base().value());
+    }
+}
+
+fn onAlt(e: *zx.client.Event, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    setAlt(surface orelse return, e.value());
+}
+
+fn setAlt(s: *Surface, typed: ?[]const u8) void {
+    const alt = typed orelse return;
+    defer zx.allocator.free(alt);
+    s.setAlt(alt);
+}
+
+fn onSource(_: *zx.client.Event, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    if (surface) |s| s.onSource();
+}
+
+fn onSourceBlur(_: *zx.client.Event, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    if (surface) |s| if (s.shown.is_source) s.tellChange();
+}
+
+test Editor {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Editor @allocator={arena.allocator()} name="post" value="# Hi <b>" tools={Tools{ .image = false }} />).render(&out.writer, .{});
+    // A field that works without a script.
+    try std.testing.expect(std.mem.find(u8, out.written(), "name=\"post\"") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "># Hi &lt;b&gt;</textarea>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "aria-label=\"Bold\"") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "aria-label=\"Image\"") == null);
+}
+
+test {
+    _ = @import("editor/History.zig");
+    _ = blocks;
+    _ = @import("editor/html.zig");
+    _ = @import("editor/inlines.zig");
+    _ = Document;
+    _ = Shown;
+    _ = commands;
+    _ = edit;
+    _ = image;
+    _ = view;
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const blocks = @import("editor/blocks.zig");
+const commands = @import("editor/commands.zig");
+const edit = @import("editor/edit.zig");
+const image = @import("editor/image.zig");
+const model = @import("editor/model.zig");
+const view = @import("editor/view.zig");
+const Shown = @import("editor/Shown.zig");
+const Icon = @import("icon.zx").Icon;

@@ -1,0 +1,445 @@
+pub const File = @import("files/File.zig");
+pub const Change = File.Change;
+pub const Node = File.Node;
+
+// Which folders of a tree start open: those on the way to the selected path, all, or none.
+pub const Open = enum { selected, all, none };
+
+// The paths of folders.
+pub const Folders = std.array_hash_map.String(void);
+
+// Files as folders to open and close. Folders come first, and one that only holds another shares its line.
+pub fn FileTree(allocator: zx.Allocator, props: struct {
+    files: []const File,
+    selected: []const u8 = "",
+    label: []const u8 = "Files",
+    open: Open = .all,
+    // In place of `open`: only these folders are open, and the page gets nothing of the others. For
+    // trees with thousands of files. `ontoggle` gets the path of the folder pressed as `value()`.
+    opened: ?*const Folders = null,
+    ontoggle: ?zx.EventHandler = null,
+    // The path picked is the event's `value()`. For files without `href`.
+    onpick: ?zx.EventHandler = null,
+    // Links every file and folder without `href` to its path.
+    address: ?Address = null,
+    // In place of the kit's own, for files and folders.
+    icon: ?*const fn (zx.Allocator, Node) zx.Component = null,
+}) !zx.Component {
+    const nodes = try File.below(allocator, try File.sorted(allocator, props.files), "");
+    const look: Look = .{ .selected = props.selected, .open = props.open, .opened = props.opened, .ontoggle = props.ontoggle, .onpick = props.onpick, .address = props.address, .icon = props.icon };
+    return (<nav @{allocator} class={css.class("file-tree")} aria-label={props.label}><Nodes {nodes} {look} /></nav>);
+}
+
+// The page that shows a path, which goes in its `path` parameter.
+pub const Address = struct {
+    pathname: []const u8,
+    search: []const u8 = "",
+
+    fn to(address: Address, arena: std.mem.Allocator, path: []const u8) ![]const u8 {
+        return url.with(arena, address.pathname, address.search, &.{ .{ "path", if (path.len > 0) path else null }, .{ "find", null } });
+    }
+};
+
+const Look = struct { selected: []const u8, open: Open, opened: ?*const Folders, ontoggle: ?zx.EventHandler, onpick: ?zx.EventHandler, address: ?Address, icon: ?*const fn (zx.Allocator, Node) zx.Component };
+
+fn Nodes(allocator: zx.Allocator, props: struct { nodes: []const Node, look: Look }) !zx.Component {
+    return (<ul @{allocator}>{for (props.nodes) |node| (<li><Branch {node} look={props.look} /></li>)}</ul>);
+}
+
+fn Branch(allocator: zx.Allocator, props: struct { node: Node, look: Look }) !zx.Component {
+    const look = props.look;
+    const node = props.node;
+    const file = node.file orelse {
+        var last = node;
+        var nodes = try File.below(allocator, node.files, node.path);
+        while (nodes.len == 1 and nodes[0].file == null) {
+            last = nodes[0];
+            nodes = try File.below(allocator, last.files, last.path);
+        }
+        const name = last.path[node.path.len - node.name.len ..];
+        if (look.opened) |opened_folders| {
+            const is_open = opened_folders.contains(last.path);
+            return (
+                <fragment @{allocator}>
+                    <button type="button" class="is-folder" value={last.path} aria-expanded={if (is_open) "true" else "false"} aria-current={currentOf(last.path, look)} onclick={look.ontoggle}>
+                        <Icon name={.chevron_right} />
+                        <Picture node={last} icon={look.icon} />
+                        <span>{name}</span>
+                        <Note text={last.note()} />
+                    </button>
+                    {if (is_open) (<Nodes {nodes} {look} />)}
+                </fragment>
+            );
+        }
+        const is_open = switch (look.open) {
+            .all => true,
+            .none => false,
+            .selected => std.mem.eql(u8, look.selected, last.path) or File.isIn(look.selected, node.path),
+        };
+        return (
+            <details @{allocator} open={is_open}>
+                <summary aria-current={currentOf(last.path, look)}>
+                    <Icon name={.chevron_right} />
+                    <Picture node={last} icon={look.icon} />
+                    {if (look.address) |address| (<a href={try address.to(allocator, last.path)}>{name}</a>) else (<span>{name}</span>)}
+                    <Note text={last.note()} />
+                </summary>
+                <Nodes {nodes} {look} />
+            </details>
+        );
+    };
+    const class = switch (file.change) {
+        inline else => |change| "is-" ++ @tagName(change),
+    };
+    const current = currentOf(file.path, look);
+    const href = if (file.href.len > 0) file.href else if (look.address) |address| try address.to(allocator, file.path) else "";
+    if (href.len > 0) return (<a @{allocator} {class} {href} aria-current={current}><Leaf {node} change={file.change} {look} /></a>);
+    if (look.onpick) |onpick| return (<button @{allocator} type="button" {class} value={file.path} aria-current={current} onclick={onpick}><Leaf {node} change={file.change} {look} /></button>);
+    return (<span @{allocator} {class} aria-current={current}><Leaf {node} change={file.change} {look} /></span>);
+}
+
+fn currentOf(path: []const u8, look: Look) ?[]const u8 {
+    return if (std.mem.eql(u8, path, look.selected)) "true" else null;
+}
+
+fn Note(allocator: zx.Allocator, props: struct { text: []const u8 }) zx.Component {
+    return (<fragment @{allocator}>{if (props.text.len > 0) (<small class={css.class("file-note")}>{props.text}</small>)}</fragment>);
+}
+
+fn Picture(allocator: zx.Allocator, props: struct { node: Node, icon: ?*const fn (zx.Allocator, Node) zx.Component }) zx.Component {
+    if (props.icon) |icon| return icon(allocator, props.node);
+    return (<KindIcon @{allocator} kind={props.node.kind()} />);
+}
+
+fn Leaf(allocator: zx.Allocator, props: struct { node: Node, change: Change, look: ?Look = null }) zx.Component {
+    return (
+        <fragment @{allocator}>
+            <Picture node={props.node} icon={if (props.look) |look| look.icon else null} />
+            <span>{props.node.name}</span>
+            {if (props.look != null) (<Note text={props.node.note()} />)}
+            {if (props.node.where.len > 0) (<small>{props.node.where}</small>)}
+            {if (props.node.file) |file| (<>{if (file.added + file.removed > 0) (<Counts added={file.added} removed={file.removed} />)}</>)}
+            <ChangeMark change={props.change} />
+        </fragment>
+    );
+}
+
+fn ChangeMark(allocator: zx.Allocator, props: struct { change: Change }) zx.Component {
+    const letter = switch (props.change) {
+        .none => return (<fragment @{allocator}></fragment>),
+        .added => "A",
+        .changed => "M",
+        .removed => "D",
+        .renamed => "R",
+    };
+    return (<small @{allocator} class=`{css.class("file-change")} is-{@tagName(props.change)}` title={@tagName(props.change)}>{letter}</small>);
+}
+
+fn KindIcon(allocator: zx.Allocator, props: struct { kind: File.Kind }) zx.Component {
+    return switch (props.kind) {
+        .folder => (<Icon @{allocator} name={.folder} />),
+        .image => (<Icon @{allocator} name={.image} />),
+        .text => (<Icon @{allocator} name={.file_text} />),
+        .other => (<Icon @{allocator} name={.file} />),
+    };
+}
+
+// The path that is open in the explorer, "" for the top.
+pub fn opened(arena: std.mem.Allocator, search: []const u8) ![]const u8 {
+    return std.mem.trim(u8, try filter.value(arena, search, "path"), "/");
+}
+
+pub const View = enum { list, grid };
+
+const Order = enum { name, size, at };
+const Sort = struct {
+    by: Order = .name,
+    descending: bool = false,
+
+    fn of(text: []const u8) Sort {
+        const by = std.meta.stringToEnum(Order, std.mem.trimStart(u8, text, "-")) orelse return .{};
+        return .{ .by = by, .descending = text[0] == '-' };
+    }
+
+    // Folders stay first, and names decide between equals.
+    fn lessThan(sort: Sort, a: Node, b: Node) bool {
+        if ((a.file == null) != (b.file == null)) return a.file == null;
+        const order: std.math.Order = switch (sort.by) {
+            .name => std.ascii.orderIgnoreCase(a.name, b.name),
+            .size => std.math.order(a.size() orelse 0, b.size() orelse 0),
+            .at => std.math.order(a.at(), b.at()),
+        };
+        if (order == .eq) return File.isBefore({}, a, b);
+        return order == if (sort.descending) std.math.Order.gt else .lt;
+    }
+};
+
+const max_found = 200;
+
+// Browse `files` by folder, with a tree, search and sorting. What is open is in the address, so it can
+// be shared and works without a script. Its children show the open file; see `opened` and `File.find`.
+pub fn FileExplorer(allocator: zx.Allocator, props: struct {
+    files: []const File,
+    pathname: []const u8,
+    search: []const u8 = "",
+    // The top folder.
+    title: []const u8 = "Files",
+    view: View = .list,
+    tree: bool = true,
+    // The time now in seconds since 1970, which turns on the "Changed" column.
+    now: i64 = 0,
+    // Next to the search field, such as an upload button.
+    actions: ?zx.Component = null,
+    // At the end of each row, such as a `kit.Menu`.
+    menu: ?*const fn (zx.Allocator, Node) zx.Component = null,
+    empty: []const u8 = "This folder is empty.",
+    height: []const u8 = "560px",
+}, children: zx.Component) !zx.Component {
+    const files = try File.sorted(allocator, props.files);
+    const address: Address = .{ .pathname = props.pathname, .search = props.search };
+    const path = try opened(allocator, props.search);
+    const words = std.mem.trim(u8, try filter.value(allocator, props.search, "find"), " ");
+    const view = std.meta.stringToEnum(View, try filter.value(allocator, props.search, "view")) orelse props.view;
+    const file = File.find(files, path);
+    const is_known = path.len == 0 or file != null or isFolder(files, path);
+    const has_list = file == null and is_known;
+
+    const nodes = if (!has_list) &.{} else if (words.len > 0) try matching(allocator, files, path, words) else try File.below(allocator, files, path);
+    const sort: Sort = .of(try filter.value(allocator, props.search, "sort"));
+    const shown = try allocator.dupe(Node, nodes);
+    std.mem.sort(Node, shown, sort, Sort.lessThan);
+    const listing: Listing = .{ .nodes = shown[0..@min(shown.len, if (words.len > 0) max_found else shown.len)], .address = address, .sort = sort, .now = props.now, .menu = props.menu };
+    return (
+        <section @{allocator} class={css.class("explorer")} style=`height:{props.height}` aria-label={props.title}>
+            <div>
+                {if (props.tree) (<aside><FileTree {files} selected={path} open={.selected} {address} label=`{props.title}: folders` /></aside>)}
+                <div class={css.class("explorer-main")}>
+                    <header>
+                        <Breadcrumbs items={try crumbsOf(allocator, props.title, path, address)} />
+                        {if (has_list) (<Tools {address} {path} {words} {view} />)}
+                        {props.actions}
+                    </header>
+                    <div class={css.class("explorer-body")} tabindex="0" role="group" aria-label={if (path.len > 0) path else props.title}>
+                        {if (!is_known) (
+                            <Empty title="Not found" text=`There is nothing at {path}.`><Button href={try address.to(allocator, "")}>Back to the top</Button></Empty>
+                        ) else if (file != null) (
+                            <>{children}</>
+                        ) else if (shown.len == 0) (
+                            <Empty text={if (words.len > 0) try allocator.print("No file matches \"{s}\".", .{words}) else props.empty} />
+                        ) else if (view == .grid) (
+                            <Grid {listing} />
+                        ) else (
+                            <List {listing} />
+                        )}
+                        {if (shown.len > listing.nodes.len) (<p class={css.class("explorer-more")}>The first {max_found} of {shown.len} files. Search for more to narrow it down.</p>)}
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+const Listing = struct {
+    nodes: []const Node,
+    address: Address,
+    sort: Sort,
+    now: i64,
+    menu: ?*const fn (zx.Allocator, Node) zx.Component,
+
+    fn href(listing: Listing, arena: std.mem.Allocator, node: Node) ![]const u8 {
+        if (node.file) |file| if (file.href.len > 0) return file.href;
+        return listing.address.to(arena, node.path);
+    }
+};
+
+fn Tools(allocator: zx.Allocator, props: struct { address: Address, path: []const u8, words: []const u8, view: View }) !zx.Component {
+    const address = props.address;
+    const other: View = if (props.view == .list) .grid else .list;
+    const label = if (other == .grid) "Show as a grid" else "Show as a list";
+    const sort = try filter.value(allocator, address.search, "sort");
+    const view = try filter.value(allocator, address.search, "view");
+    return (
+        <form @{allocator} method="get" action={address.pathname} role="search">
+            <input class={css.class("input")} type="search" name="find" value={props.words} placeholder="Find a file…" aria-label="Find a file" />
+            {if (props.path.len > 0) (<input type="hidden" name="path" value={props.path} />)}
+            {if (sort.len > 0) (<input type="hidden" name="sort" value={sort} />)}
+            {if (view.len > 0) (<input type="hidden" name="view" value={view} />)}
+            <a class={css.class("btn btn-ghost btn-icon")} href={try url.with(allocator, address.pathname, address.search, &.{.{ "view", @tagName(other) }})} aria-label={label} title={label}>
+                {if (other == .grid) (<Icon name={.layout_grid} />) else (<Icon name={.list} />)}
+            </a>
+        </form>
+    );
+}
+
+fn List(allocator: zx.Allocator, props: struct { listing: Listing }) !zx.Component {
+    const listing = props.listing;
+    return (
+        <table @{allocator} class={css.class("table explorer-list")}>
+            <thead>
+                <tr>
+                    <Heading {listing} by={.name} label="Name" />
+                    <Heading {listing} by={.size} label="Size" />
+                    {if (listing.now > 0) (<Heading {listing} by={.at} label="Changed" />)}
+                    {if (listing.menu != null) (<th><span class={css.class("sr-only")}>Actions</span></th>)}
+                </tr>
+            </thead>
+            <tbody>
+                {for (listing.nodes) |node| (
+                    <tr>
+                        <td><a href={try listing.href(allocator, node)}><Leaf {node} change={if (node.file) |file| file.change else .none} /></a></td>
+                        <td class="is-num">{if (node.size()) |size| fmt.bytes(allocator, size) else ""}</td>
+                        {if (listing.now > 0) (<td class="is-num">{if (node.at() > 0) (<time title={try Date.of(node.at()).short(allocator)}>{fmt.elapsed(allocator, listing.now - node.at())}</time>)}</td>)}
+                        {if (listing.menu) |menu| (<td>{menu(allocator, node)}</td>)}
+                    </tr>
+                )}
+            </tbody>
+        </table>
+    );
+}
+
+fn Heading(allocator: zx.Allocator, props: struct { listing: Listing, by: Order, label: []const u8 }) !zx.Component {
+    const sort = props.listing.sort;
+    const address = props.listing.address;
+    const is_sorted = sort.by == props.by;
+    // Newest and largest first.
+    const descending = if (is_sorted) !sort.descending else props.by != .name;
+    const wanted = try allocator.print("{s}{t}", .{ if (descending) "-" else "", props.by });
+    return (
+        <th @{allocator} class={if (props.by == .name) null else "is-num"} aria-sort={if (!is_sorted) @as(?[]const u8, null) else if (sort.descending) "descending" else "ascending"}>
+            <a href={try url.with(allocator, address.pathname, address.search, &.{.{ "sort", wanted }})}>
+                {props.label}
+                {if (is_sorted and sort.descending) (<Icon name={.arrow_down} />) else if (is_sorted) (<Icon name={.arrow_up} />)}
+            </a>
+        </th>
+    );
+}
+
+fn Grid(allocator: zx.Allocator, props: struct { listing: Listing }) !zx.Component {
+    const listing = props.listing;
+    return (
+        <ul @{allocator} class={css.class("explorer-grid")}>
+            {for (listing.nodes) |node| (
+                <li>
+                    <a href={try listing.href(allocator, node)}>
+                        <span><Thumb {node} /></span>
+                        <strong>{node.name}</strong>
+                        <small>{if (node.where.len > 0) node.where else if (node.size()) |size| fmt.bytes(allocator, size) else ""}</small>
+                    </a>
+                    {if (listing.menu) |menu| (<div>{menu(allocator, node)}</div>)}
+                </li>
+            )}
+        </ul>
+    );
+}
+
+fn Thumb(allocator: zx.Allocator, props: struct { node: Node }) zx.Component {
+    const node = props.node;
+    if (node.file) |file| if (file.thumb.len > 0) return (<img @{allocator} src={file.thumb} alt="" loading="lazy" decoding="async" />);
+    return (<KindIcon @{allocator} kind={node.kind()} />);
+}
+
+fn isFolder(files: []const File, path: []const u8) bool {
+    for (files) |file| if (File.isIn(file.path, path)) return true;
+    return false;
+}
+
+// Files anywhere in `folder`. Every word has to be in the path from there.
+fn matching(arena: std.mem.Allocator, files: []const File, folder: []const u8, words: []const u8) ![]const Node {
+    var out: std.ArrayList(Node) = .empty;
+    const skip = if (folder.len == 0) 0 else folder.len + 1;
+    next: for (files) |file| {
+        if (!File.isIn(file.path, folder) or std.mem.endsWith(u8, file.path, "/")) continue;
+        const name = file.path[skip..];
+        var each = std.mem.tokenizeScalar(u8, words, ' ');
+        while (each.next()) |word| if (std.ascii.findIgnoreCase(name, word) == null) continue :next;
+        try out.append(arena, .{
+            .name = std.fs.path.basenamePosix(name),
+            .where = std.fs.path.dirnamePosix(name) orelse "",
+            .path = file.path,
+            .file = file,
+        });
+    }
+    return out.items;
+}
+
+fn crumbsOf(arena: std.mem.Allocator, title: []const u8, path: []const u8, address: Address) ![]const Crumb {
+    var out: std.ArrayList(Crumb) = .empty;
+    try out.append(arena, .{ .label = title, .href = if (path.len > 0) try address.to(arena, "") else "" });
+    var parts = std.mem.tokenizeScalar(u8, path, '/');
+    while (parts.next()) |part| {
+        const until = path[0..parts.index];
+        try out.append(arena, .{ .label = part, .href = if (until.len < path.len) try address.to(arena, until) else "" });
+    }
+    return out.items;
+}
+
+test crumbsOf {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const crumbs = try crumbsOf(arena.allocator(), "Files", "src/ui", .{ .pathname = "/files", .search = "?view=grid&find=x" });
+    try std.testing.expectEqual(3, crumbs.len);
+    try std.testing.expectEqualStrings("/files?view=grid", crumbs[0].href);
+    try std.testing.expectEqualStrings("/files?view=grid&path=src", crumbs[1].href);
+    try std.testing.expectEqualStrings("", crumbs[2].href);
+}
+
+test matching {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files: []const File = &.{ .{ .path = "a/form.zx" }, .{ .path = "src/" }, .{ .path = "src/Form.zx" }, .{ .path = "src/ui/form.zig" } };
+    const found = try matching(arena.allocator(), files, "src", "form zx");
+    try std.testing.expectEqual(1, found.len);
+    try std.testing.expectEqualStrings("Form.zx", found[0].name);
+}
+
+test Sort {
+    const small: Node = .{ .name = "a", .path = "a", .file = .{ .path = "a", .size = 1 } };
+    const large: Node = .{ .name = "b", .path = "b", .file = .{ .path = "b", .size = 2 } };
+    const folder: Node = .{ .name = "z", .path = "z" };
+    const sort: Sort = .of("-size");
+    try std.testing.expect(sort.lessThan(large, small));
+    try std.testing.expect(sort.lessThan(folder, large));
+    try std.testing.expectEqual(Sort{}, Sort.of("-nothing"));
+}
+
+test "FileTree > only the folders in `opened`" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var folders: Folders = .empty;
+    try folders.put(arena.allocator(), "src/ui", {});
+    const files: []const File = &.{ .{ .path = "app/page.zx" }, .{ .path = "src/ui/input.zx" }, .{ .path = "src/ui/old/button.zx" } };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<FileTree @allocator={arena.allocator()} {files} opened={&folders} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>input.zx</span>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>old</span>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "page.zx") == null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "button.zx") == null);
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "aria-expanded=\"true\""));
+}
+
+test FileTree {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files: []const File = &.{ .{ .path = "src/ui/forms/input.zx" }, .{ .path = "src/ui/forms/Button.zx", .change = .added }, .{ .path = "app/", .note = "Pages" }, .{ .path = "app/page.zx", .note = "Home" } };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<FileTree @allocator={arena.allocator()} {files} selected="app/page.zx" open={.selected} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>src/ui/forms</span>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>app</span><small class=\"" ++ css.class("file-note") ++ "\">Pages</small></summary>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>page.zx</span><small class=\"" ++ css.class("file-note") ++ "\">Home</small>") != null);
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "<details open"));
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "aria-current"));
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const filter = @import("filter.zx");
+const fmt = @import("fmt.zig");
+const url = @import("url.zig");
+const Date = @import("Date.zig");
+const Counts = @import("diff.zx").Counts;
+const Breadcrumbs = @import("shell.zx").Breadcrumbs;
+const Crumb = @import("shell.zx").Crumb;
+const Button = @import("button.zx").Button;
+const Empty = @import("page.zx").Empty;
+const Icon = @import("icon.zx").Icon;

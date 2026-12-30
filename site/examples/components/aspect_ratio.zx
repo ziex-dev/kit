@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} style="width:min(320px, 100%)">
+            <kit.AspectRatio width={16} height={9}><img src="/favicon.svg" alt="The Ziex Kit logo" /></kit.AspectRatio>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "Keeps a picture or video at one shape.",
+    .group = .display,
+    .parts = .{.{ "AspectRatio", kit.AspectRatio, .{ .props = .{}, .children = (<img src="/favicon.svg" alt="" />) } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

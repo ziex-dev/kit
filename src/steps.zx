@@ -1,0 +1,22 @@
+pub const Step = struct { label: []const u8, hint: []const u8 = "", href: []const u8 = "" };
+
+// `current` counts from zero. Steps before it are done, and only those link anywhere.
+pub fn Steps(allocator: zx.Allocator, props: struct { steps: []const Step, current: usize = 0, label: []const u8 = "Progress" }) zx.Component {
+    return (
+        <ol @{allocator} class={css.class("steps")} aria-label={props.label}>
+            {for (props.steps, 0..) |step, i| (
+                <li class={if (i < props.current) "is-done" else ""} aria-current={if (i == props.current) @as(?[]const u8, "step") else null}>
+                    <span class={css.class("step-mark")}>{if (i < props.current) (<Icon name={.check} />) else (<>{i + 1}</>)}</span>
+                    <span>
+                        {if (i < props.current and step.href.len > 0) (<a href={step.href}>{step.label}</a>) else (<>{step.label}</>)}
+                        {if (step.hint.len > 0) (<small class={css.class("hint")}>{step.hint}</small>)}
+                    </span>
+                </li>
+            )}
+        </ol>
+    );
+}
+
+const zx = @import("zx");
+const css = @import("css.zig");
+const Icon = @import("icon.zx").Icon;

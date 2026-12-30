@@ -1,2 +1,3 @@
 * text=auto eol=lf
 *.zx text eol=lf linguist-language=Zig
+*.wasm.gz binary

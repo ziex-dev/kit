@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Suggestions @allocator={page.arena} {items} />);
+}
+
+const items: []const []const u8 = &.{ "Summarize this week", "Draft a reply", "What changed since Monday?" };
+
+pub const meta = .{
+    .summary = "Questions to begin a conversation with.",
+    .group = .chat,
+    .parts = .{
+        .{ "Suggestions", kit.Suggestions, .{ .props = .{ .items = items } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

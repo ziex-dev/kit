@@ -5,7 +5,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A bar from 0 to 100 percent.",
     .group = .display,
-    .parts = .{.{ "Progress", kit.Progress }},
+    .parts = .{.{ "Progress", kit.Progress, .{ .props = .{ .percent = 64, .label = "Storage used" } } }},
 };
 
 const zx = @import("zx");

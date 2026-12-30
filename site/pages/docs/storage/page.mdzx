@@ -1,0 +1,29 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Database and storage
+
+`kit.studio` has an SQL studio, and an explorer for everything else an app stores. Both let whoever opens them read and change your data, so put them behind a [sign in](/docs/auth).
+
+## SQL studio
+
+The studio runs queries with completion, edits rows, imports CSV, and shows plans and the schema. It works with SQLite, D1, PostgreSQL and MySQL. Say how to open the database, and export `Studio` and `onCall` from the page:
+
+<Code file={comptime code.decls("guides/storage.zx", &.{ "database", "server", "Studio", "onCall", "DatabasePage" })} />
+
+`kit.studio.Editor` is the same without the server events, for a database that a worker or another service opens.
+
+## Storage explorer
+
+The explorer lists databases, KV, caches, files, buckets and the browser's own storage. A database opens in the studio, and files in the [code editor](/docs/code-editor). It asks for what it shows through `send`:
+
+<Code file={comptime code.decls("guides/storage.zx", &.{ "explorer", "Storage" })} />
+
+`json` is a `zx.util.devtool.storage.Request`, and the reply is its `Response`. Carry them over HTTP, a socket or a server event.
+
+## Colors
+
+Both follow the theme. For files, set `languages` in [`kit.init`](/docs/code).

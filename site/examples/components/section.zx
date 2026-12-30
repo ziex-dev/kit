@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} style="width:100%">
+            <kit.Section title="Profile" description="Your team sees this.">
+                <kit.Field label="Name"><kit.Input name="name" value="Ada Lovelace" /></kit.Field>
+            </kit.Section>
+            <kit.Section title="Emails" description="When to write to you.">
+                <kit.Switch name="failed" label="A build fails" checked={true} />
+            </kit.Section>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "A title beside its fields, for settings pages.",
+    .group = .pages,
+    .parts = .{.{ "Section", kit.Section, .{ .props = .{ .title = "Profile", .description = "Your team sees this." }, .children = (<input class="input" name="name" value="Ada Lovelace" />) } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

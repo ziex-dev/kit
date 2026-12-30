@@ -1,0 +1,20 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.FunnelChart @allocator={page.arena} title="Sign-ups" {steps} />);
+}
+
+const steps: []const kit.chart.Slice = &.{
+    .{ .label = "Visited", .value = 12_400 },
+    .{ .label = "Signed up", .value = 3_100 },
+    .{ .label = "Created a project", .value = 1_860 },
+    .{ .label = "Paid", .value = 420 },
+};
+
+pub const meta = .{
+    .title = "FunnelChart",
+    .summary = "How many are left after each step.",
+    .group = .charts,
+    .parts = .{.{ "FunnelChart", kit.FunnelChart, .{ .props = .{ .title = "Sign-ups", .steps = steps } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

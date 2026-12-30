@@ -1,0 +1,12 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.FileInput @allocator={page.arena} name="photo" label="Photo" accept="image/*" />);
+}
+
+pub const meta = .{
+    .summary = "Picks a file to upload.",
+    .group = .forms,
+    .parts = .{.{ "FileInput", kit.FileInput, .{ .props = .{ .name = "file" } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -1,0 +1,7 @@
+test {
+    _ = @import("literal.zig");
+    _ = @import("play.zx");
+    _ = @import("playground.zx");
+    _ = @import("props.zx");
+    _ = @import("snippet.zig");
+}

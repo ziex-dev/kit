@@ -1,0 +1,103 @@
+pub const Test = struct {
+    name: []const u8,
+    state: State = .done,
+    ms: ?u32 = null,
+    // Why it failed.
+    message: []const u8 = "",
+};
+
+pub const Suite = struct { name: []const u8, tests: []const Test };
+
+// A run of tests. Suites with failures are open.
+pub fn TestResults(allocator: zx.Allocator, props: struct { suites: []const Suite, open: ?bool = null }) !zx.Component {
+    var all: Count = .{};
+    for (props.suites) |suite| all.add(suite.tests);
+    return (
+        <Trace @{allocator} title={try all.title(allocator)} icon={(<Icon @{allocator} name={.flask_conical} />)} state={all.state()} open={props.open orelse (all.state() != .done)}>
+            {for (props.suites) |suite| (<SuiteLine {suite} />)}
+        </Trace>
+    );
+}
+
+fn SuiteLine(allocator: zx.Allocator, props: struct { suite: Suite }) !zx.Component {
+    const suite = props.suite;
+    var count: Count = .{};
+    count.add(suite.tests);
+    return (
+        <Trace @{allocator} title={suite.name} state={count.state()} note={try count.note(allocator)} open={count.failed > 0}>
+            <ul class={css.class("trace-steps")}>
+                {for (suite.tests) |one| (
+                    <li class=`is-{@tagName(one.state)}`>
+                        <span class={css.class("trace-icon")}><Mark state={one.state} /></span>
+                        <span>
+                            {one.name}
+                            <span class={css.class("sr-only")}>, {word(one.state)}</span>
+                            {if (one.ms) |ms| (<small class="is-inline">{ms} ms</small>)}
+                            {if (one.message.len > 0) (<Output code={one.message} failed={one.state == .failed} />)}
+                        </span>
+                    </li>
+                )}
+            </ul>
+        </Trace>
+    );
+}
+
+fn word(state: State) []const u8 {
+    return if (state == .done) "passed" else @tagName(state);
+}
+
+const Count = struct {
+    total: usize = 0,
+    failed: usize = 0,
+    skipped: usize = 0,
+    // Waiting or running.
+    left: usize = 0,
+
+    fn add(count: *Count, tests: []const Test) void {
+        count.total += tests.len;
+        for (tests) |one| switch (one.state) {
+            .failed => count.failed += 1,
+            .skipped => count.skipped += 1,
+            .waiting, .running => count.left += 1,
+            .done => {},
+        };
+    }
+
+    fn state(count: Count) State {
+        if (count.left > 0) return .running;
+        return if (count.failed > 0) .failed else .done;
+    }
+
+    fn title(count: Count, arena: std.mem.Allocator) ![]const u8 {
+        if (count.left > 0) return arena.print("Running tests, {d} of {d} done", .{ count.total - count.left, count.total });
+        return arena.print("Ran {s}", .{try count.note(arena)});
+    }
+
+    fn note(count: Count, arena: std.mem.Allocator) ![]const u8 {
+        var out: std.Io.Writer.Allocating = .init(arena);
+        try out.writer.print("{d} {s}", .{ count.total, if (count.total == 1) "test" else "tests" });
+        if (count.failed > 0) try out.writer.print(", {d} failed", .{count.failed});
+        if (count.skipped > 0) try out.writer.print(", {d} skipped", .{count.skipped});
+        return out.written();
+    }
+};
+
+test Count {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var count: Count = .{};
+    count.add(&.{ .{ .name = "a" }, .{ .name = "b", .state = .failed }, .{ .name = "c", .state = .skipped } });
+    try std.testing.expectEqualStrings("Ran 3 tests, 1 failed, 1 skipped", try count.title(arena.allocator()));
+    try std.testing.expectEqual(.failed, count.state());
+    count.add(&.{.{ .name = "d", .state = .running }});
+    try std.testing.expectEqualStrings("Running tests, 3 of 4 done", try count.title(arena.allocator()));
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const State = @import("state.zig").State;
+const Trace = @import("trace.zx").Trace;
+const Mark = @import("trace.zx").Mark;
+const Output = @import("trace.zx").Output;
+const Icon = @import("../icon.zx").Icon;

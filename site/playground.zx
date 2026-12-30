@@ -1,0 +1,124 @@
+const plays: []const Play = plays: {
+    @setEvalBranchQuota(10_000_000);
+    var out: []const Play = &.{};
+    for (registry.examples) |example| for (example[1].meta.parts) |part| if (part.len > 2) {
+        out = out ++ .{play.of(part[0], part[1], part[2])};
+    };
+    for (emails.samples) |sample| out = out ++ .{play.of(emails.nameOf(sample.Template), emails.Preview(sample.Template), .{ .props = sample.props, .literal = true })};
+    break :plays out;
+};
+
+fn find(name: []const u8) ?Play {
+    for (plays) |one| if (std.mem.eql(u8, one.name, name)) return one;
+    return null;
+}
+
+// A component with its props in a table: changing one changes the component and its code.
+pub fn Playground(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { part: []const u8 }) !zx.Component {
+    const edits = hooks.state(Edits, @splat(null));
+    const typed = edits.get();
+    const current = find(props.part) orelse return .none;
+    const view = try current.view(allocator, &typed);
+    return (
+        <div @{allocator} class={css.playground}>
+            <div class={css.stage}>
+                <div class={css.preview}>{view.preview}</div>
+                <pre class={css.live_code}><code>{view.code}</code></pre>
+            </div>
+            <div class={css.table}>
+                <table>
+                    <thead><tr><th>Prop</th><th>Value</th><th>Type</th><th>Default</th></tr></thead>
+                    <tbody>
+                        {for (view.controls, 0..) |control, i| (
+                            <tr>
+                                <td><code>{control.row.name}</code></td>
+                                <td><Editor {control} onedit={hooks.bind(onEdit, .{ edits, i })} ontoggle={hooks.bind(onToggle, .{ edits, i })} /></td>
+                                <td><code>{control.row.type}</code></td>
+                                <td>{if (control.row.default) |default| (<code>{default}</code>) else (<span class="muted">Required</span>)}</td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+            <kit.Button size={.sm} disabled={!isEdited(typed)} onclick={hooks.bind(onReset, .{edits})}>Reset props</kit.Button>
+        </div>
+    );
+}
+
+fn Editor(allocator: zx.Allocator, props: struct { control: Control, onedit: zx.EventHandler, ontoggle: zx.EventHandler }) zx.Component {
+    const control = props.control;
+    const label = control.row.name;
+    const invalid = if (control.invalid) "true" else "false";
+    return switch (control.kind) {
+        .none => (<span @{allocator} class="muted">Set in code</span>),
+        .toggle => (<input @{allocator} class="switch" type="checkbox" role="switch" aria-label={label} checked={std.mem.eql(u8, control.value, "true")} onchange={props.ontoggle} />),
+        .choice => (
+            <select @{allocator} class="select" aria-label={label} onchange={props.onedit}>
+                {for (control.options) |option| (<option value={option.value} selected={std.mem.eql(u8, option.value, control.value)}>{option.label}</option>)}
+            </select>
+        ),
+        .number => (<input @{allocator} class="input" type="number" step="any" aria-label={label} aria-invalid={invalid} value={control.value} oninput={props.onedit} />),
+        .text => (<input @{allocator} class="input" aria-label={label} value={control.value} oninput={props.onedit} />),
+        .literal => (<textarea @{allocator} class="textarea" rows={@as(u8, if (control.value.len > 40) 5 else 1)} spellcheck="false" aria-label={label} aria-invalid={invalid} oninput={props.onedit}>{control.value}</textarea>),
+    };
+}
+
+fn isEdited(edits: Edits) bool {
+    for (edits) |edit| if (edit != null) return true;
+    return false;
+}
+
+fn onEdit(e: *zx.client.Event, edits: *zx.State(Edits), i: usize) void {
+    change(edits, i, e.value() orelse return);
+}
+
+fn onToggle(e: *zx.client.Event, edits: *zx.State(Edits), i: usize) void {
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    const checked = input.get(bool, "checked") catch return;
+    change(edits, i, zx.allocator.dupe(u8, if (checked) "true" else "false") catch return);
+}
+
+fn onReset(_: *zx.client.Event, edits: *zx.State(Edits)) void {
+    const old = edits.get();
+    edits.set(@splat(null));
+    for (old) |edit| if (edit) |text| zx.allocator.free(text);
+}
+
+// Takes `text`, which `zx.allocator` owns.
+fn change(edits: *zx.State(Edits), i: usize, text: []const u8) void {
+    var next = edits.get();
+    const old = next[i];
+    next[i] = text;
+    edits.set(next);
+    if (old) |bytes| zx.allocator.free(bytes);
+}
+
+// A panic would stop every island on the page, so no value typed in a table may cause one.
+test plays {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    for (plays) |one| {
+        const untouched: Edits = @splat(null);
+        const controls = (try one.view(arena.allocator(), &untouched)).controls;
+        for (0..controls.len) |i| for ([_][]const u8{ "", "0", "-1", "3", "7", "13", "200", "65535", "99999999999", "1e308", "nan", "inf", ".{}", "x" }) |typed| {
+            errdefer std.debug.print("{s} with {s} = {s}\n", .{ one.name, controls[i].row.name, typed });
+            var edits = untouched;
+            edits[i] = typed;
+            var out: std.Io.Writer.Allocating = .init(arena.allocator());
+            try (try one.view(arena.allocator(), &edits)).preview.render(&out.writer, .{});
+        };
+        _ = arena.reset(.retain_capacity);
+    }
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const emails = @import("emails.zx");
+const play = @import("play.zx");
+const registry = @import("registry.zx");
+const Control = play.Control;
+const Edits = play.Edits;
+const Play = play.Play;
+const css = zx.style.css(@import("style.zig"));

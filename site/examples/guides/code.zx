@@ -1,0 +1,48 @@
+pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
+    return (
+        <html @allocator={page.arena} lang="en">
+            <head><kit.Styles /></head>
+            <body class="body">
+                {children}
+                <Syntax @client />
+            </body>
+        </html>
+    );
+}
+
+pub const Syntax = kit.Syntax;
+
+pub fn Query(allocator: zx.Allocator) zx.Component {
+    return (<kit.CodeBlock @{allocator} language={.sql} code="SELECT name FROM people;" />);
+}
+
+pub fn FileView(allocator: zx.Allocator, props: struct { name: []const u8, text: []const u8 }) zx.Component {
+    const extension = std.mem.trimStart(u8, std.fs.path.extension(props.name), ".");
+    return (<kit.CodeBlock @{allocator} title={props.name} code={props.text} language={kit.findLanguage(extension)} />);
+}
+
+pub const CodeBlock = kit.CodeBlock;
+
+pub fn Install(allocator: zx.Allocator) zx.Component {
+    return (<CodeBlock @{allocator} @client language={.bash} code="zig build dev" copy={true} />);
+}
+
+pub fn Diff(allocator: zx.Allocator) zx.Component {
+    return (
+        <pre @{allocator}>
+            <code data-syntax="js">
+                <div data-line="1" data-side="both">const a = 1;</div>
+                <div data-line="2" data-side="old">let b = "two";</div>
+                <div data-line="2" data-side="new">const b = 2;</div>
+            </code>
+        </pre>
+    );
+}
+
+pub const paper: zx.Style = .{
+    .extra = "--syntax-keyword: #7c2d12; --syntax-string: #3f6212; ",
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

@@ -23,19 +23,27 @@ pub fn init(page: zx.Page) Guide {
 
 For rows with columns, use a [table](/docs/tables).
 
+## Filtered lists
+
+`kit.filter.values` and `kit.filter.value` read what a [FilterBar](/docs/components/live/filter-bar) put in the address, so you can use it in a query.
+
+## Dates
+
+`kit.Date` is a day without a time. It reads and writes `2027-01-31`, which is what the [DatePicker](/docs/components/date-picker) posts, and adds days and months.
+
 ## Text and numbers
 
 <Formats arena={ctx.arena} />
 
 ## Charts
 
-`kit.chart.line` and `kit.chart.bars` draw the chart in a [Metric](/docs/components/metric). The second list given to `bars` is the errors.
+`kit.chart.line` and `kit.chart.bars` draw the chart in a [Metric](/docs/components/metric). The second list given to `bars` is the errors. For charts with axes, see [Chart](/docs/components/chart).
 
 <Code file={comptime code.decls("guides/helpers.zx", &.{"Builds"})} />
 
 ## Email
 
-`kit.email.Notice` is a message with an optional button, as HTML and plain text. For other emails, use `kit.email.Layout` with `kit.email.render`.
+`kit.email.Notice` is a message with an optional button, as HTML and plain text. For receipts, invites and more, use a [template](/docs/emails).
 
 <Code file={comptime code.decls("guides/helpers.zig", &.{"confirmation"})} />
 

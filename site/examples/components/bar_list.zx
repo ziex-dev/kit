@@ -1,0 +1,20 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.BarList @allocator={page.arena} title="Top pages" value_label="Visitors" {rows} />);
+}
+
+const rows: []const kit.chart.Row = &.{
+    .{ .label = "/", .value = 4_812, .href = "#home" },
+    .{ .label = "/docs", .value = 3_120, .href = "#docs" },
+    .{ .label = "/pricing", .value = 1_975, .href = "#pricing" },
+    .{ .label = "/blog/first-release", .value = 840 },
+};
+
+pub const meta = .{
+    .title = "BarList",
+    .summary = "A ranking, such as the most visited pages.",
+    .group = .charts,
+    .parts = .{.{ "BarList", kit.BarList, .{ .props = .{ .title = "Top pages", .value_label = "Visitors", .rows = rows } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

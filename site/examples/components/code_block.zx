@@ -1,0 +1,36 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <CodeBlock
+            @allocator={page.arena}
+            @client
+            title="total.ts"
+            language={.typescript}
+            {code}
+            line_numbers={true}
+            highlighted={&.{.{ 4, 5 }}}
+            copy={true}
+        />
+    );
+}
+
+const code =
+    \\type Item = { price: number; count: number };
+    \\
+    \\// In cents, so nothing is lost to rounding.
+    \\export function total(items: Item[]): number {
+    \\  return items.reduce((sum, item) => sum + item.price * item.count, 0);
+    \\}
+;
+
+pub const CodeBlock = kit.CodeBlock;
+
+pub const meta = .{
+    .summary = "Shows code with colors, line numbers and a copy button.",
+    .group = .display,
+    .parts = .{
+        .{ "CodeBlock", kit.CodeBlock, .{ .props = .{ .code = "SELECT name FROM people WHERE age > 30;", .language = .sql } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

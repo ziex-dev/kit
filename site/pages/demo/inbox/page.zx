@@ -1,0 +1,116 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const arena = page.arena;
+    const query = page.request.query;
+    const wanted = query.get("c") orelse "";
+    const search = query.get("q") orelse "";
+    const unread_only = std.mem.eql(u8, query.get("folder") orelse "", "unread");
+    if (page.request.method == .POST) {
+        kit.Flash.set(page.response, arena, "Looks good. The demo doesn't send replies.");
+        page.response.redirect(try kit.url.with(arena, path, page.request.search, &.{}), .see_other);
+        return (<fragment @allocator={arena}></fragment>);
+    }
+
+    const now = std.Io.Timestamp.now(page.io, .real).toSeconds();
+    var items: std.ArrayList(kit.inbox.Conversation) = .empty;
+    var open: ?*const Conversation = null;
+    var unread: i64 = 0;
+    for (conversations) |*one| {
+        const is_open = std.mem.eql(u8, one.id, wanted);
+        if (is_open) open = one;
+        unread += @intFromBool(one.unread > 0);
+        if (unread_only and one.unread == 0 and !is_open) continue;
+        if (std.ascii.findIgnoreCase(one.name, search) == null and std.ascii.findIgnoreCase(one.subject, search) == null) continue;
+        const last = one.messages[one.messages.len - 1];
+        try items.append(arena, .{
+            .name = one.name,
+            .href = try kit.url.with(arena, path, page.request.search, &.{.{ "c", one.id }}),
+            .subject = one.subject,
+            .preview = last.text,
+            .when = kit.fmt.ago(arena, page.io, now - last.ago),
+            .unread = if (is_open) 0 else one.unread,
+            .active = is_open,
+            .tags = one.tags,
+        });
+    }
+    const folders = try arena.dupe(kit.tabs.Tab, &.{
+        .{ .label = "All", .href = path, .active = !unread_only, .count = conversations.len },
+        .{ .label = "Unread", .href = path ++ "?folder=unread", .active = unread_only, .count = unread },
+    });
+    const kept: []const kit.inbox.Search.Kept = if (unread_only) &.{.{ .name = "folder", .value = "unread" }} else &.{};
+    const look: kit.inbox.Search = .{ .action = path, .value = search, .keep = kept };
+    return (
+        <fragment @allocator={arena}>
+            <kit.Inbox items={items.items} {folders} is_open={open != null} search={look} height="calc(100dvh - 130px)">
+                {if (open) |one| (<Open conversation={one} {now} back={try kit.url.with(arena, path, page.request.search, &.{.{ "c", null }})} reply={try kit.url.with(arena, path, page.request.search, &.{})} />) else (<kit.Empty title="Pick a conversation" text="It opens here." />)}
+            </kit.Inbox>
+            <kit.Toast flash={kit.Flash.take(page)} />
+        </fragment>
+    );
+}
+
+fn Open(allocator: zx.Allocator, props: struct { conversation: *const Conversation, now: i64, back: []const u8, reply: []const u8 }) !zx.Component {
+    const one = props.conversation;
+    const messages = try allocator.alloc(kit.inbox.Message, one.messages.len);
+    for (messages, one.messages) |*message, said| message.* = .{
+        .from = if (said.mine) "Sam" else one.name,
+        .mine = said.mine,
+        .note = said.note,
+        .text = said.text,
+        .at = props.now - said.ago,
+        .status = if (said.mine and !said.note) .read else .none,
+    };
+    return (
+        <kit.Thread @{allocator} title={one.name} description={one.subject} back={props.back} {messages} today={kit.Date.of(props.now)}>
+            <Reply @client url={props.reply} placeholder="Write a reply…" />
+        </kit.Thread>
+    );
+}
+
+// An island of its own, since one with handlers among its props gets none of them.
+pub fn Reply(allocator: zx.Allocator, props: struct { url: []const u8, placeholder: []const u8 }) zx.Component {
+    return (<kit.PromptBox @{allocator} url={props.url} placeholder={props.placeholder} />);
+}
+
+const path = "/demo/inbox";
+
+const Conversation = struct {
+    id: []const u8,
+    name: []const u8,
+    subject: []const u8,
+    unread: u32 = 0,
+    tags: []const []const u8 = &.{},
+    messages: []const Said,
+};
+
+// `ago` in seconds.
+const Said = struct { text: []const u8, ago: i64, mine: bool = false, note: bool = false };
+
+const hour = std.time.s_per_hour;
+const day = std.time.s_per_day;
+
+const conversations: []const Conversation = &.{
+    .{ .id = "ada", .name = "Ada Lovelace", .subject = "Order 1042", .messages = &.{
+        .{ .text = "Hi! My order arrived without the cable.", .ago = day + 2 * hour },
+        .{ .text = "Can you send one?", .ago = day + 2 * hour - 60 },
+        .{ .text = "Second time this week. Told the warehouse.", .ago = day + hour, .mine = true, .note = true },
+        .{ .text = "Sorry about that. It ships today and arrives on Tuesday.", .ago = day, .mine = true },
+        .{ .text = "That works, thank you!", .ago = 120 },
+    } },
+    .{ .id = "grace", .name = "Grace Hopper", .subject = "Invoice for May", .unread = 2, .tags = &.{"Billing"}, .messages = &.{
+        .{ .text = "Hello, we need a new invoice for May.", .ago = hour + 120 },
+        .{ .text = "Could you add our tax number?", .ago = hour },
+    } },
+    .{ .id = "alan", .name = "Alan Turing", .subject = "Can't sign in", .messages = &.{
+        .{ .text = "The code never arrives.", .ago = 2 * day },
+        .{ .text = "Try the link we just sent.", .ago = day, .mine = true },
+    } },
+    .{ .id = "katherine", .name = "Katherine Johnson", .subject = "Export to CSV", .unread = 1, .tags = &.{ "Feature", "Reports" }, .messages = &.{
+        .{ .text = "Is there a way to download the whole table, and not only the page I'm on?", .ago = 3 * day },
+    } },
+};
+
+pub const options: zx.Page.Options = .{ .methods = &.{ .GET, .POST } };
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

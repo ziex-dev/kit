@@ -1,0 +1,16 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.ErrorPage @allocator={page.arena}>
+            <kit.Button variant={.primary} href="/">Go home</kit.Button>
+        </kit.ErrorPage>
+    );
+}
+
+pub const meta = .{
+    .summary = "A whole page for a missing page or an error.",
+    .group = .pages,
+    .parts = .{.{ "ErrorPage", kit.ErrorPage, .{ .props = .{} } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -1,5 +1,5 @@
 pub fn LoginPage(page: zx.Page) !zx.Component {
-    const methods: kit.auth.Methods = try .of(try authOf(page), page.arena, "/");
+    const methods: kit.auth.Methods = try .of(try authOf(page), page.arena, "/", .{});
     return (
         <kit.auth.Page
             @allocator={page.arena}
@@ -15,7 +15,13 @@ const messages = [_]kit.Flash.Message{
     .{ "deactivated", "This account has been deactivated." },
 } ++ kit.auth.messages[0..].*;
 
-const store = kit.auth.store.vtable(.{ .config = config, .authorize = authorize });
+const store = kit.auth.store.vtable(.{
+    .config = config,
+    .authorize = authorize,
+    .putSession = putSession,
+    .getSession = getSession,
+    .deleteSession = deleteSession,
+});
 
 pub fn authOf(page: zx.Page) !zx.Auth {
     return .init(page, .{ .vtable = &store }, .{
@@ -32,6 +38,21 @@ fn config(_: ?*anyopaque, _: zx.Allocator, _: []const u8) ?zx.Auth.Oauth.Config 
 fn authorize(_: ?*anyopaque, _: zx.Allocator, account: zx.Auth.Account) !bool {
     _ = account;
     return true;
+}
+
+fn putSession(_: ?*anyopaque, token_hash: []const u8, account: zx.Auth.Account, max_age_s: i64) !void {
+    // Save the account under `token_hash` until `max_age_s` has passed.
+    _ = .{ token_hash, account, max_age_s };
+}
+
+fn getSession(_: ?*anyopaque, arena: zx.Allocator, token_hash: []const u8) !?zx.Auth.Account {
+    // Find it again, unless it has expired.
+    _ = .{ arena, token_hash };
+    return null;
+}
+
+fn deleteSession(_: ?*anyopaque, token_hash: []const u8) !void {
+    _ = token_hash;
 }
 
 const zx = @import("zx");

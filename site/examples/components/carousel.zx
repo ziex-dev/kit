@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <kit.Carousel @allocator={page.arena} label="Plans">
+            <kit.Card title="Free">One project.</kit.Card>
+            <kit.Card title="Pro">Unlimited projects.</kit.Card>
+            <kit.Card title="Team">Unlimited projects and people.</kit.Card>
+        </kit.Carousel>
+    );
+}
+
+pub const meta = .{
+    .summary = "Slides that scroll sideways, without JavaScript.",
+    .group = .display,
+    .parts = .{.{ "Carousel", kit.Carousel }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

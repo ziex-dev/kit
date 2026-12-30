@@ -1,0 +1,15 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.PromptBox @allocator={page.arena} url="#" accept=".txt,.md,.csv" />);
+}
+
+pub const meta = .{
+    .summary = "A text box that grows with the question, with files and a send or stop button.",
+    .group = .chat,
+    .parts = .{
+        .{ "PromptBox", kit.PromptBox, .{ .props = .{ .url = "#", .accept = ".txt,.md,.csv", .files = &.{kit.chat.File{ .name = "notes.txt", .type = "text/plain" }} } } },
+        .{ "chat.File", kit.chat.File },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

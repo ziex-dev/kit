@@ -1,0 +1,39 @@
+const database = struct {
+    pub const input_id = "sql";
+    pub const studio: kit.studio.Db = .{ .engine = .sqlite };
+
+    pub fn open(_: std.Io) !zx.Db {
+        return zx.db;
+    }
+};
+
+const server = kit.studio.Server(database);
+pub const Studio = server.Studio;
+pub const onCall = server.onCall;
+
+pub fn DatabasePage(page: zx.Page) !zx.Component {
+    return (
+        <main @allocator={page.arena} style="display:flex;height:100dvh">
+            <Studio @client tables={try server.schema(page.arena, page.io)} />
+        </main>
+    );
+}
+
+pub const explorer = kit.studio.Explorer(struct {
+    pub fn send(side: kit.studio.Remote.Side, id: u32, json: []const u8) void {
+        _ = side;
+        _ = json;
+        // Later, with the reply, or null if there was none.
+        explorer.client.receive(id, null);
+    }
+
+    pub fn unavailable(side: kit.studio.Remote.Side) ?[]const u8 {
+        return if (side == .browser) "Open this in the app itself." else null;
+    }
+});
+
+pub const Storage = explorer.Panel;
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

@@ -10,7 +10,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A hint on hover or keyboard focus.",
     .group = .overlays,
-    .parts = .{.{ "Tooltip", kit.Tooltip }},
+    .parts = .{.{ "Tooltip", kit.Tooltip, .{ .props = .{ .text = "Copy the link" }, .children = "Hover me" } }},
 };
 
 const zx = @import("zx");

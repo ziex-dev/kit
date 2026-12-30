@@ -1,0 +1,58 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.DiffViewer @allocator={page.arena} {patch} save_as="example-viewed" />);
+}
+
+const patch =
+    \\From 9d04e77c1b0f4c0a8a4f5f1f8c3b2a1d0e9f8a7b Mon Sep 17 00:00:00 2001
+    \\From: Ada Park <ada@example.com>
+    \\Date: Tue, 5 Jan 2027 09:30:00 +0000
+    \\Subject: [PATCH] Count more than one of an item
+    \\
+    \\The total took each item once, however many were in the cart.
+    \\---
+    \\diff --git a/src/cart.zig b/src/cart.zig
+    \\index 3f1c2ab..9d04e77 100644
+    \\--- a/src/cart.zig
+    \\+++ b/src/cart.zig
+    \\@@ -12,9 +12,10 @@ pub const Item = struct {
+    \\ };
+    \\ 
+    \\ pub fn total(items: []const Item) u64 {
+    \\     var sum: u64 = 0;
+    \\-    for (items) |item| sum += item.price;
+    \\+    for (items) |item| sum += item.price * item.count;
+    \\     return sum;
+    \\ }
+    \\ 
+    \\+pub const max_items = 100;
+    \\ pub const empty: []const Item = &.{};
+    \\ 
+    \\diff --git a/docs/cart.md b/docs/carts.md
+    \\similarity index 71%
+    \\rename from docs/cart.md
+    \\rename to docs/carts.md
+    \\index 1a2b3c4..5d6e7f8 100644
+    \\--- a/docs/cart.md
+    \\+++ b/docs/carts.md
+    \\@@ -1,3 +1,3 @@
+    \\-# Cart
+    \\+# Carts
+    \\ 
+    \\ A cart holds what someone wants to buy.
+    \\diff --git a/logo.png b/logo.png
+    \\new file mode 100644
+    \\index 0000000..8c1d2e3
+    \\Binary files /dev/null and b/logo.png differ
+    \\
+;
+
+pub const meta = .{
+    .summary = "Reviews the files of a patch, side by side or in one column.",
+    .group = .display,
+    .parts = .{
+        .{ "DiffViewer", kit.DiffViewer },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

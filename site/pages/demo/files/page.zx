@@ -1,0 +1,54 @@
+pub fn Page(page: zx.Page) !zx.Component {
+    const arena = page.arena;
+    const path = try kit.files.opened(arena, page.request.search);
+    const now = std.Io.Timestamp.now(page.io, .real).toSeconds();
+    const files = try arena.alloc(kit.files.File, components.all.len + 2);
+    for (files[2..], components.all, 0..) |*file, entry, i| file.* = .{
+        .path = try arena.print("components/{t}/{s}", .{ groupOf(entry), entry.file.name }),
+        .size = entry.file.source.len,
+        .at = now - @as(i64, @intCast(i * i)) * 1900,
+        .change = if (i % 17 == 3) .changed else .none,
+    };
+    files[0] = .{ .path = "README.md", .size = readme.len, .at = now - 7200 };
+    files[1] = .{ .path = "drafts/" };
+    return (
+        <fragment @allocator={arena}>
+            <kit.FileExplorer {files} {now} pathname={page.request.pathname} search={page.request.search} title="examples" height="calc(100dvh - 130px)">
+                {if (std.mem.eql(u8, path, "README.md")) (<div style="padding:16px 24px"><kit.Markdown text={readme} /></div>) else if (find(path)) |file| (<FileView @client code={file.source} language={kit.findLanguage(std.mem.trimStart(u8, std.fs.path.extension(file.name), "."))} />)}
+            </kit.FileExplorer>
+        </fragment>
+    );
+}
+
+pub fn FileView(allocator: zx.Allocator, props: struct { code: []const u8, language: ?kit.Language }) zx.Component {
+    return (<div @{allocator}><kit.CodeBlock code={props.code} language={props.language} line_numbers={true} copy={true} /></div>);
+}
+
+fn groupOf(entry: components.Entry) components.Group {
+    inline for (comptime std.enums.values(components.Group)) |group| {
+        for (components.in(group)) |other| if (std.mem.eql(u8, other.slug, entry.slug)) return group;
+    }
+    unreachable;
+}
+
+fn find(path: []const u8) ?snippet.File {
+    const name = path[if (std.mem.findScalarLast(u8, path, '/')) |slash| slash + 1 else 0..];
+    for (components.all) |entry| if (std.mem.eql(u8, entry.file.name, name)) return entry.file;
+    return null;
+}
+
+const readme =
+    \\# Examples
+    \\
+    \\Every example from the docs, in the folder of its group.
+    \\
+    \\- Open a folder from the tree or the list.
+    \\- **Find a file** looks in the open folder and everything below it.
+    \\- The address keeps what is open, so you can share it.
+;
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../../components.zx");
+const snippet = @import("../../../snippet.zig");

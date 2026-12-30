@@ -1,0 +1,407 @@
+// A conversation with an AI model. `url` is a route that answers with `kit.chat.respond`; needs `@client`.
+pub fn Chat(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct {
+    url: []const u8,
+    transport: Transport = .socket,
+    // Each conversation needs its own.
+    id: []const u8 = "chat",
+    title: []const u8 = "Assistant",
+    messages: []const Message = &.{},
+    welcome: []const u8 = "How can I help?",
+    suggestions: []const []const u8 = &.{},
+    placeholder: []const u8 = "Ask anything…",
+    // File types to attach, such as ".txt,.md,.csv". None without it.
+    accept: []const u8 = "",
+    // For all files of a conversation together. Raise the server's message limit along with it.
+    max_files_kb: u32 = 500,
+    // Under the prompt box.
+    hint: []const u8 = "",
+    height: []const u8 = "560px",
+}) !zx.Component {
+    const session = try sessionOf(hooks, props.id, props.messages);
+    const messages = if (session) |s| s.messages.items else props.messages;
+    const files = if (session) |s| s.files.items else &.{};
+    const note = if (session) |s| s.note else "";
+    const ended = if (session) |s| s.ended else .well;
+    const pending = if (session) |s| s.reply != null else false;
+    const route: types.Route = .{ .url = props.url, .transport = props.transport };
+    const args = .{ session, route };
+    return (
+        <section @{allocator} id={props.id} class={css.class("chat")} style=`height:{props.height}` aria-label={props.title}>
+            {if (props.title.len > 0) (
+                <header>
+                    <strong>{props.title}</strong>
+                    <Button size={.sm} disabled={messages.len == 0} onclick={hooks.bind(onClear, args)}>New chat</Button>
+                </header>
+            )}
+            {if (messages.len > 0) (
+                <Messages items={messages} {pending} copy={true} latest={true} />
+            ) else (
+                <div class={css.class("chat-welcome")}>
+                    <strong>{props.welcome}</strong>
+                    <Suggestions items={props.suggestions} onpick={hooks.bind(onPick, args)} />
+                </div>
+            )}
+            <footer>
+                {if (ended != .well) (
+                    <div class={css.class("chat-failed")} role={if (ended == .failed) "alert" else null}>
+                        <span>{if (ended == .failed) "Something went wrong with the reply." else "You stopped the reply."}</span>
+                        <Button size={.sm} onclick={hooks.bind(onRetry, args)}>Try again</Button>
+                    </div>
+                )}
+                {if (note.len > 0) (<p class={css.class("chat-note")} role="alert">{note}</p>)}
+                <PromptBox
+                    placeholder={props.placeholder}
+                    accept={props.accept}
+                    {files}
+                    {pending}
+                    onsubmit={hooks.bind(onSubmit, args)}
+                    onstop={hooks.bind(onStop, args)}
+                    onattach={hooks.bind(onAttach, .{ session, props.max_files_kb })}
+                    onremove={hooks.bind(onRemove, args)}
+                />
+                {if (props.hint.len > 0) (<p class={css.class("chat-note")}>{props.hint}</p>)}
+            </footer>
+        </section>
+    );
+}
+
+pub const Message = types.Message;
+pub const Role = types.Role;
+pub const Transport = types.Transport;
+pub const Source = types.Source;
+pub const File = types.File;
+pub const Request = @import("chat/Request.zig");
+
+pub const respond = @import("chat/server.zig").respond;
+pub const send = @import("chat/server.zig").send;
+pub const Part = @import("chat/Parts.zig").Part;
+
+// The newest message stays in view until you scroll up.
+pub fn Messages(allocator: zx.Allocator, props: struct {
+    items: []const Message,
+    // The last message is still being written.
+    pending: bool = false,
+    // Copy buttons, for use inside an island.
+    copy: bool = false,
+    // A button back to the newest message once you scroll up, also for use inside an island.
+    latest: bool = false,
+    label: []const u8 = "Messages",
+}) zx.Component {
+    return (
+        <div @{allocator} class={css.class("messages")} role="log" tabindex="0" aria-label={props.label} aria-busy={if (props.pending) "true" else "false"}>
+            {if (props.latest) (<button type="button" class={css.class("btn btn-icon messages-latest")} aria-label="Go to the newest message" title="Newest message" onclick={onLatest}><Icon name={.arrow_down} /></button>)}
+            <div class={css.class("messages-list")}>
+                {for (props.items, 1..) |message, i| (<Entry {message} pending={props.pending and i == props.items.len} copy={props.copy} />)}
+            </div>
+        </div>
+    );
+}
+
+fn Entry(allocator: zx.Allocator, props: struct { message: Message, pending: bool, copy: bool }) zx.Component {
+    const message = props.message;
+    if (message.role == .user) return (
+        <article @{allocator} class={css.class("message is-user")}>
+            <span class={css.class("sr-only")}>You said:</span>
+            <Files files={message.files} />
+            {if (message.text.len > 0) (<p>{message.text}</p>)}
+        </article>
+    );
+    return (
+        <article @{allocator} class={css.class("message")}>
+            <span class={css.class("sr-only")}>The assistant said:</span>
+            {if (props.pending and message.text.len == 0) (<Typing />)}
+            {if (message.text.len > 0) (<Markdown text={message.text} streaming={props.pending} heading={3} copy={props.copy} />)}
+            <Files files={message.files} />
+            {if (message.sources.len > 0) (<Sources items={message.sources} />)}
+            {if (props.copy and !props.pending and message.text.len > 0) (<div class={css.class("message-actions")}><CopyButton value={message.text} /></div>)}
+        </article>
+    );
+}
+
+fn Typing() zx.Component {
+    return (<span class={css.class("typing")} role="status" aria-label="Writing a reply"><i></i><i></i><i></i></span>);
+}
+
+pub fn Files(allocator: zx.Allocator, props: struct { files: []const File }) ?zx.Component {
+    if (props.files.len == 0) return null;
+    return (
+        <ul @{allocator} class={css.class("prompt-files")}>
+            {for (props.files) |file| (
+                <li><FileView {file} /></li>
+            )}
+        </ul>
+    );
+}
+
+fn FileView(allocator: zx.Allocator, props: struct { file: File }) zx.Component {
+    const file = props.file;
+    if (file.isImage()) return (<img @{allocator} src={file.url} alt={file.name} loading="lazy" decoding="async" />);
+    if (file.isVideo()) return (<video @{allocator} src={file.url} aria-label={file.name} controls preload="metadata"></video>);
+    if (file.isAudio()) return (<audio @{allocator} src={file.url} aria-label={file.name} controls preload="none"></audio>);
+    if (file.isLink()) return (<a @{allocator} href={file.url} target="_blank" rel="noopener noreferrer"><span><Icon name={.file_text} />{file.name}</span></a>);
+    return (<span @{allocator}><Icon name={.file_text} />{file.name}</span>);
+}
+
+// The pages an answer draws on.
+pub fn Sources(allocator: zx.Allocator, props: struct { items: []const Source, label: []const u8 = "Sources" }) zx.Component {
+    return (
+        <nav @{allocator} class={css.class("sources")} aria-label={props.label}>
+            <ol>{for (props.items, 1..) |source, i| (<>{if (isSafe(source.url)) (<SourceLink {source} number={i} />)}</>)}</ol>
+        </nav>
+    );
+}
+
+fn SourceLink(allocator: zx.Allocator, props: struct { source: Source, number: usize }) zx.Component {
+    const source = props.source;
+    const site = siteOf(source.url);
+    return (
+        <li @{allocator}>
+            <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.url}>
+                <small>{props.number}</small>
+                <span>{if (source.title.len > 0) source.title else site}</span>
+                {if (source.title.len > 0) (<small>{site}</small>)}
+            </a>
+        </li>
+    );
+}
+
+pub fn siteOf(url: []const u8) []const u8 {
+    const rest = if (std.mem.cut(u8, url, "://")) |parts| parts[1] else return url;
+    const host = rest[0 .. std.mem.findAny(u8, rest, "/?#") orelse rest.len];
+    return std.mem.cutPrefix(u8, host, "www.") orelse host;
+}
+
+// Questions to begin with. The one picked is the event's `value()`.
+pub fn Suggestions(allocator: zx.Allocator, props: struct { items: []const []const u8, onpick: ?zx.EventHandler = null, label: []const u8 = "Suggestions" }) ?zx.Component {
+    if (props.items.len == 0) return null;
+    return (
+        <div @{allocator} class={css.class("suggestions")} role="group" aria-label={props.label}>
+            {for (props.items) |item| (<button type="button" value={item} onclick={props.onpick}>{item}</button>)}
+        </div>
+    );
+}
+
+// Enter sends and Shift+Enter starts a new line, inside an island. Elsewhere it's a form that posts to `url`.
+pub fn PromptBox(allocator: zx.Allocator, props: struct {
+    name: []const u8 = "prompt",
+    label: []const u8 = "Message",
+    placeholder: []const u8 = "Ask anything…",
+    url: []const u8 = "",
+    // File types to attach, such as ".txt,image/*". None without it.
+    accept: []const u8 = "",
+    files: []const File = &.{},
+    // Shows a stop button in place of the send button.
+    pending: bool = false,
+    disabled: bool = false,
+    onsubmit: ?zx.EventHandler = null,
+    onstop: ?zx.EventHandler = null,
+    onattach: ?zx.EventHandler = null,
+    // The file's index is the event's `value()`.
+    onremove: ?zx.EventHandler = null,
+}) zx.Component {
+    const posts = props.url.len > 0;
+    return (
+        <form
+            @{allocator}
+            class={css.class("prompt-box")}
+            method={if (posts) "post" else null}
+            action={if (posts) props.url else null}
+            enctype={if (posts and props.accept.len > 0) "multipart/form-data" else null}
+            novalidate={!posts}
+            onsubmit={props.onsubmit}
+        >
+            {if (props.files.len > 0) (
+                <ul class={css.class("prompt-files")}>
+                    {for (props.files, 0..) |file, i| (
+                        <li>
+                            <span>
+                                <Icon name={.file_text} />{file.name}
+                                <button type="button" value={i} aria-label=`Remove {file.name}` onclick={props.onremove}><Icon name={.x} /></button>
+                            </span>
+                        </li>
+                    )}
+                </ul>
+            )}
+            <textarea
+                name={props.name}
+                rows="1"
+                required
+                aria-label={props.label}
+                placeholder={props.placeholder}
+                disabled={props.disabled}
+                onkeydown={onKey}
+            ></textarea>
+            <div class={css.class("prompt-bar")}>
+                {if (props.accept.len > 0) (
+                    <label class={css.class("btn btn-ghost btn-icon")} title="Attach files">
+                        <Icon name={.paperclip} />
+                        <input class={css.class("sr-only")} type="file" name="files" multiple accept={props.accept} aria-label="Attach files" disabled={props.disabled} onchange={props.onattach} />
+                    </label>
+                )}
+                {if (props.pending) (
+                    <button type="button" class={css.class("btn btn-primary btn-icon")} aria-label="Stop" title="Stop" onclick={props.onstop}><Icon name={.square} class="is-solid" /></button>
+                ) else (
+                    <button type="submit" class={css.class("btn btn-primary btn-icon")} aria-label="Send" title="Send" disabled={props.disabled}><Icon name={.arrow_up} /></button>
+                )}
+            </div>
+        </form>
+    );
+}
+
+fn onLatest(e: *zx.client.Event) void {
+    const button = e.currentTarget() orelse return;
+    defer button.deinit();
+    const list = button.get(js.Object, "parentElement") catch return;
+    defer list.deinit();
+    // The button is about to hide, so the focus goes to the messages.
+    list.call(void, "focus", .{.{ .preventScroll = true }}) catch {};
+    list.call(void, "scrollTo", .{.{ .top = 0, .behavior = js.string(if (isCalm()) "auto" else "smooth") }}) catch {};
+}
+
+fn matches(query: []const u8) bool {
+    const list = js.global.call(js.Object, "matchMedia", .{js.string(query)}) catch return false;
+    defer list.deinit();
+    return list.get(bool, "matches") catch false;
+}
+
+fn isCalm() bool {
+    return matches("(prefers-reduced-motion: reduce)");
+}
+
+// The button pressed is gone or disabled now. On a phone this would open the keyboard.
+fn focusPrompt(session: *const Session) void {
+    if (matches("(hover: none)")) return;
+    const document = js.global.get(js.Object, "document") catch return;
+    defer document.deinit();
+    const chat = document.call(js.Object, "getElementById", .{js.string(session.id)}) catch return;
+    defer chat.deinit();
+    const box = chat.call(js.Object, "querySelector", .{js.string("form textarea")}) catch return;
+    defer box.deinit();
+    box.call(void, "focus", .{.{ .preventScroll = true }}) catch {};
+}
+
+fn onKey(e: zx.client.Event.Keyboard) void {
+    if (comptime zx.platform.role != .client) return;
+    // Enter also picks a word in Japanese or Chinese input; Safari says so only with 229.
+    if (!std.mem.eql(u8, e.dom.key, "Enter") or e.dom.shift_key or e.dom.is_composing or e.dom.key_code == 229) return;
+    e.preventDefault();
+    const box = e.base().currentTarget() orelse return;
+    defer box.deinit();
+    const form = box.get(js.Object, "form") catch return;
+    defer form.deinit();
+    form.call(void, "requestSubmit", .{}) catch {};
+}
+
+fn sessionOf(hooks: *zx.Hooks, id: []const u8, messages: []const Message) !?*Session {
+    const state = hooks.state(?*Session, null);
+    if (comptime zx.platform.role != .client) return null;
+    if (state.value) |session| {
+        if (std.mem.eql(u8, session.id, id)) return session;
+        session.stop();
+    }
+    // Not `set`, which would render again.
+    state.value = try Session.create(id, messages);
+    return state.value;
+}
+
+fn onSubmit(e: *zx.client.Event, session: ?*Session, route: types.Route) void {
+    e.preventDefault();
+    const s = session orelse return;
+    if (s.reply != null or s.reading > 0) return;
+    const form = e.currentTarget() orelse return;
+    defer form.deinit();
+    const box = form.call(js.Object, "querySelector", .{js.string("textarea")}) catch return;
+    defer box.deinit();
+    const text = box.getAlloc(js.String, zx.allocator, "value") catch return;
+    defer zx.allocator.free(text);
+    if (!s.canSend(text)) return;
+    box.set("value", js.string("")) catch {};
+    s.send(route, text) catch {
+        s.ended = .failed;
+    };
+    zx.client.rerender();
+}
+
+fn onPick(e: *zx.client.Event, session: ?*Session, route: types.Route) void {
+    const s = session orelse return;
+    const text = e.value() orelse return;
+    defer zx.allocator.free(text);
+    s.send(route, text) catch {
+        s.ended = .failed;
+    };
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onRetry(_: *zx.client.Event, session: ?*Session, route: types.Route) void {
+    const s = session orelse return;
+    s.retry(route) catch {
+        s.ended = .failed;
+    };
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onStop(_: *zx.client.Event, session: ?*Session, _: types.Route) void {
+    const s = session orelse return;
+    s.stop();
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onClear(_: *zx.client.Event, session: ?*Session, _: types.Route) void {
+    const s = session orelse return;
+    s.clear();
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onAttach(e: *zx.client.Event, session: ?*Session, limit: u32) void {
+    const s = session orelse return;
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    s.attach(.{ .h = input.value }, limit);
+    // So the same file can be picked again.
+    input.set("value", js.string("")) catch {};
+    zx.client.rerender();
+}
+
+fn onRemove(e: *zx.client.Event, session: ?*Session, _: types.Route) void {
+    const s = session orelse return;
+    const text = e.value() orelse return;
+    defer zx.allocator.free(text);
+    s.detach(std.fmt.parseInt(usize, text, 10) catch return);
+    zx.client.rerender();
+}
+
+test Messages {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const items: []const Message = &.{ .{ .role = .user, .text = "**Hi**" }, .{ .text = "**Hello" } };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Messages @allocator={arena.allocator()} {items} pending={true} />).render(&out.writer, .{});
+    // Only the assistant writes Markdown.
+    try std.testing.expect(std.mem.find(u8, out.written(), "<p>**Hi**</p>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<strong>Hello</strong>") != null);
+}
+
+test Sources {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Sources @allocator={arena.allocator()} items={&.{ Source{ .url = "https://www.ziex.dev/learn", .title = "Learn" }, Source{ .url = "javascript:x" } }} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<small>ziex.dev</small>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "javascript") == null);
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const types = @import("chat/types.zig");
+const Session = @import("chat/Session.zig");
+const isSafe = @import("markdown.zx").isSafe;
+const Button = @import("button.zx").Button;
+const CopyButton = @import("clipboard.zx").CopyButton;
+const Icon = @import("icon.zx").Icon;
+const Markdown = @import("markdown.zx").Markdown;
+const js = zx.client.js;

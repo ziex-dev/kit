@@ -1,0 +1,26 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<SourceEditor @allocator={page.arena} @client name="source" path="main.zig" value={source} />);
+}
+
+pub const SourceEditor = kit.CodeEditor;
+
+const source =
+    \\const std = @import("std");
+    \\
+    \\pub fn main() void {
+    \\    std.debug.print("Press F1 for the commands.\n", .{});
+    \\}
+    \\
+;
+
+pub const meta = .{
+    .summary = "A code editor with many cursors, search, folding and completion. Read-only, it is a viewer.",
+    .group = .forms,
+    .parts = .{
+        .{ "CodeEditor", kit.CodeEditor, .{ .props = .{ .name = "try-source", .path = "main.zig", .value = source } } },
+        .{ "code_editor.Config", kit.code_editor.Config },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

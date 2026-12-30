@@ -1,4 +1,4 @@
-pub const Side = enum { center, left, right };
+pub const Side = enum { center, left, right, bottom };
 
 pub fn Dialog(allocator: zx.Allocator, props: struct {
     id: []const u8,
@@ -30,7 +30,35 @@ pub fn Dialog(allocator: zx.Allocator, props: struct {
     );
 }
 
+// Asks before something happens. Submitting posts to `action`, or to `url` without one.
+pub fn Confirm(allocator: zx.Allocator, props: struct {
+    id: []const u8,
+    title: []const u8,
+    description: []const u8 = "",
+    action: ?zx.ActionHandle = null,
+    url: []const u8 = "",
+    reply: Reply = .{},
+    submit: []const u8 = "Confirm",
+    cancel: []const u8 = "Cancel",
+    danger: bool = false,
+}, children: zx.Component) zx.Component {
+    const buttons = (
+        <footer @{allocator} class={css.class("dialog-foot")}>
+            <Button closes={props.id}>{props.cancel}</Button>
+            <Button variant={.primary} danger={props.danger} type={.submit} pending={if (props.action) |action| action.pending else false}>{props.submit}</Button>
+        </footer>
+    );
+    return (
+        <Dialog @{allocator} id={props.id} title={props.title} description={props.description} modal={true}>
+            <ReplyAlert reply={props.reply} />
+            {if (props.action) |action| (<form class={css.class("form")} {action}>{children}{buttons}</form>) else (<form class={css.class("form")} method="post" action={props.url}>{children}{buttons}</form>)}
+        </Dialog>
+    );
+}
+
 const zx = @import("zx");
 const css = @import("css.zig");
 const Button = @import("button.zx").Button;
+const Reply = @import("Reply.zig");
+const ReplyAlert = @import("alert.zx").ReplyAlert;
 const Icon = @import("icon.zx").Icon;

@@ -13,7 +13,7 @@ pub fn confirmation(arena: std.mem.Allocator, link: []const u8) !struct { html: 
 
 pub fn migrate() !void {
     try kit.db.migrate(&.{
-        .{ .name = "0001_auth.sql", .sql = kit.auth.store.schema },
-        .{ .name = "0002_projects.sql", .sql = "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL)" },
+        .{ .name = "0001_projects.sql", .sql = "CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT NOT NULL)" },
+        .{ .name = "0002_archive.sql", .sql = "ALTER TABLE projects ADD COLUMN archived INTEGER NOT NULL DEFAULT 0" },
     }, .{});
 }

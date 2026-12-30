@@ -1,0 +1,50 @@
+pub fn AgentReply(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator}>
+            <kit.Reasoning text="The total ignores the code. I'll look at how the cart adds up first." seconds={4} />
+            <kit.Plan title="Fix the discount" steps={steps} />
+            <kit.ChainOfThought title="Looked around in 2 steps">
+                <kit.Tool name="search" title="Searched for “discount”" output="src/cart.zig:27" />
+                <kit.Tool name="read" title="Read src/cart.zig" />
+            </kit.ChainOfThought>
+            <kit.FileTree files={files} />
+            <kit.Terminal command="zig build test" output={"\x1b[32m2 passed\x1b[0m"} open={true} />
+            <kit.TestResults suites={suites} />
+            <kit.Markdown text="The code now comes off the total. **Shall I put it live?**" />
+            <kit.Confirmation title="Deploy to production?" description="Replaces the version from this morning." url="/agent/answer" id="call_7" approve="Deploy" />
+            <kit.Checkpoint id="turn_3" label="Discount fixed" url="/agent/restore" />
+        </div>
+    );
+}
+
+const files: []const kit.files.File = &.{
+    .{ .path = "src/cart.zig", .change = .changed },
+    .{ .path = "src/cart_test.zig", .change = .added },
+};
+
+const steps: []const kit.ai.Step = &.{
+    .{ .label = "Find where the total is made", .state = .done },
+    .{ .label = "Take the code off it", .state = .done },
+    .{ .label = "Deploy" },
+};
+
+const suites: []const kit.ai.Suite = &.{
+    .{ .name = "cart_test.zig", .tests = &.{ .{ .name = "adds up", .ms = 2 }, .{ .name = "takes a code", .ms = 3 } } },
+};
+
+pub fn POST(route: zx.Route) !void {
+    // Check who is signed in, and that the call is one of theirs that still waits for an answer.
+    const form = route.request.form();
+    const id = form.get("id") orelse "";
+    const is_approved = std.mem.eql(u8, form.get("answer") orelse "", "approve");
+    try answer(id, is_approved);
+    route.response.redirect("/agent", null);
+}
+
+fn answer(id: []const u8, is_approved: bool) !void {
+    _ = .{ id, is_approved };
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

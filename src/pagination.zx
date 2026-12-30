@@ -15,9 +15,9 @@ pub fn Pagination(allocator: zx.Allocator, props: struct {
             <span>Showing {pager.offset() + 1}–{pager.end()} of {pager.total} {noun}</span>
             {if (pages > 1) (
                 <span class={css.class("pager-links")}>
-                    <Step label={props.previous} page={pager.page - 1} {pager} onpage={props.onpage} />
+                    <Step label={props.previous} page={pager.page -| 1} {pager} onpage={props.onpage} />
                     <span>Page {pager.page} of {pages}</span>
-                    <Step label={props.next} page={pager.page + 1} {pager} onpage={props.onpage} />
+                    <Step label={props.next} page={pager.page +| 1} {pager} onpage={props.onpage} />
                 </span>
             )}
         </nav>

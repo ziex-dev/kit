@@ -1,0 +1,52 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    const search = page.request.search;
+    const roles = try kit.filter.values(page.arena, search, "role");
+    const name = try kit.filter.value(page.arena, search, "q");
+    return (
+        <div @allocator={page.arena} class="form">
+            <kit.FilterBar {filters} pathname={page.request.pathname} {search} placeholder="Search people…" />
+            <kit.ItemGroup>
+                {for (people) |person| (<>{if (matches(person, roles, name)) (<kit.Item title={person.name} description={@tagName(person.role)} />)}</>)}
+            </kit.ItemGroup>
+        </div>
+    );
+}
+
+fn matches(person: Person, roles: []const []const u8, name: []const u8) bool {
+    if (std.ascii.findIgnoreCase(person.name, name) == null) return false;
+    for (roles) |role| if (std.mem.eql(u8, role, @tagName(person.role))) return true;
+    return roles.len == 0;
+}
+
+const Role = enum { owner, admin, member };
+const Person = struct { name: []const u8, role: Role };
+
+const people: []const Person = &.{
+    .{ .name = "Ada Lovelace", .role = .owner },
+    .{ .name = "Grace Hopper", .role = .admin },
+    .{ .name = "Alan Turing", .role = .member },
+};
+
+const filters: []const kit.filter.Filter = &.{
+    .{ .name = "role", .label = "Role", .options = kit.Option.of(Role) },
+};
+
+const try_filters: []const kit.filter.Filter = &.{
+    .{ .name = "try-role", .label = "Role", .options = kit.Option.of(Role) },
+    .{ .name = "try-plan", .label = "Plan", .kind = .one, .options = kit.Option.of(enum { free, pro }) },
+    .{ .name = "try-joined", .label = "Joined", .kind = .dates },
+};
+
+pub const meta = .{
+    .live = true,
+    .summary = "Search and filters that live in the address, with a chip for each active one.",
+    .group = .data,
+    .parts = .{
+        .{ "FilterBar", kit.FilterBar, .{ .props = .{ .filters = try_filters, .pathname = "", .search = "?try-role=admin&try-role=owner&try-joined_from=2027-01-04" } } },
+        .{ "filter.Filter", kit.filter.Filter },
+    },
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

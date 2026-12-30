@@ -1,0 +1,23 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.FileTree @allocator={page.arena} {files} selected="src/cart/form.zx" />);
+}
+
+const files: []const kit.files.File = &.{
+    .{ .path = "src/cart/form.zx", .change = .changed, .href = "#form" },
+    .{ .path = "src/cart/Discount.zig", .change = .added, .href = "#discount" },
+    .{ .path = "src/cart/Coupon.zig", .change = .removed },
+    .{ .path = "src/main.zig", .href = "#main" },
+    .{ .path = "build.zig", .href = "#build" },
+};
+
+pub const meta = .{
+    .summary = "Files as folders to open and close, with what was added, changed or removed.",
+    .group = .data,
+    .parts = .{
+        .{ "FileTree", kit.FileTree },
+        .{ "files.File", kit.files.File },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

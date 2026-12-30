@@ -1,0 +1,12 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Slider @allocator={page.arena} name="volume" label="Volume" value={40} />);
+}
+
+pub const meta = .{
+    .summary = "A number picked by dragging.",
+    .group = .forms,
+    .parts = .{.{ "Slider", kit.Slider, .{ .props = .{ .name = "volume", .value = 40 } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

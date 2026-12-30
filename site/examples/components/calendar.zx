@@ -1,0 +1,18 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Calendar @allocator={page.arena} year={2027} month={1} today={12} {events} />);
+}
+
+const events: []const kit.calendar.Event = &.{
+    .{ .day = 6, .label = "Planning", .href = "#planning" },
+    .{ .day = 14, .label = "Invoice due" },
+    .{ .day = 14, .label = "Team lunch" },
+};
+
+pub const meta = .{
+    .summary = "A month, with links or events on its days.",
+    .group = .data,
+    .parts = .{.{ "Calendar", kit.Calendar, .{ .props = .{ .year = 2027, .month = 1, .today = 12, .events = events } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

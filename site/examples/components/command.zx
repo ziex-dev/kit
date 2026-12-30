@@ -1,0 +1,21 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<Search @allocator={page.arena} @client {items} />);
+}
+
+pub const Search = kit.Command;
+
+const items: []const kit.command.Item = &.{
+    .{ .label = "Overview", .href = "/demo", .group = "Demo" },
+    .{ .label = "Projects", .href = "/demo/projects", .group = "Demo", .keywords = "deploys builds" },
+    .{ .label = "Components", .href = "/docs/components", .group = "Docs" },
+    .{ .label = "Themes", .href = "/docs/themes", .group = "Docs", .keywords = "colors dark" },
+};
+
+pub const meta = .{
+    .summary = "Finds a page by typing. Opens with ⌘K or Ctrl+K.",
+    .group = .overlays,
+    .parts = .{.{ "Command", kit.Command }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

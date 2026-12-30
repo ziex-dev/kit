@@ -1,0 +1,59 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# AI chat
+
+`kit.Chat` is a whole conversation: messages, streaming replies, a prompt box and attached files. [Try it](/docs/components/chat) with a scripted assistant.
+
+## The page
+
+<Code file={comptime code.decls("guides/chat.zx", &.{ "Page", "Assistant" })} />
+
+## The route
+
+The chat opens a WebSocket to the route, which answers with Ziex's AI. Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` where the app runs:
+
+<Code file={comptime code.decls("guides/chat.zx", &.{ "GET", "Socket" })} />
+
+Anyone who can open the route can spend your credit, so check who is signed in and limit how often they ask. Other sites can open a WebSocket to yours too: compare the `Origin` header with your own address if your sign-in cookie is sent across sites.
+
+To answer without Ziex's AI, send the pieces yourself with `kit.chat.send`, and `.done` at the end.
+
+### Without a WebSocket
+
+With `transport={.fetch}` the chat posts to the route instead. `.rendering = .streamed` sends the reply as it is written. Versions of Ziex that only stream pages refuse to compile it:
+
+<Code file={comptime code.decls("guides/chat.zx", &.{ "options", "POST" })} />
+
+Any server that answers like the AI SDK's works too, whatever it is written in.
+
+## Sources
+
+Send the pages an answer draws on before the answer, and they show below it:
+
+<Code file={comptime code.decls("guides/chat.zx", &.{"answerFrom"})} />
+
+## Attached files
+
+Set `accept` to the file types to allow, such as `".txt,.md,.csv"`. The files of a conversation are sent again with every question, so together they can be up to 500 KB, which fits in the 1 MB a Ziex server takes. To allow more, raise `max_files_kb` along with the server's `websocket.max_message_size`.
+
+`request.conversation` writes text files out in the message. Ziex's AI takes only text, so the model learns the name of a picture or a PDF but can't look inside. The bytes are in `request.messages` if you want to handle those yourself.
+
+## Saved conversations
+
+The kit keeps a conversation until the page is closed. To save it, store the messages in your route and pass them back. Give each conversation its own `id`, which the route gets as `request.id`:
+
+<Code file={comptime code.decls("guides/chat.zx", &.{"Saved"})} />
+
+The `id` comes from the browser, so check that it belongs to whoever asks.
+
+## Markdown
+
+Replies are [Markdown](/docs/components/markdown), shown as elements. HTML in a reply shows as text. Links open only web, mail and phone addresses, and pictures become links: loading one would tell its server what was said.
+
+## Your own layout
+
+[Messages](/docs/components/messages), the [prompt box](/docs/components/prompt-box), [sources](/docs/components/sources) and [suggestions](/docs/components/suggestions) also work apart from `kit.Chat`.

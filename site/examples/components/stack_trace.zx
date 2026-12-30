@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.StackTrace @allocator={page.arena} title="Failed to add the discount" text={text} />);
+}
+
+const text =
+    \\TypeError: Cannot read properties of undefined (reading 'percent')
+    \\    at applyDiscount (src/cart/discount.ts:27:19)
+    \\    at async checkout (src/cart/checkout.ts:12:3)
+    \\    at async Server.handle (node_modules/server/index.js:88:7)
+    \\    at node:internal/process/task_queues:95:5
+;
+
+pub const meta = .{
+    .summary = "An error and its calls, with those outside of the app's code folded away. Reads traces of JavaScript, Zig and Python.",
+    .group = .agents,
+    .parts = .{
+        .{ "StackTrace", kit.StackTrace, .{ .props = .{ .title = "Failed to add the discount", .text = "error: OutOfStock\n/app/src/cart.zig:27:9: 0x1003 in add (app)" } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

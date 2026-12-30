@@ -1,0 +1,58 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Text editor
+
+`kit.Editor` is rich text whose value is Markdown. [Try it](/docs/components/editor).
+
+<Code file={comptime code.decls("guides/editor.zx", &.{ "Page", "PostEditor" })} />
+
+It is a field like any other: the form sends the Markdown under `name`. Before the script has loaded, or without one, it is a textarea. The field sends `input` and `change` events, so a handler around it hears of every edit.
+
+## What it can do
+
+| Type | To get |
+| --- | --- |
+| `/` | A menu of everything you can insert |
+| `#`, `##`, `###` and a space | A heading |
+| `-`, `1.` or `[]` and a space | A list, a numbered list or a task |
+| `>` and a space | A quote |
+| Three backticks and a language | A code block |
+| `**bold**`, `*italic*`, `~~struck~~` | Marks, once the last character is there |
+
+Tab and Shift+Tab move an item in its list. Ctrl+K, or ⌘K on a Mac, links the selected text. Pasted Markdown, web pages and pictures become blocks; with Shift, only the text is pasted. Alt+F10 goes to the toolbar.
+
+## Your text stays yours
+
+A block you don't touch is saved byte for byte as it was, down to its markers and blank lines. Only what you change is written anew.
+
+Tables, HTML, footnotes and lists with blocks inside have no form here. They show as their Markdown, which you can edit in place.
+
+## Pictures
+
+Set `upload` to a route. Each picture is posted there as the `file` of a form, scaled down and encoded as WebP. The route answers with the address, as text or as `{"url": "…"}`. Check who is signed in there, and what the file is.
+
+Without `upload` the picture button asks for an address. Cropping and uploading wait for the browser inside of WebAssembly, which older browsers can't do.
+
+## Choosing the tools
+
+`tools` turns off what a text shouldn't have. It hides the buttons and what you can type for them, but keeps what a text already has. With `toolbar={false}`, buttons appear over selected text instead:
+
+<Code file={comptime code.decls("guides/editor.zx", &.{ "CommentEditor", "onChange", "Comment", "few" })} />
+
+`kit.editor.With` takes what has to be code: `onchange`, your own `upload`, how addresses resolve, image encoders, and the languages of code blocks.
+
+## From your own code
+
+In the browser, `kit.editor.find` gives you the editor by its `id`, which is its `name` unless you set one:
+
+<Code file={comptime code.decls("guides/editor.zx", &.{"clear"})} />
+
+`run` does what a button does, such as `editor.run(.bold)`. `focus` puts the caret in the text. `kit.editor.wordCount` counts the words of any Markdown, on the server too.
+
+## Looks
+
+The editor takes the theme's colors and radius. Its classes are `editor`, `editor-bar`, `editor-text`, `editor-menu`, `editor-box`, `editor-names` and `editor-image`; [override them](/docs/classes) like any other. The text also has `prose` and `markdown`, so it looks like the page it ends up on.

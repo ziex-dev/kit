@@ -11,5 +11,48 @@ pub fn Menu(props: struct {
     );
 }
 
+// A link with `href`, else a button: `type={.submit}` posts the form around it.
+pub fn MenuItem(allocator: zx.Allocator, props: struct {
+    href: ?[]const u8 = null,
+    type: enum { button, submit } = .button,
+    danger: bool = false,
+    opens: ?[]const u8 = null,
+    onclick: ?zx.EventHandler = null,
+}, children: zx.Component) zx.Component {
+    const class = if (props.danger) css.class("menu-item is-danger") else css.class("menu-item");
+    if (props.href) |href| return (<a @{allocator} {class} {href}>{children}</a>);
+    return (
+        <button
+            @{allocator}
+            {class}
+            type={props.type}
+            command={if (props.opens != null) @as(?[]const u8, "show-modal") else null}
+            commandfor={props.opens}
+            onclick={props.onclick}
+        >{children}</button>
+    );
+}
+
+pub fn UserMenu(allocator: zx.Allocator, props: struct {
+    name: []const u8,
+    email: []const u8 = "",
+    src: []const u8 = "",
+    label: []const u8 = "Account",
+}, children: zx.Component) zx.Component {
+    return (
+        <details @{allocator} class={css.class("menu")}>
+            <summary aria-label={props.label}><Avatar name={props.name} src={props.src} /></summary>
+            <div class={css.class("menu-panel")}>
+                <div class={css.class("menu-head")}>
+                    <strong>{props.name}</strong>
+                    {if (props.email.len > 0) (<span class={css.class("muted")}>{props.email}</span>)}
+                </div>
+                {children}
+            </div>
+        </details>
+    );
+}
+
 const zx = @import("zx");
 const css = @import("css.zig");
+const Avatar = @import("avatar.zx").Avatar;

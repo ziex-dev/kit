@@ -1,0 +1,103 @@
+// An editor for code, or a viewer with `readonly`. Needs `@client`; before that, and without a script, it is a textarea.
+pub const CodeEditor = With(.{});
+
+// What an app decides in code. Everything else is a prop.
+pub const Config = Field.Options;
+
+pub const Props = struct {
+    // Of the field in a form.
+    name: []const u8 = "code",
+    // The code to begin with. Another value later replaces the text.
+    value: []const u8 = "",
+    // Each editor of a page needs its own. The name without one.
+    id: []const u8 = "",
+    // Such as `src/main.zig`, which says the language.
+    path: []const u8 = "",
+    // When there is no path.
+    language: ?languages.Language = null,
+    label: []const u8 = "Code",
+    placeholder: []const u8 = "",
+    readonly: bool = false,
+    line_numbers: bool = true,
+    // Breaks long lines instead of scrolling.
+    wrap: bool = false,
+    // How tall it is at least, in lines.
+    rows: u8 = 8,
+    // A CSS height, past which it scrolls.
+    max_height: []const u8 = "",
+};
+
+pub const Field = @import("code_editor/Field.zig");
+pub const View = @import("code_editor/View.zig");
+pub const Buffer = @import("code_editor/Buffer.zig");
+// Keeps buffers up with a language server. Needs `.lsp = true` in `kit.init`.
+pub const Server = if (@import("kit_options").lsp) @import("code_editor/Server.zig") else struct {};
+pub const Language = core.Language;
+pub const core = @import("code_editor/core.zig");
+pub const dom = @import("code_editor/dom.zig");
+pub const features = @import("code_editor/features.zig");
+pub const highlighter = @import("code_editor/highlighter.zig");
+pub const markdown = @import("code_editor/markdown.zig");
+pub const rows = @import("code_editor/rows.zig");
+
+const is_client = zx.platform.role == .client;
+
+// The editor on the page with this `id`. In the browser only.
+pub fn find(id: []const u8) ?*Field {
+    if (comptime !is_client) return null;
+    return Field.find(id);
+}
+
+pub fn With(comptime config: Config) fn (zx.Allocator, *zx.Hooks, Props) anyerror!zx.Component {
+    return struct {
+        fn CodeEditor(allocator: zx.Allocator, hooks: *zx.Hooks, props: Props) anyerror!zx.Component {
+            const id = if (props.id.len > 0) props.id else props.name;
+            try keep(hooks, id, props, config);
+            const limit = if (props.max_height.len > 0) try allocator.print(";max-height:{s}", .{props.max_height}) else "";
+            return (
+                <div @{allocator} class={css.class("code-editor")} style=`--rows:{props.rows}{limit}`>
+                    <textarea
+                        id={id}
+                        class={css.class("textarea")}
+                        name={props.name}
+                        rows={props.rows}
+                        placeholder={props.placeholder}
+                        aria-label={props.label}
+                        readonly={props.readonly}
+                        spellcheck="false"
+                    >{props.value}</textarea>
+                    <div></div>
+                </div>
+            );
+        }
+    }.CodeEditor;
+}
+
+fn keep(hooks: *zx.Hooks, id: []const u8, props: Props, comptime config: Config) !void {
+    const state = hooks.state(?*Field, null);
+    if (comptime !is_client) return;
+    hooks.onUnmount(Field.sweep);
+    const settings: Field.Settings = .{
+        .path = props.path,
+        .language = if (props.language) |language| @tagName(language) else "",
+        .label = props.label,
+        .placeholder = props.placeholder,
+        .readonly = props.readonly,
+        .line_numbers = props.line_numbers,
+        .wrap = props.wrap,
+    };
+    if (state.value) |field| if (std.mem.eql(u8, field.id, id)) return field.configure(props.value, settings);
+    // Not `set`, which would render again.
+    state.value = try Field.create(id, props.value, settings, config);
+}
+
+test {
+    _ = core;
+    _ = markdown;
+    _ = rows;
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const languages = @import("syntax/languages.zig");

@@ -1,0 +1,215 @@
+// Shows a .patch or .diff file someone chooses, drops or pastes. It is read in the browser and
+// sent nowhere; needs `@client`.
+pub fn PatchOpener(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct {
+    id: []const u8 = "patch",
+    title: []const u8 = "Open a patch",
+    text: []const u8 = "Choose, drop or paste a .patch or .diff file. It stays in this browser.",
+    accept: []const u8 = ".patch,.diff,.txt",
+    max_mb: u32 = 20,
+    view: diff.View = .unified,
+    wrap: bool = true,
+    save_as: []const u8 = "",
+}) !zx.Component {
+    const opened = try openedOf(hooks);
+    const note = if (opened) |o| o.note else "";
+    // The next diff still reads this render's text, after another file replaced it.
+    const patch = try allocator.dupe(u8, if (opened) |o| o.text else "");
+    const name = try allocator.dupe(u8, if (opened) |o| o.name else "");
+    return (
+        <div
+            @{allocator}
+            class={if (patch.len == 0) css.class("diff-drop") else css.class("diff-opener")}
+            ondragover={onDragOver}
+            ondragleave={onDragLeave}
+            ondrop={hooks.bind(onDrop, .{ opened, props.max_mb })}
+            onpaste={hooks.bind(onPaste, .{ opened, props.max_mb })}
+        >
+            {if (note.len > 0) (<Alert kind={.err}>{note}</Alert>)}
+            {if (patch.len == 0) (
+                <Empty title={props.title} text={props.text}>
+                    <FileInput name={props.id} accept={props.accept} label={props.title} onchange={hooks.bind(onChoose, .{ opened, props.max_mb })} />
+                    <Textarea name=`{props.id}-text` label="Paste a patch" placeholder="Or paste it here" oninput={hooks.bind(onType, .{opened})} />
+                </Empty>
+            ) else (
+                <>
+                    <div class={css.class("diff-bar")}>
+                        <p><strong>{name}</strong></p>
+                        <Button size={.sm} onclick={hooks.bind(onClose, .{opened})}>Open another</Button>
+                    </div>
+                    <DiffViewer {patch} id={props.id} view={props.view} wrap={props.wrap} save_as={props.save_as} />
+                </>
+            )}
+        </div>
+    );
+}
+
+const Opened = struct {
+    text: []const u8 = "",
+    name: []const u8 = "",
+    note: []const u8 = "",
+
+    // Takes both.
+    fn show(opened: *Opened, name: []const u8, text: []const u8) void {
+        const found = hasChanges(text);
+        zx.allocator.free(opened.text);
+        zx.allocator.free(opened.name);
+        opened.text = if (found) text else "";
+        opened.name = if (found) name else "";
+        if (!found) {
+            zx.allocator.free(text);
+            zx.allocator.free(name);
+        }
+        opened.note = if (found) "" else "That has no changes in it that can be read. A patch is what `git diff` prints.";
+        zx.client.rerender();
+    }
+
+    fn fail(opened: *Opened, note: []const u8) void {
+        opened.note = note;
+        zx.client.rerender();
+    }
+};
+
+fn hasChanges(text: []const u8) bool {
+    var arena: std.heap.ArenaAllocator = .init(zx.allocator);
+    defer arena.deinit();
+    const patch = Patch.parse(arena.allocator(), text) catch return false;
+    for (patch.commits) |commit| if (commit.files.len > 0) return true;
+    return false;
+}
+
+fn openedOf(hooks: *zx.Hooks) !?*Opened {
+    const state = hooks.state(?*Opened, null);
+    if (comptime zx.platform.role != .client) return null;
+    if (state.value == null) {
+        const opened = try zx.allocator.create(Opened);
+        opened.* = .{};
+        // Not `set`, which would render again.
+        state.value = opened;
+    }
+    return state.value;
+}
+
+fn onChoose(e: *zx.client.Event, opened: ?*Opened, max_mb: u32) void {
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    _ = readFrom(opened orelse return, input, max_mb);
+}
+
+fn onDrop(e: *zx.client.Event, opened: ?*Opened, max_mb: u32) void {
+    e.preventDefault();
+    mark(e, false);
+    const data = nativeOf(e).get(Object, "dataTransfer") catch return;
+    defer data.deinit();
+    readAll(e, opened orelse return, data, max_mb);
+}
+
+fn onPaste(e: *zx.client.Event, opened: ?*Opened, max_mb: u32) void {
+    const data = nativeOf(e).get(Object, "clipboardData") catch return;
+    defer data.deinit();
+    readAll(e, opened orelse return, data, max_mb);
+}
+
+// Typed, or put there in a way that isn't pasting. Shown once it is a patch.
+fn onType(e: *zx.client.Event, opened: ?*Opened) void {
+    const o = opened orelse return;
+    const text = e.value() orelse return;
+    if (!hasChanges(text)) return zx.allocator.free(text);
+    o.show(zx.allocator.dupe(u8, "Pasted patch") catch return, text);
+}
+
+fn onClose(_: *zx.client.Event, opened: ?*Opened) void {
+    const o = opened orelse return;
+    zx.allocator.free(o.text);
+    zx.allocator.free(o.name);
+    o.* = .{};
+    zx.client.rerender();
+}
+
+fn onDragOver(e: *zx.client.Event) void {
+    e.preventDefault();
+    mark(e, true);
+}
+
+fn onDragLeave(e: *zx.client.Event) void {
+    mark(e, false);
+}
+
+fn mark(e: *zx.client.Event, on: bool) void {
+    const box = e.currentTarget() orelse return;
+    defer box.deinit();
+    const classes = box.get(Object, "classList") catch return;
+    defer classes.deinit();
+    classes.call(void, "toggle", .{ js.string("is-over"), on }) catch {};
+}
+
+fn nativeOf(e: *zx.client.Event) Object {
+    return .{ .value = e.native(zx.client.web.Event).h };
+}
+
+// Files, or else text.
+fn readAll(e: *zx.client.Event, opened: *Opened, data: Object, max_mb: u32) void {
+    if (readFrom(opened, data, max_mb)) return e.preventDefault();
+    const text = data.callAlloc(js.String, zx.allocator, "getData", .{js.string("text/plain")}) catch return;
+    if (text.len == 0) return zx.allocator.free(text);
+    e.preventDefault();
+    opened.show(zx.allocator.dupe(u8, "Pasted patch") catch return, text);
+}
+
+fn readFrom(opened: *Opened, source: Object, max_mb: u32) bool {
+    const files = source.get(Object, "files") catch return false;
+    defer files.deinit();
+    if (files.value.len() == 0) return false;
+    const file: Object = .{ .value = files.value.at(0) };
+    defer file.deinit();
+    Reading.start(opened, file, max_mb) catch opened.fail("The file couldn't be read.");
+    return true;
+}
+
+const Reading = struct {
+    opened: *Opened,
+    reader: zx.client.web.FileReader,
+    name: []const u8,
+    callback: js.Callback,
+
+    fn start(opened: *Opened, file: Object, max_mb: u32) !void {
+        if (try file.get(f64, "size") > @as(f64, @floatFromInt(max_mb)) * 1_000_000) return opened.fail("The file is too large to open here.");
+        const name = try file.getAlloc(js.String, zx.allocator, "name");
+        errdefer zx.allocator.free(name);
+        const reading = try zx.allocator.create(Reading);
+        reading.* = .{ .opened = opened, .reader = .new(), .name = name, .callback = .bind(reading, onEnd, .{}) };
+        const reader: Object = .{ .value = reading.reader.h };
+        errdefer reading.end();
+        try reader.set("onloadend", reading.callback);
+        try reader.call(void, "readAsText", .{file});
+    }
+
+    fn onEnd(reading: *Reading, _: []const js.Value) void {
+        defer reading.end();
+        const reader: Object = .{ .value = reading.reader.h };
+        const text = reader.getAlloc(js.String, zx.allocator, "result") catch {
+            zx.allocator.free(reading.name);
+            return reading.opened.fail("The file couldn't be read.");
+        };
+        reading.opened.show(reading.name, text);
+    }
+
+    fn end(reading: *Reading) void {
+        reading.callback.release();
+        reading.reader.deinit();
+        zx.allocator.destroy(reading);
+    }
+};
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const diff = @import("../diff.zx");
+const Patch = @import("Patch.zig");
+const DiffViewer = diff.DiffViewer;
+const Alert = @import("../alert.zx").Alert;
+const Button = @import("../button.zx").Button;
+const Empty = @import("../page.zx").Empty;
+const FileInput = @import("../input.zx").FileInput;
+const Textarea = @import("../input.zx").Textarea;
+const js = zx.client.js;
+const Object = js.Object;

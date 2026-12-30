@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} style="width:100%">
+            <kit.Separator />
+            <kit.Separator label="or" />
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "A line between two things, with an optional word.",
+    .group = .display,
+    .parts = .{.{ "Separator", kit.Separator, .{ .props = .{ .label = "or" } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

@@ -17,6 +17,24 @@ pub fn Avatar(allocator: zx.Allocator, props: struct {
     );
 }
 
+pub const Person = struct { name: []const u8, src: []const u8 = "" };
+
+pub fn AvatarGroup(allocator: zx.Allocator, props: struct {
+    people: []const Person,
+    max: usize = 4,
+    size: Size = .sm,
+    label: []const u8 = "People",
+}) zx.Component {
+    const shown = props.people[0..@min(props.people.len, props.max)];
+    const more = props.people.len - shown.len;
+    return (
+        <span @{allocator} class={css.class("avatar-group")} role="group" aria-label={props.label}>
+            {for (shown) |person| (<span title={person.name}><Avatar name={person.name} src={person.src} size={props.size} /></span>)}
+            {if (more > 0) (<span class=`{css.class("avatar")} is-{@tagName(props.size)} is-more`>+{more}</span>)}
+        </span>
+    );
+}
+
 const std = @import("std");
 const zx = @import("zx");
 const css = @import("css.zig");

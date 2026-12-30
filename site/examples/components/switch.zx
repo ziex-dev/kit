@@ -10,7 +10,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "Turns one setting on or off.",
     .group = .forms,
-    .parts = .{.{ "Switch", kit.Switch }},
+    .parts = .{.{ "Switch", kit.Switch, .{ .props = .{ .name = "try-switch", .label = "Email me when a build fails", .checked = true } } }},
 };
 
 const zx = @import("zx");

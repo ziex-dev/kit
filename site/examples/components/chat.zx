@@ -1,0 +1,31 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <Assistant
+            @allocator={page.arena}
+            @client
+            id="example-chat"
+            url="/demo/chat"
+            {suggestions}
+            accept=".txt,.md,.csv"
+            hint="A scripted demo. No model reads this."
+        />
+    );
+}
+
+pub const Assistant = kit.Chat;
+
+const suggestions: []const []const u8 = &.{ "Show me some code", "Compare the plans", "Plan a launch" };
+
+pub const meta = .{
+    .summary = "A conversation with an AI model, whose replies stream in.",
+    .group = .chat,
+    .parts = .{
+        .{ "Chat", kit.Chat, .{ .props = .{ .id = "try-chat", .url = "/demo/chat", .suggestions = suggestions } } },
+        .{ "chat.Message", kit.chat.Message },
+        .{ "chat.Source", kit.chat.Source },
+        .{ "chat.File", kit.chat.File },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

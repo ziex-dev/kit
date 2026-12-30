@@ -11,7 +11,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A message with an icon and a color.",
     .group = .display,
-    .parts = .{ .{ "Alert", kit.Alert }, .{ "FlashAlert", kit.FlashAlert }, .{ "ReplyAlert", kit.ReplyAlert } },
+    .parts = .{ .{ "Alert", kit.Alert, .{ .props = .{ .kind = .ok }, .children = "Your changes are live." } }, .{ "FlashAlert", kit.FlashAlert }, .{ "ReplyAlert", kit.ReplyAlert } },
 };
 
 const zx = @import("zx");

@@ -9,7 +9,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "Shown when a list has nothing in it.",
     .group = .data,
-    .parts = .{.{ "Empty", kit.Empty }},
+    .parts = .{.{ "Empty", kit.Empty, .{ .props = .{ .title = "No projects yet", .text = "Create one to get started." } } }},
 };
 
 const zx = @import("zx");

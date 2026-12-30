@@ -1,0 +1,86 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Code editor
+
+`kit.CodeEditor` edits code. [Try it](/docs/components/code-editor).
+
+<Code file={comptime code.decls("guides/code_editor.zx", &.{ "Page", "SourceEditor" })} />
+
+It is a field like any other: the form sends the code under `name`. Before the script has loaded, or without one, it is a textarea.
+
+It has many cursors, undo, search and replace with regular expressions, folding, and indentation and brackets for each language. F1 lists every command and its key.
+
+## Show code
+
+With `readonly` it is a viewer, with the same search and folding. For short pieces of code, [CodeBlock](/docs/components/code-block) needs no script of its own.
+
+<Code file={comptime code.decls("guides/code_editor.zx", &.{"Viewer"})} />
+
+## Hear of changes
+
+<Code file={comptime code.decls("guides/code_editor.zx", &.{ "LiveEditor", "onChange" })} />
+
+`kit.code_editor.find(id)` returns the editor on the page, also to other code in the browser.
+
+## Colors
+
+The languages are the ones of [Code](/docs/code), each fetched when an editor first needs it. Others get simpler colors. Colors follow the theme, and `--syntax-*` and `--zxe-*` change them.
+
+Long files are colored faster off the page's main thread. Put this in a `worker.zig` of your app:
+
+```zig
+const highlighter = @import("kit").code_editor.highlighter;
+
+pub const highlight = highlighter.highlight;
+pub const close = highlighter.close;
+```
+
+Then color through it:
+
+```zig
+pub const SourceEditor = kit.code_editor.With(.{
+    .highlighter = kit.code_editor.highlighter.through(zx.worker(@import("worker.zig"))),
+});
+```
+
+## Language servers
+
+Set `.lsp = true` in `kit.init`. `kit.code_editor.Server` then keeps buffers up with a language server, and gives completion, hovers, problems, definitions, renames and formatting:
+
+```zig
+const server = try kit.code_editor.Server.create(.{ .send = send, .root_uri = "file:///project" });
+try server.start();
+try server.attach(buffer, "zig");
+// For each message from the server:
+server.receive(message);
+```
+
+`send` gets each message for the server. It must not wait, so send from a timer. `kit.lsp.Client` is the same without an editor.
+
+A server that runs in the browser can answer calls instead. Give `call` in place of `send`: it may wait, gets one message at a time, and returns what the server says to it. When it fails, the server is started again:
+
+```zig
+const servers = zx.worker(@import("servers/worker.zig"));
+
+const server = try kit.code_editor.Server.create(.{ .call = call, .root_uri = "file:///project" });
+
+fn call(arena: std.mem.Allocator, message: []const u8) anyerror![]const []const u8 {
+    return servers.send(arena, message);
+}
+```
+
+`kit.lsp.Program` runs such a server in that worker, from a WebAssembly module compiled for WASI. `kit.wasi` gives it files in memory. A program in a worker can't wait for its input, so it has to take messages through the functions that `Program` lists, as the build of ZLS in Ziex does.
+
+## Several files
+
+`CodeEditor` is one `View` with one `Buffer`. An app with tabs can use them itself. A buffer keeps its text, undo history, folds and place while another one is shown:
+
+```zig
+const view = try kit.code_editor.View.mount(host, .{ .highlighter = kit.code_editor.highlighter.on_page });
+const buffer = try kit.code_editor.Buffer.create("file:///main.zig", text, .of("main.zig"), .{});
+view.show(buffer);
+```

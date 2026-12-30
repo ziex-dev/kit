@@ -1,0 +1,24 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <form @allocator={page.arena} method="post">
+            <SourceEditor @client name="source" path="src/main.zig" value="const answer = 42;" />
+            <button class="btn btn-primary">Save</button>
+        </form>
+    );
+}
+
+pub const SourceEditor = kit.CodeEditor;
+
+pub fn Viewer(page: zx.Page) zx.Component {
+    return (<SourceEditor @allocator={page.arena} @client name="answer" language={.json} readonly={true} line_numbers={false} rows={1} value="[1, 2]" />);
+}
+
+pub const LiveEditor = kit.code_editor.With(.{ .onchange = onChange });
+
+fn onChange(field: *kit.code_editor.Field) void {
+    std.log.info("{d} bytes", .{field.text().len});
+}
+
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");

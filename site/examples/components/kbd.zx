@@ -1,0 +1,12 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<kit.Kbd @allocator={page.arena} keys={&.{ "⌘", "K" }} />);
+}
+
+pub const meta = .{
+    .summary = "The keys of a shortcut.",
+    .group = .display,
+    .parts = .{.{ "Kbd", kit.Kbd, .{ .props = .{ .keys = &.{ "⌘", "K" } } } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

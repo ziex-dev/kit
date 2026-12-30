@@ -1,0 +1,23 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (<SignUp @allocator={page.arena} @client />);
+}
+
+pub fn SignUp(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const reply = hooks.state(kit.Reply, .{});
+    const action = hooks.action(onSubmit, .{reply}, .{});
+    return (<kit.auth.SignUpForm @{allocator} {action} reply={reply.get()} sign_in_href="/login" />);
+}
+
+pub fn onSubmit(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
+    kit.Reply.ok(ctx, reply, "This is where you would create the account.");
+}
+
+pub const meta = .{
+    .live = true,
+    .summary = "Name, email and a new password.",
+    .group = .sign_in,
+    .parts = .{.{ "auth.SignUpForm", kit.auth.SignUpForm }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

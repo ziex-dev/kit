@@ -12,7 +12,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A small panel next to the button that opens it.",
     .group = .overlays,
-    .parts = .{.{ "Popover", kit.Popover }},
+    .parts = .{.{ "Popover", kit.Popover, .{ .props = .{ .id = "try-popover", .label = "Share" }, .children = "Anyone with the link can view it.", .opens = .toggles } }},
 };
 
 const zx = @import("zx");

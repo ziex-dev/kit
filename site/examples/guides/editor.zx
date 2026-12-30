@@ -1,0 +1,36 @@
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <form @{page.arena} method="post">
+            <PostEditor @client name="body" label="Post" upload="/api/pictures" />
+            <kit.Button type={.submit} variant={.primary}>Publish</kit.Button>
+        </form>
+    );
+}
+
+pub const PostEditor = kit.Editor;
+
+pub const CommentEditor = kit.editor.With(.{ .onchange = onChange });
+
+fn onChange(editor: *kit.editor.Surface) void {
+    if (comptime zx.platform.role != .client) return;
+    draft.save(editor.markdown());
+}
+
+pub fn Comment(page: zx.Page) zx.Component {
+    return (<CommentEditor @allocator={page.arena} @client name="comment" toolbar={false} rows={3} tools={few} />);
+}
+
+const few: kit.editor.Tools = .{ .headings = false, .image = false, .callout = false };
+
+pub fn clear() void {
+    if (comptime zx.platform.role != .client) return;
+    const editor = kit.editor.find("comment") orelse return;
+    editor.setMarkdown("") catch {};
+}
+
+const draft = struct {
+    fn save(_: []const u8) void {}
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

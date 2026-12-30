@@ -1,0 +1,22 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <kit.Confirmation @allocator={page.arena} title="Refund the delivery fee?" description="$4.90 goes back for order 1042." url="#" id="call_1" approve="Refund">
+            <kit.CodeBlock code={call} language={.json} size={.sm} />
+        </kit.Confirmation>
+    );
+}
+
+const call =
+    \\{ "order": 1042, "amount": 490 }
+;
+
+pub const meta = .{
+    .summary = "Asks before a tool runs, as a form or with handlers.",
+    .group = .agents,
+    .parts = .{
+        .{ "Confirmation", kit.Confirmation, .{ .props = .{ .title = "Refund the delivery fee?", .description = "$4.90 goes back for order 1042.", .url = "#", .danger = false } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

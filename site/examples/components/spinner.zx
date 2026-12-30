@@ -2,13 +2,14 @@ pub fn Example(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
             <kit.Spinner />
+            <kit.Spinner percent={64} label="Uploading" />
             <kit.Button disabled={true}><kit.Spinner label="Saving" />Saving…</kit.Button>
         </fragment>
     );
 }
 
 pub const meta = .{
-    .summary = "Shows that something is loading.",
+    .summary = "Shows that something is loading, and how much of it is there.",
     .group = .display,
     .parts = .{.{ "Spinner", kit.Spinner }},
 };

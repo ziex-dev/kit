@@ -1,0 +1,84 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Code
+
+[CodeBlock](/docs/components/code-block) shows code, and `Syntax` colors it. The code is on the page from the start, and the colors come once its language has loaded.
+
+## Color code
+
+Put `Syntax` once in the root layout, as an island:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"Layout", "Syntax"})} />
+
+Every code block with a language then gets its colors, also the ones in [Markdown](/docs/components/markdown):
+
+<Code file={comptime code.decls("guides/code.zx", &.{"Query"})} />
+
+A language is fetched when its first code comes near the screen. Colors need the CSS Custom Highlight API, and browsers without it show plain code.
+
+## Copy button
+
+The copy button works in an island. On a page, make the block one:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"CodeBlock", "Install"})} />
+
+## Choose the languages
+
+Set the languages your app shows in `build.zig`:
+
+```zig
+const ui = kit.init(b, .{
+    .languages = &.{ .zig, .json, .bash },
+});
+```
+
+They become the values of `kit.Language`, so `language={.ruby}` doesn't compile here. Only the languages in the list are downloaded and built. The first build of one takes some seconds, and later builds reuse it.
+
+There are bash, c, cpp, csharp, css, diff, go, html, java, javascript, json, lua, make, php, python, ruby, rust, sql, toml, tsx, typescript, yaml, and zig. `kit.Language.common` has the usual ones, and `kit.Language.all` every one. Most are 60 to 230 KB in the browser, and sql is 970 KB. The [code editor](/docs/code-editor) uses the same files.
+
+## Languages known at run time
+
+`kit.findLanguage` finds one by any of its names, such as a file's extension. It returns null for a language that isn't in the list, whose code stays plain:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"FileView"})} />
+
+[Markdown](/docs/components/markdown), [diffs](/docs/diffs) and the code editor do this themselves.
+
+## Add your own language
+
+Any [tree-sitter](https://tree-sitter.github.io) grammar works. Fetch it with `zig fetch --save=elixir <url>`, and the build compiles it with its queries:
+
+```zig
+const elixir = b.dependency("elixir", .{});
+const ui = kit.init(b, .{
+    .languages = &.{ .json, .{
+        .name = "elixir",
+        .aliases = &.{"ex"},
+        .grammar = .{
+            .src = elixir.path("src"),
+            .scanner = true,
+            .highlights = &.{elixir.path("queries/highlights.scm")},
+        },
+    } },
+});
+```
+
+`src` has the grammar's `parser.c`, and `scanner` is for one that also has a `scanner.c`. With `.injections`, code in other languages inside it gets its colors in the code editor. To use a file you built yourself, set `.wasm` instead of `.grammar`.
+
+ZX is such a language: its grammar is in [Ziex](https://github.com/ziex-dev/ziex/tree/main/pkg/tree-sitter-zx), not in the kit.
+
+## Change the colors
+
+The colors are CSS variables: `--syntax-comment`, `keyword`, `string`, `number`, `constant`, `type`, `function`, `property`, `tag`, `attribute`, `punctuation`, `inserted` and `deleted`. Set them on `:root`, or in a class on the block:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"paper"})} />
+
+## Color your own elements
+
+`Syntax` colors any element with `data-syntax`. If parts of it have `data-line`, each is one line. With `data-side` too, old and new lines are read as two texts, so neither breaks the other's colors:
+
+<Code file={comptime code.decls("guides/code.zx", &.{"Diff"})} />

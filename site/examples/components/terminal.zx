@@ -1,0 +1,19 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (<kit.Terminal @allocator={page.arena} command="zig build test" output={output} note="2.1s" open={true} />);
+}
+
+const output = "\x1b[1mtest\x1b[0m cart.adds up \x1b[32mOK\x1b[0m\n" ++
+    "\x1b[1mtest\x1b[0m cart.takes a code \x1b[32mOK\x1b[0m\n" ++
+    "\x1b[1mtest\x1b[0m cart.code ran out \x1b[33mSKIP\x1b[0m\n" ++
+    "\x1b[2m2 passed, 1 skipped\x1b[0m";
+
+pub const meta = .{
+    .summary = "A command and what it printed, in its own colors.",
+    .group = .agents,
+    .parts = .{
+        .{ "Terminal", kit.Terminal, .{ .props = .{ .command = "zig build test", .output = "\x1b[32m2 passed\x1b[0m, \x1b[33m1 skipped\x1b[0m", .open = true } } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

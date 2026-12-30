@@ -9,7 +9,7 @@ pub fn Example(page: zx.Page) zx.Component {
 pub const meta = .{
     .summary = "A label and a hint around an input.",
     .group = .forms,
-    .parts = .{.{ "Field", kit.Field }},
+    .parts = .{.{ "Field", kit.Field, .{ .props = .{ .label = "Email", .hint = "We only use it to sign you in." }, .children = (<input class="input" type="email" name="email" placeholder="you@example.com" />) } }},
 };
 
 const zx = @import("zx");

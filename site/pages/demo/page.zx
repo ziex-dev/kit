@@ -26,4 +26,4 @@ const people: []const []const u8 = &.{ "Ada Lovelace", "Grace Hopper", "Alan Tur
 
 const zx = @import("zx");
 const kit = @import("kit");
-const css = zx.css(@import("../../style.zig"));
+const css = zx.style.css(@import("../../style.zig"));

@@ -1,0 +1,17 @@
+pub fn Example(page: zx.Page) zx.Component {
+    return (
+        <div @allocator={page.arena} class="form">
+            <kit.InputGroup before={(<>https://</>)}><kit.Input name="site" label="Site" placeholder="example.com" /></kit.InputGroup>
+            <kit.InputGroup before={(<kit.Icon name={.search} />)} after={(<kit.Button size={.sm}>Search</kit.Button>)}><kit.Input type={.search} name="q" label="Search" /></kit.InputGroup>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "An input joined to text, an icon or a button.",
+    .group = .forms,
+    .parts = .{.{ "InputGroup", kit.InputGroup, .{ .props = .{ .before = "https://" }, .children = (<input class="input" name="site" placeholder="example.com" />) } }},
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

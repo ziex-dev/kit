@@ -1,0 +1,25 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <kit.Subagent
+            @allocator={page.arena}
+            name="Research"
+            task="Find out what we promise about late parcels."
+            result="Parcels that take **more than 5 days** get their delivery fee back."
+            note="8s"
+            open={true}
+        >
+            <kit.Tool name="search_help" input="late parcel" input_language={null} output="Delivery and returns" />
+        </kit.Subagent>
+    );
+}
+
+pub const meta = .{
+    .summary = "What an agent handed to another one: the task, its steps and the answer.",
+    .group = .agents,
+    .parts = .{
+        .{ "Subagent", kit.Subagent, .{ .props = .{ .name = "Research", .task = "Find out what we promise about late parcels.", .result = "The fee goes back after **5 days**.", .open = true }, .children = "Read Delivery and returns." } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

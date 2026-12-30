@@ -11,7 +11,7 @@ const plans: []const kit.Option = &.{
 pub const meta = .{
     .summary = "One choice out of a few.",
     .group = .forms,
-    .parts = .{.{ "RadioGroup", kit.RadioGroup }},
+    .parts = .{.{ "RadioGroup", kit.RadioGroup, .{ .props = .{ .label = "Plan", .name = "try-plan", .value = "pro", .options = plans } } }},
 };
 
 const zx = @import("zx");

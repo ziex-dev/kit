@@ -1,0 +1,47 @@
+---
+const zx = @import("zx");
+const code = @import("../../../code.zx");
+const Code = code.Code;
+---
+
+# Files
+
+`kit.FileExplorer` browses files by folder, with a tree, search, sorting and a grid. Try [the demo](/demo/files). `kit.FileTree` is [the tree on its own](/docs/components/file-tree).
+
+## Show your files
+
+Give each file its path. The folders come from the paths, and a path that ends with `/` is an empty folder:
+
+<Code file={comptime code.decls("guides/files.zx", &.{ "FilesPage", "files" })} />
+
+The files can come from a disk, a bucket or a repository. Sizes and times of folders are added up from what is in them. Leave out `now` to hide the times.
+
+What is open, the search, the order and the view are in the address (`path`, `find`, `sort` and `view`). So a folder can be shared, the back button works, and nothing needs a script.
+
+`kit.files.opened` gives you the open path. Check it against your own list, as `File.find` does, before you read a file with it: anyone can write another path in the address.
+
+## Actions
+
+`actions` goes next to the search field, for something like an upload button. `menu` adds one to the end of each row:
+
+<Code file={comptime code.decls("guides/files.zx", &.{"RowMenu"})} />
+
+## Pick a file
+
+Without `href` or `address`, a tree tells you which file was picked:
+
+<Code file={comptime code.decls("guides/files.zx", &.{ "Picker", "onPick" })} />
+
+## Thousands of files
+
+A tree puts all of its files on the page, also those in closed folders. With `opened`, the page only gets the folders in it, and your handler opens and closes them:
+
+<Code file={comptime code.decls("guides/files.zx", &.{ "Tree", "LargeTree", "onToggle" })} />
+
+## Describe files
+
+`note` is shown next to the name of a file or folder, and `icon` replaces the icons:
+
+<Code file={comptime code.decls("guides/files.zx", &.{ "Project", "project", "projectIcon" })} />
+
+`change`, `added` and `removed` show what happened to a file, as in [diffs](/docs/diffs).

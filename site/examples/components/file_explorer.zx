@@ -1,0 +1,31 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    const path = try kit.files.opened(page.arena, page.request.search);
+    return (
+        <kit.FileExplorer @allocator={page.arena} {files} pathname={page.request.pathname} search={page.request.search} title="shop" now={1_798_400_000} height="380px">
+            <kit.Empty title={path} text="Show the open file here." />
+        </kit.FileExplorer>
+    );
+}
+
+const files: []const kit.files.File = &.{
+    .{ .path = "assets/logo.svg", .size = 1_840, .at = 1_790_000_000 },
+    .{ .path = "src/cart/Discount.zig", .size = 3_120, .at = 1_798_390_000, .change = .added },
+    .{ .path = "src/cart/form.zx", .size = 5_410, .at = 1_798_396_000, .change = .changed },
+    .{ .path = "src/main.zig", .size = 980, .at = 1_797_000_000 },
+    .{ .path = "build.zig", .size = 2_200, .at = 1_796_000_000 },
+    .{ .path = "README.md", .size = 760, .at = 1_795_000_000 },
+};
+
+pub const meta = .{
+    .summary = "Browse files by folder, with a tree, search, sorting and a grid.",
+    .group = .data,
+    .live = true,
+    .parts = .{
+        .{ "FileExplorer", kit.FileExplorer },
+        .{ "files.File", kit.files.File },
+        .{ "files.Node", kit.files.Node },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

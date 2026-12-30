@@ -14,7 +14,8 @@ pub fn ago(arena: Allocator, io: std.Io, timestamp_s: i64) []const u8 {
     return elapsed(arena, std.Io.Timestamp.now(io, .real).toSeconds() - timestamp_s);
 }
 
-fn elapsed(arena: Allocator, seconds: i64) []const u8 {
+// The same from how many seconds ago it was.
+pub fn elapsed(arena: Allocator, seconds: i64) []const u8 {
     const minute = std.time.s_per_min;
     const hour = std.time.s_per_hour;
     const day = std.time.s_per_day;
@@ -31,6 +32,24 @@ fn elapsed(arena: Allocator, seconds: i64) []const u8 {
     return arena.print("{d}{s} ago", .{ amount, unit }) catch "";
 }
 
+pub fn bytes(arena: Allocator, n: u64) []const u8 {
+    if (n < 1000) return arena.print("{d} B", .{n}) catch "";
+    const units = [_][]const u8{ "kB", "MB", "GB", "TB" };
+    var value = @as(f64, @floatFromInt(n)) / 1000;
+    var unit: usize = 0;
+    // From 999.95 it would read "1000.0".
+    while (value >= 999.95 and unit + 1 < units.len) : (unit += 1) value /= 1000;
+    return arena.print("{d:.1} {s}", .{ value, units[unit] }) catch "";
+}
+
+test bytes {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("999 B", bytes(arena.allocator(), 999));
+    try std.testing.expectEqualStrings("1.5 kB", bytes(arena.allocator(), 1_500));
+    try std.testing.expectEqualStrings("1.0 MB", bytes(arena.allocator(), 999_999));
+}
+
 pub fn duration(arena: Allocator, seconds: i64) []const u8 {
     const total = @max(seconds, 0);
     if (total < std.time.s_per_min) return arena.print("{d}s", .{total}) catch "";
@@ -39,12 +58,18 @@ pub fn duration(arena: Allocator, seconds: i64) []const u8 {
 
 pub fn initials(arena: Allocator, name: []const u8) []const u8 {
     var words = std.mem.tokenizeScalar(u8, name, ' ');
-    const first = words.next() orelse return "?";
+    const first = letterOf(words.next() orelse return "?") orelse return "?";
     var last: []const u8 = "";
-    while (words.next()) |word| last = word;
-    const out = arena.dupe(u8, &.{ first[0], if (last.len > 0) last[0] else 0 }) catch return "?";
+    while (words.next()) |word| last = letterOf(word) orelse last;
+    const out = std.mem.concat(arena, u8, &.{ first, last }) catch return "?";
     for (out) |*c| c.* = std.ascii.toUpper(c.*);
-    return out[0..if (last.len > 0) 2 else 1];
+    return out;
+}
+
+// The bytes of its first character, which may be of any script.
+fn letterOf(word: []const u8) ?[]const u8 {
+    const len = std.unicode.utf8ByteSequenceLength(word[0]) catch return null;
+    return if (len <= word.len) word[0..len] else null;
 }
 
 pub fn isUnder(path: []const u8, prefix: []const u8) bool {
@@ -72,6 +97,7 @@ test initials {
     try std.testing.expectEqualStrings("AL", initials(arena.allocator(), "Ada King Lovelace"));
     try std.testing.expectEqualStrings("A", initials(arena.allocator(), "ada"));
     try std.testing.expectEqualStrings("?", initials(arena.allocator(), ""));
+    try std.testing.expectEqualStrings("নহ", initials(arena.allocator(), "নুরুল হুদা"));
 }
 
 test isUnder {

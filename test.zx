@@ -1,7 +1,0 @@
-pub const kit = @import("src/kit.zx");
-
-test {
-    _ = kit;
-    _ = @import("site/props.zx");
-    _ = @import("site/snippet.zig");
-}

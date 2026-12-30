@@ -1,0 +1,25 @@
+pub fn Example(page: zx.Page) !zx.Component {
+    return (
+        <div @allocator={page.arena}>
+            <kit.Task title="Found the project files">
+                <kit.Trace title="Listed src/" />
+                <kit.Trace title="Read src/cart.zig" />
+            </kit.Task>
+            <kit.Task title="Fixing the total" state={.running}>
+                <kit.Trace title="Changed src/cart.zig" />
+                <kit.Trace title="Running the tests" state={.running} />
+            </kit.Task>
+        </div>
+    );
+}
+
+pub const meta = .{
+    .summary = "A piece of work and its steps, open until it is done.",
+    .group = .agents,
+    .parts = .{
+        .{ "Task", kit.Task, .{ .props = .{ .title = "Fixing the total", .state = .running }, .children = "Changed src/cart.zig." } },
+    },
+};
+
+const zx = @import("zx");
+const kit = @import("kit");

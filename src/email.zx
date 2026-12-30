@@ -2,7 +2,17 @@ pub const Brand = struct {
     name: []const u8,
     url: []const u8,
     logo: []const u8 = "",
+    // Where people can ask for help, shown in the footer.
+    support: []const u8 = "",
+    // Many countries want a postal address in newsletters.
+    address: []const u8 = "",
+    theme: Theme = .neutral,
 };
+
+pub const templates = @import("email/templates.zx");
+pub const Message = message.Message;
+pub const Block = message.Block;
+pub const Row = message.Row;
 
 pub fn Layout(allocator: zx.Allocator, props: struct {
     brand: Brand,
@@ -82,31 +92,23 @@ pub const Notice = struct {
     footer: []const u8 = "",
     theme: Theme = .neutral,
 
-    pub const Action = struct { label: []const u8, url: []const u8 };
+    pub const Action = message.Link;
 
     pub fn html(notice: Notice, arena: std.mem.Allocator) ![]const u8 {
-        const theme = notice.theme;
-        return render(arena, (
-            <Layout @allocator={arena} brand={notice.brand} title={notice.title} footer={notice.footer} {theme}>
-                <Heading>{notice.title}</Heading>
-                {for (notice.lines) |line| (<Text {theme}>{line}</Text>)}
-                {if (notice.action) |action| (
-                    <>
-                        <Button href={action.url} label={action.label} {theme} />
-                        <Text small={true} {theme}>Or open {action.url}</Text>
-                    </>
-                )}
-            </Layout>
-        ));
+        return (try notice.toMessage(arena)).html(arena);
     }
 
     pub fn text(notice: Notice, arena: std.mem.Allocator) ![]const u8 {
-        var out: std.Io.Writer.Allocating = .init(arena);
-        const w = &out.writer;
-        for (notice.lines) |line| try w.print("{s}\n\n", .{line});
-        if (notice.action) |action| try w.print("{s}: {s}\n\n", .{ action.label, action.url });
-        try w.print("-- \n{s}\n", .{if (notice.footer.len > 0) notice.footer else notice.brand.name});
-        return out.written();
+        return (try notice.toMessage(arena)).text(arena);
+    }
+
+    fn toMessage(notice: Notice, arena: std.mem.Allocator) !Message {
+        var blocks: std.ArrayList(Block) = .empty;
+        for (notice.lines) |line| try blocks.append(arena, .{ .text = line });
+        if (notice.action) |action| try blocks.append(arena, .{ .button = action });
+        var brand = notice.brand;
+        brand.theme = notice.theme;
+        return .{ .brand = brand, .subject = notice.title, .blocks = blocks.items, .reason = notice.footer };
     }
 };
 
@@ -122,6 +124,12 @@ const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial
 const std = @import("std");
 const zx = @import("zx");
 const Theme = @import("Theme.zig");
+const message = @import("email/message.zx");
+
+test {
+    _ = message;
+    _ = templates;
+}
 
 test Notice {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
