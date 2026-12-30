@@ -5,6 +5,7 @@ const std = @import("std");
 const c = @import("c.zig");
 const Grammar = @import("Language.zig");
 const Kind = @import("Kind.zig").Kind;
+const Query = @import("Query.zig");
 
 gpa: std.mem.Allocator,
 grammar: *const Grammar,
@@ -12,6 +13,8 @@ text: std.ArrayList(u8),
 tree: ?*c.Tree = null,
 // The parts in this language, or none if all of it is.
 ranges: []const c.Range = &.{},
+// What the last `pieces` read from the text.
+names: std.ArrayList([:0]const u8) = .empty,
 is_stale: bool = true,
 
 pub const Fold = struct { first: u32, last: u32 };
@@ -28,6 +31,8 @@ pub fn init(gpa: std.mem.Allocator, grammar: *const Grammar, source: []const u8)
 pub fn deinit(document: *Document) void {
     if (document.tree) |tree| c.ts_tree_delete(tree);
     document.gpa.free(document.ranges);
+    document.clearNames();
+    document.names.deinit(document.gpa);
     document.text.deinit(document.gpa);
 }
 
@@ -147,16 +152,37 @@ fn prefixes(document: *const Document, start: u32, end: u32) Prefixes {
     return .{ .document = document, .at = start, .end = end };
 }
 
+fn clearNames(document: *Document) void {
+    for (document.names.items) |name| document.gpa.free(name);
+    document.names.clearRetainingCapacity();
+}
+
+fn languageOf(document: *Document, query: *const Query, match: c.Match) ![]const u8 {
+    const fixed = query.rules[match.pattern_index].language;
+    if (fixed.len > 0) return fixed;
+    for (match.all()) |capture| {
+        if (capture.index != query.language) continue;
+        try document.names.ensureUnusedCapacity(document.gpa, 1);
+        const name = try document.gpa.dupeSentinel(u8, Query.textOf(capture.node, document.text.items), 0);
+        document.names.appendAssumeCapacity(name);
+        return name;
+    }
+    return "";
+}
+
+// The languages' names are good until the next call.
 pub fn pieces(document: *Document, gpa: std.mem.Allocator, out: *std.ArrayList(Piece)) !void {
     const tree = try document.parse();
     const query = &(document.grammar.injections orelse return);
     const cursor = document.grammar.cursor;
     if (!c.ts_query_cursor_set_byte_range(cursor, 0, std.math.maxInt(u32))) return error.InvalidRange;
     c.ts_query_cursor_exec(cursor, query.raw, c.ts_tree_root_node(tree));
+    document.clearNames();
     var match: c.Match = undefined;
     while (c.ts_query_cursor_next_match(cursor, &match)) {
-        const language = query.rules[match.pattern_index].language;
-        if (language.len == 0 or !query.accepts(match, document.text.items)) continue;
+        if (!query.accepts(match, document.text.items)) continue;
+        const language = try document.languageOf(query, match);
+        if (language.len == 0) continue;
         for (match.all()) |capture| {
             if (capture.index == query.content) try document.addPiece(gpa, capture.node, language, out);
         }

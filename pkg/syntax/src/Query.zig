@@ -11,6 +11,8 @@ raw: *const c.Query,
 styles: []const Style,
 rules: []const Rule,
 content: ?u32,
+// The capture whose text names the language, as after a code fence.
+language: ?u32,
 
 pub const Style = union(enum) {
     paint: Kind,
@@ -32,16 +34,18 @@ pub const Rule = struct {
 
 pub fn init(arena: std.mem.Allocator, raw: *const c.Query) !Query {
     var content: ?u32 = null;
+    var language: ?u32 = null;
     const styles = try arena.alloc(Style, c.ts_query_capture_count(raw));
     for (styles, 0..) |*style, i| {
         var len: u32 = 0;
         const name = c.ts_query_capture_name_for_id(raw, @intCast(i), &len)[0..len];
         if (std.mem.eql(u8, name, "injection.content")) content = @intCast(i);
+        if (std.mem.eql(u8, name, "injection.language")) language = @intCast(i);
         style.* = .of(name);
     }
     const rules = try arena.alloc(Rule, c.ts_query_pattern_count(raw));
     for (rules, 0..) |*rule, i| rule.* = try ruleOf(arena, raw, @intCast(i));
-    return .{ .raw = raw, .styles = styles, .rules = rules, .content = content };
+    return .{ .raw = raw, .styles = styles, .rules = rules, .content = content, .language = language };
 }
 
 fn ruleOf(arena: std.mem.Allocator, raw: *const c.Query, pattern: u32) !Rule {
@@ -122,7 +126,7 @@ const Predicate = struct {
     }
 };
 
-fn textOf(node: c.Node, source: []const u8) []const u8 {
+pub fn textOf(node: c.Node, source: []const u8) []const u8 {
     const end = @min(c.ts_node_end_byte(node), source.len);
     return source[@min(c.ts_node_start_byte(node), end)..end];
 }

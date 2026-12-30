@@ -27,6 +27,8 @@ Give its tree-sitter grammar to `kit.init`, and the build does the same with it:
 
 Queries can use `#eq?`, `#match?`, `#any-of?` and their `not-` forms. `#lua-match?` is read as `#match?`, so Lua's `%` classes don't work.
 
+Code in other languages is found by `.injections`, where a pattern names its language with `#set! injection.language` or captures it as `@injection.language`.
+
 A file made another way works too, as `.wasm = b.path("elixir.wasm")`. It may import nothing, can be gzipped, and exports:
 
 - `memory`

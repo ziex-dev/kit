@@ -61,7 +61,7 @@ pub const zig: Language = .{
 pub const zx: Language = .{
     .name = "ZX",
     .id = "zx",
-    .extensions = &.{ ".zx", ".mdzx" },
+    .extensions = &.{".zx"},
     .line_comment = "//",
     .auto_close = &(default_brackets ++ default_quotes),
     .continued = &.{ "///", "//!", "\\\\" },
@@ -79,6 +79,8 @@ pub const typescript = javascript.as("TypeScript", "typescript", &.{ ".ts", ".mt
 pub const tsx = javascript.as("TSX", "typescriptreact", &.{".tsx"});
 pub const sql: Language = .{ .name = "SQL", .id = "sql", .extensions = &.{".sql"}, .line_comment = "--", .block_comment = .{ .open = "/*", .close = "*/" }, .tab_size = 2 };
 pub const markdown: Language = .{ .name = "Markdown", .id = "markdown", .extensions = &.{ ".md", ".markdown" }, .auto_close = &default_brackets, .block_comment = .{ .open = "<!--", .close = "-->" }, .lexing = .markdown };
+
+pub const mdzx: Language = .{ .name = "MDZX", .id = "mdzx", .extensions = &.{".mdzx"}, .auto_close = &default_brackets, .tags = true, .lexing = .markdown };
 
 // Families, close enough to share what is known of them.
 pub const c_like: Language = .{
@@ -150,7 +152,7 @@ fn words(comptime list: []const u8) [std.mem.countScalar(u8, list, ' ') + 1][]co
     return out;
 }
 
-pub const known = [_]*const Language{ &zig, &zx, &html, &css, &json, &javascript, &typescript, &tsx, &sql, &markdown, &c_like, &c, &cpp, &csharp, &go, &java, &php, &rust, &script, &bash, &make, &python, &ruby, &lua, &yaml, &toml, &ini, &scss, &diff, &plain };
+pub const known = [_]*const Language{ &zig, &zx, &html, &css, &json, &javascript, &typescript, &tsx, &sql, &markdown, &mdzx, &c_like, &c, &cpp, &csharp, &go, &java, &php, &rust, &script, &bash, &make, &python, &ruby, &lua, &yaml, &toml, &ini, &scss, &diff, &plain };
 
 pub fn of(path: []const u8) *const Language {
     for (known) |l| for (l.extensions) |e| if (std.ascii.endsWithIgnoreCase(path, e)) return l;
@@ -206,6 +208,7 @@ pub fn openedTag(before: []const u8) ?[]const u8 {
 
 test "language > by file name" {
     try std.testing.expectEqualStrings("ZX", of("pages/page.zx").name);
+    try std.testing.expectEqualStrings("MDZX", of("pages/page.mdzx").name);
     try std.testing.expectEqualStrings("Zig", of("build.zig.zon").name);
     try std.testing.expectEqualStrings("Text", of("LICENSE").name);
 }

@@ -43,7 +43,7 @@ Then color through it:
 
 ```zig
 pub const SourceEditor = kit.code_editor.With(.{
-    .highlighter = kit.code_editor.highlighter.through(zx.worker(@import("worker.zig"))),
+    .highlighter = kit.code_editor.highlighter.through(zx.client.Worker.of(@import("worker.zig"))),
 });
 ```
 
@@ -64,7 +64,7 @@ server.receive(message);
 A server that runs in the browser can answer calls instead. Give `call` in place of `send`: it may wait, gets one message at a time, and returns what the server says to it. When it fails, the server is started again:
 
 ```zig
-const servers = zx.worker(@import("servers/worker.zig"));
+const servers = zx.client.Worker.of(@import("servers/worker.zig"));
 
 const server = try kit.code_editor.Server.create(.{ .call = call, .root_uri = "file:///project" });
 

@@ -26,6 +26,11 @@ pub const Kind = enum(u8) {
     string_prefix,
     variable,
     @"error",
+    @"enum",
+    heading,
+    link,
+    strong,
+    emphasis,
 
     // Null for a capture that colors nothing. `keyword.import` is a `keyword` unless it's listed itself.
     pub fn of(capture: []const u8) ?Kind {
@@ -44,7 +49,10 @@ pub const Kind = enum(u8) {
             .label => .attribute,
             .module => .type,
             .string_prefix => .string,
-            .parameter, .variable, .@"error" => .plain,
+            .@"enum" => .type,
+            .heading => .keyword,
+            .link => .string,
+            .parameter, .variable, .@"error", .strong, .emphasis => .plain,
             else => kind,
         };
     }
@@ -100,6 +108,18 @@ pub const Kind = enum(u8) {
         .{ "charset", .keyword },
         .{ "variable", .variable },
         .{ "parameter", .parameter },
+        .{ "markup.heading", .heading },
+        .{ "markup.link", .link },
+        .{ "markup.link.label", .plain },
+        .{ "markup.bold", .strong },
+        .{ "markup.strong", .strong },
+        .{ "markup.italic", .emphasis },
+        .{ "markup.raw", .string },
+        // Its own language colors it.
+        .{ "markup.raw.block", .plain },
+        .{ "markup.list", .operator },
+        .{ "markup.quote", .operator },
+        .{ "markup", .plain },
         .{ "embedded", .plain },
         .{ "none", .plain },
     };

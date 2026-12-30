@@ -13,9 +13,15 @@ var grammars: Grammars = .{};
 var service: ?Service = null;
 
 // Also a worker's own functions, for `through`.
-pub fn highlight(arena: std.mem.Allocator, request: Request) !Response {
+pub fn highlight(arena: std.mem.Allocator, request: Request) error{ NoGrammar, HighlightFailed }!Response {
     if (service == null) service = .init(zx.allocator, &grammars);
-    return service.?.highlight(arena, request);
+    return service.?.highlight(arena, request) catch |err| switch (err) {
+        error.NoGrammar => error.NoGrammar,
+        else => {
+            std.log.warn("highlight: {t}", .{err});
+            return error.HighlightFailed;
+        },
+    };
 }
 
 pub fn close(id: u32) void {
@@ -28,7 +34,7 @@ fn closeHere(id: u32) anyerror!void {
     close(id);
 }
 
-// Off the page's main thread. `worker` is `zx.worker(@import("worker.zig"))`, where that file has
+// Off the page's main thread. `worker` is `zx.client.Worker.of(@import("worker.zig"))`, where that file has
 // `highlight` and `close` from here.
 pub fn through(comptime worker: anytype) View.Highlighter {
     return with(worker);
