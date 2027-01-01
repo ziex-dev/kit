@@ -166,7 +166,7 @@ fn log(err: anyerror) void {
     std.log.scoped(.editor).warn("{t}", .{err});
 }
 
-fn wantFrame(s: *Surface) void {
+pub fn wantFrame(s: *Surface) void {
     if (s.frame_wanted) return;
     s.frame_wanted = true;
     _ = web.window().requestAnimationFrame(.bind(s, onFrame, .{ .once = true }));
@@ -511,10 +511,11 @@ fn lookAt(s: *Surface, doc: *const Doc, cause: Cause) !void {
     next.can_redo = s.history.canRedo();
     const has_focus = s.hasFocus() and !s.settings.readonly;
     next.menu = if (has_focus) s.menuFor(doc, cause) else null;
-    next.name_at = if (has_focus) s.nameAt(next.status) else null;
+    // The list of names takes the focus when it opens.
+    if (has_focus or !s.isFocused("names")) next.name_at = if (has_focus) s.nameAt(next.status) else null;
     if (!next.box.isEdit()) {
         // Its buttons can have the focus too.
-        if (has_focus or next.box == .none or !s.isBoxFocused()) next.box = s.boxFor(has_focus, next.status);
+        if (has_focus or next.box == .none or !s.isFocused("box")) next.box = s.boxFor(has_focus, next.status);
         if (next.menu != null) next.box = .none;
     }
     if (next.box != .none and !next.box.isEdit()) next.box_at = s.boxAt(next.box);
@@ -550,8 +551,9 @@ fn hasFocus(s: *Surface) bool {
     return active.isSameNode(s.page.?.root);
 }
 
-fn isBoxFocused(s: *Surface) bool {
-    const focused = s.page.?.frame.querySelector("[data-part=box] :focus") orelse return false;
+/// Whether the focus is in a part around the text.
+fn isFocused(s: *Surface, comptime part: []const u8) bool {
+    const focused = s.page.?.frame.querySelector("[data-part=" ++ part ++ "]:focus-within") orelse return false;
     focused.deinit();
     return true;
 }

@@ -56,6 +56,7 @@ pub fn render(self: Command, allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Comp
                             class={if (i == active) "is-active" else ""}
                             aria-selected={if (i == active) "true" else "false"}
                             href={self.items[match].href}
+                            onclick={onPick}
                         >
                             <span>{self.items[match].label}</span>
                             <small class={css.class("hint")}>{self.items[match].group}</small>
@@ -90,8 +91,24 @@ fn onKey(e: zx.client.Event.Keyboard, s: States, items: []const Item) void {
     switch (key) {
         .ArrowDown => s.active.set((active + 1) % matches.len),
         .ArrowUp => s.active.set((active + matches.len - 1) % matches.len),
-        .Enter => open(items[matches[active]].href),
+        .Enter => {
+            close();
+            open(items[matches[active]].href);
+        },
     }
+}
+
+/// The page may change around the palette, which then stays as it is.
+fn close() void {
+    const document = zx.client.web.document();
+    defer document.deinit();
+    const element = document.querySelector("dialog[open]." ++ css.prefix ++ "command") orelse return;
+    defer element.deinit();
+    element.as(zx.client.web.HtmlDialogElement).close(null);
+}
+
+fn onPick(_: *zx.client.Event) void {
+    close();
 }
 
 fn open(href: []const u8) void {

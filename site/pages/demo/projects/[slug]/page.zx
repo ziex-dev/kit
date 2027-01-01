@@ -12,7 +12,7 @@ pub fn Page(page: zx.Page) !zx.Component {
         return (<Missing @allocator={a} />);
     };
     const tab = std.meta.stringToEnum(Tab, page.request.query.get("tab") orelse "") orelse .overview;
-    const crumbs: []const kit.Breadcrumbs.Crumb = &.{ .{ .label = "Projects", .href = "/demo/projects" }, .{ .label = project.name } };
+    const crumbs = try a.dupe(kit.Breadcrumbs.Crumb, &.{ .{ .label = "Projects", .href = "/demo/projects" }, .{ .label = project.name } });
     return (
         <fragment @allocator={a}>
             <kit.PageHeader title={project.name} description=`Owned by {project.owner}` {crumbs}>

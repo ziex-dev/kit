@@ -4,11 +4,9 @@
     .fingerprint = 0x58949818cf40d8a9,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        // `zig build --fork=../ziex` for a local one.
         .ziex = .{
             .url = "git+https://github.com/ziex-dev/ziex#02550b03a7c0138cb70bdcae88dbbbe03eee536f",
             .hash = "ziex-0.3.0-dev-Z3YcvZuXngBpiHdhEOrQ0_LZz60ps6td_hyDhHbfV3kO",
-            .lazy = true,
         },
         .lsp_kit = .{
             .url = "git+https://github.com/ziex-dev/lsp-kit.git#3e1058db66079911fdde82f833fdce6856e0a706",

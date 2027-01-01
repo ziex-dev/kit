@@ -314,10 +314,12 @@ fn Names(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*S
     return (
         <select
             @{allocator}
+            data-part="names"
             class={css.class("select editor-names")}
             style={try placed(allocator, props.at)}
             aria-label={if (props.plain) "Language of the code" else "Kind of callout"}
             onchange={hooks.bind(onName, .{props.surface})}
+            onblur={hooks.bind(onNameBlur, .{props.surface})}
         >
             {if (props.plain) (<option value="" selected={props.name.len == 0}>Plain text</option>)}
             {if (!is_known and props.name.len > 0) (<option value={props.name} selected={true}>{props.name}</option>)}
@@ -454,6 +456,11 @@ fn onName(e: *zx.client.Event, surface: ?*Surface) void {
     const value = e.value() orelse return;
     defer zx.allocator.free(value);
     s.rename(value);
+}
+
+fn onNameBlur(_: *zx.client.Event, surface: ?*Surface) void {
+    if (comptime !is_client) return;
+    if (surface) |s| s.wantFrame();
 }
 
 fn onChoose(e: *zx.client.Event, surface: ?*Surface, command: Command) void {
