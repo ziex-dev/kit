@@ -54,7 +54,7 @@ fn isAlike(comptime T: type, a: T, b: T) bool {
     if (T == []const u8) return std.mem.eql(u8, a, b);
     return switch (@typeInfo(T)) {
         .optional => |optional| if (a) |one| (if (b) |other| isAlike(optional.child, one, other) else false) else b == null,
-        .@"struct" => |info| if (info.layout == .@"packed") a == b else inline for (info.field_names, info.field_types) |name, F| {
+        .@"struct" => |info| if (info.layout == .@"bitpack") a == b else inline for (info.field_names, info.field_types) |name, F| {
             if (!isAlike(F, @field(a, name), @field(b, name))) break false;
         } else true,
         else => a == b,

@@ -2,6 +2,7 @@ const std = @import("std");
 
 const Kit = @This();
 const syntax = @import("syntax");
+const package_util = syntax.package_util;
 
 b: *std.Build,
 package: *std.Build,
@@ -61,7 +62,7 @@ pub const Language = struct {
 pub fn init(b: *std.Build, opts: Options) Kit {
     return .{
         .b = b,
-        .package = b.dependencyFromBuildZig(Kit, .{}).builder,
+        .package = package_util.builderOf(package_util.dependencyFromBuildZig(b, Kit, .{})),
         .prefix = opts.prefix,
         .icons = opts.icons,
         .languages = opts.languages,
@@ -83,13 +84,13 @@ fn installLanguages(kit: Kit) void {
         if (language.wasm == null and language.grammar == null) names.append(kit.b.allocator, language.name) catch @panic("OOM");
     }
     if (kit.languages.len == 0) return;
-    const builder = kit.package.dependency("syntax", .{ .language = names.items }).builder;
+    const builder = package_util.builderOf(kit.package.dependency("syntax", .{ .language = names.items }));
     for (kit.languages) |language| {
         // Not there while Zig still has its grammar to fetch.
         const source = language.wasm orelse if (language.grammar) |grammar|
             syntax.addGrammar(builder, language.name, grammar, .small) orelse continue
         else
-            builder.named_lazy_paths.get(language.name) orelse continue;
+            builder.package.named_lazy_paths.get(language.name) orelse continue;
         const file = kit.fileOf(language);
         const install = kit.b.addInstallFileWithDir(source, .{ .custom = "static" }, kit.b.fmt("assets/syntax/{s}", .{file}));
         kit.b.getInstallStep().dependOn(&install.step);
@@ -155,8 +156,9 @@ fn options(kit: Kit) *std.Build.Step.Options {
 }
 
 pub fn build(b: *std.Build) !void {
-    if (!b.isRoot()) return;
-    const ziex = b.lazyImport(Kit, "ziex") orelse return;
+    if (!b.package.isRoot()) return;
+    // In a package that isn't the root, `lazyImport` gives the package itself.
+    const ziex = (if (@import("root").root == Kit) b.lazyImport(Kit, "ziex") else null) orelse return;
     const kit: Kit = .{ .b = b, .package = b, .prefix = "", .icons = .lucide, .languages = Language.all, .lsp = true };
 
     const exe = b.addExecutable(.{
@@ -178,7 +180,7 @@ pub fn build(b: *std.Build) !void {
     });
     const module = kit.component(app);
     app.addImport("kit", module);
-    app.addImport("lang", b.dependencyFromBuildZig(ziex, .{}).module("lang"));
+    app.addImport("lang", package_util.dependencyFromBuildZig(b, ziex, .{}).module("lang"));
 
     const examples = b.addWriteFiles();
     _ = examples.addCopyDirectory(b.path("site/examples"), ".", .{});
@@ -227,7 +229,7 @@ pub fn build(b: *std.Build) !void {
         const unit = b.addTest(.{
             .name = name,
             .root_module = root,
-            .test_runner = .{ .path = b.dependencyFromBuildZig(ziex, .{}).path("test/runner.zig"), .mode = .simple },
+            .test_runner = .{ .path = package_util.dependencyFromBuildZig(b, ziex, .{}).path("test/runner.zig"), .mode = .simple },
         });
         // The site's tests import files that its build generates.
         unit.step.dependOn(&exe.step);
@@ -243,11 +245,11 @@ fn addEditorGraph(b: *std.Build, module: *std.Build.Module) !void {
         .target = b.graph.host,
     });
 
-    var dir = try b.root.openDir(io, "src", .{ .iterate = true });
+    var dir = try b.root().openDir(io, "src", .{ .iterate = true });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path("src"));
     var walker = try dir.walk(b.allocator);
-    defer walker.deinit();
+    defer walker.deinit(io);
     while (try walker.next(io)) |entry| {
         const path = b.pathJoin(&.{ "src", entry.path });
         if (entry.kind == .directory) b.dependOnDirectoryContents(b.path(path));

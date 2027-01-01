@@ -238,7 +238,8 @@ pub fn languageOf(name: []const u8) []const u8 {
     var lower: [16]u8 = undefined;
     const extension = base[dot + 1 ..];
     if (extension.len > lower.len) return "";
-    return by_extension.get(std.ascii.lowerString(&lower, extension)) orelse "";
+    std.ascii.lowerString(lower[0..extension.len], extension);
+    return by_extension.get(lower[0..extension.len]) orelse "";
 }
 
 const by_name: std.StaticStringMap([]const u8) = .initComptime(.{

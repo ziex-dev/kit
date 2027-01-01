@@ -16,8 +16,8 @@ pub fn init(low: f64, high: f64, limits: Limits) Scale {
     if (!std.math.isFinite(range) or range <= 1e-12 * @max(@abs(from), @abs(to), 1e-200)) return .{};
     const step = roundStep(range / 5);
     return .{
-        .low = limits.min orelse @floor(from / step + slack) * step,
-        .high = limits.max orelse @ceil(to / step - slack) * step,
+        .low = limits.min orelse (@floor(from / step + slack) * step),
+        .high = limits.max orelse (@ceil(to / step - slack) * step),
         .step = step,
     };
 }

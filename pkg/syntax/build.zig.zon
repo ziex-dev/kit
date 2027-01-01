@@ -2,8 +2,9 @@
     .name = .kit_syntax,
     .version = "0.1.0",
     .fingerprint = 0x1487b8bfb6b3a5fe,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
+        .wasm_libc = .{ .path = "../wasm-libc" },
         .javascript = .{
             .url = "https://github.com/tree-sitter/tree-sitter-javascript/releases/download/v0.25.0/tree-sitter-javascript.tar.gz",
             .hash = "N-V-__8AANlfOQB4iUiSxpYjpQ5R6BBgFscc5iYIWIu-9plN",
@@ -70,8 +71,8 @@
             .lazy = true,
         },
         .tree_sitter = .{
-            .url = "git+https://github.com/ziex-dev/tree-sitter.git#5556c5629a08c28adb6362a54928c0d051f49ab5",
-            .hash = "tree_sitter-0.28.0-Tw2sR5uPDgBJZUCtdYp2wLiPZhIOCdLepeGdtMEP5k0z",
+            .url = "git+https://github.com/ziex-dev/tree-sitter.git?ref=zig/0.18.x#279e4b55882ad6fa7a1081eaef1cb437faa961c3",
+            .hash = "tree_sitter-0.28.0-Tw2sR6ePDgCwNQlYlH86A5KrolMuH8IF3i_0jqZSmdJF",
             .lazy = true,
         },
         .zig = .{
@@ -123,6 +124,7 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "package.zig",
         "src",
         "queries",
         "LICENSES.md",

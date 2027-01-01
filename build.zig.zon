@@ -2,7 +2,7 @@
     .name = .kit,
     .version = "0.1.0",
     .fingerprint = 0x58949818cf40d8a9,
-    .minimum_zig_version = "0.17.0",
+    .minimum_zig_version = "0.18.0-dev.2031+82a9aa7f7",
     .dependencies = .{
         // `zig build --fork=../ziex` for a local one.
         .ziex = .{
@@ -27,6 +27,7 @@
         "build.zig.zon",
         "src",
         "pkg/syntax",
+        "pkg/wasm-libc",
         "tools",
         "LICENSE",
         "README.md",

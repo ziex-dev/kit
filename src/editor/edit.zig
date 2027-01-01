@@ -687,8 +687,8 @@ fn typedMark(doc: *Doc, block: *Block, caret: usize, last: Span, tools: Tools) !
         const end = text.len - sign.len;
         const open = std.mem.findLast(u8, text[0..end], sign) orelse continue;
         const inner = text[open + sign.len .. end];
-        if (inner.len == 0 or mark != .code and (inner[0] == ' ' or inner[inner.len - 1] == ' ')) continue;
-        if (sign.len == 1 and mark == .em and (open > 0 and text[open - 1] == sign[0] or inner[inner.len - 1] == sign[0])) continue;
+        if (inner.len == 0 or (mark != .code and (inner[0] == ' ' or inner[inner.len - 1] == ' '))) continue;
+        if (sign.len == 1 and mark == .em and ((open > 0 and text[open - 1] == sign[0]) or inner[inner.len - 1] == sign[0])) continue;
         // Inside of a word, `_` is a character like any other.
         if (sign[0] == '_' and open > 0 and std.ascii.isAlphanumeric(text[open - 1])) continue;
         return replaceTyped(doc, block, caret, last, open, .{ .text = inner, .marks = model.with(last.marks, mark, true) });
@@ -700,7 +700,7 @@ fn typedLink(text: []const u8) ?struct { open: usize, close: usize } {
     if (!std.mem.endsWith(u8, text, ")")) return null;
     const close = std.mem.findLast(u8, text, "](") orelse return null;
     const open = std.mem.findScalarLast(u8, text[0..close], '[') orelse return null;
-    if (open + 1 == close or close + 3 >= text.len or open > 0 and text[open - 1] == '!') return null;
+    if (open + 1 == close or close + 3 >= text.len or (open > 0 and text[open - 1] == '!')) return null;
     return .{ .open = open, .close = close };
 }
 

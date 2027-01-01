@@ -107,7 +107,7 @@ pub const Span = struct {
     }
 };
 
-pub const Marks = packed struct(u4) {
+pub const Marks = bitpack struct(u4) {
     strong: bool = false,
     em: bool = false,
     strike: bool = false,

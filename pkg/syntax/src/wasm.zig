@@ -8,7 +8,7 @@ const Kind = @import("Kind.zig").Kind;
 // A trap says as much as a message nobody reads, and keeps the file small.
 pub const panic = std.debug.no_panic;
 
-const gpa = std.heap.c_allocator;
+const gpa = std.heap.wasm_allocator;
 const failed = std.math.maxInt(u32);
 
 const Token = extern struct { start: u32, end: u32, kind: u32 };

@@ -134,7 +134,7 @@ fn childAt(parent: web.Node, index: u32) ?web.Node {
     var next = parent.firstChild();
     while (next) |child| {
         const is_empty = isText(child) and child.as(web.Text).length() == 0;
-        const is_same = is_empty or isText(child) and is_text;
+        const is_same = is_empty or (isText(child) and is_text);
         if (!is_same) {
             if (count == index) return child;
             count += 1;

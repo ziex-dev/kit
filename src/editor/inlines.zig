@@ -137,7 +137,7 @@ const Parser = struct {
         if (next == '(') if (parenEnd(text, close + 1)) |end| {
             const target = std.mem.trim(u8, text[close + 2 .. end], " \n");
             // A link in a link stays text, and `[]()` has nothing to show.
-            if (is_image or link.len == 0 and label.len > 0 and target.len > 0) {
+            if (is_image or (link.len == 0 and label.len > 0 and target.len > 0)) {
                 try p.plain(text[from..i], marks, link);
                 if (is_image) {
                     try p.out.append(p.arena, .{ .kind = .image, .text = label, .target = target, .marks = marks, .link = link });
@@ -145,7 +145,7 @@ const Parser = struct {
                 return end + 1;
             }
         };
-        const is_reference = label.len > 1 and label[0] == '^' or next == '[';
+        const is_reference = (label.len > 1 and label[0] == '^') or next == '[';
         if (!is_reference) return null;
         const end = if (next == '[') (search.bracket(close + 1) orelse return null) + 1 else close + 1;
         try p.plain(text[from..i], marks, link);
@@ -189,7 +189,7 @@ const Search = struct {
                 const end = i + run;
                 const closes = i > from and !std.ascii.isWhitespace(s.text[i - 1]) and
                     (c != '_' or end >= s.text.len or !isWord(s.text[end]));
-                if (closes and (run == n or run == 3 and n < 3)) return end - n;
+                if (closes and (run == n or (run == 3 and n < 3))) return end - n;
                 i = end;
             } else i += 1;
         }
@@ -237,7 +237,7 @@ fn angled(text: []const u8) ?Angled {
     const end = std.mem.findScalar(u8, text[0..@min(text.len, 2048)], '>') orelse return null;
     const inner = text[1..end];
     if (inner.len == 0) return null;
-    const is_address = isWeb(inner) or std.mem.findScalar(u8, inner, '@') != null and std.mem.findScalar(u8, inner, '=') == null;
+    const is_address = isWeb(inner) or (std.mem.findScalar(u8, inner, '@') != null and std.mem.findScalar(u8, inner, '=') == null);
     if (is_address and std.mem.findAny(u8, inner, " \n<\"") == null) return .{ .kind = .address, .len = end + 1 };
     const name = std.mem.trimStart(u8, inner, "/");
     if (name.len == 0 or !std.ascii.isAlphabetic(name[0]) or inner.len > name.len + 1) return null;
@@ -268,12 +268,12 @@ fn trimmed(spans: []Span) []Span {
     while (out.len > 0) {
         const last = &out[out.len - 1];
         if (last.kind == .text and !last.marks.code) last.text = std.mem.trimEnd(u8, last.text, " \t\n");
-        if (last.kind == .line_break or last.kind == .text and last.text.len == 0) out.len -= 1 else break;
+        if (last.kind == .line_break or (last.kind == .text and last.text.len == 0)) out.len -= 1 else break;
     }
     while (out.len > 0) {
         const first = &out[0];
         if (first.kind == .text and !first.marks.code) first.text = std.mem.trimStart(u8, first.text, " \t\n");
-        if (first.kind == .line_break or first.kind == .text and first.text.len == 0) out = out[1..] else break;
+        if (first.kind == .line_break or (first.kind == .text and first.text.len == 0)) out = out[1..] else break;
     }
     return out;
 }
@@ -418,7 +418,7 @@ fn endsLine(text: []const u8) bool {
 
 fn urlAt(text: []const u8, i: usize) ?[]const u8 {
     const rest = text[i..];
-    if (rest.len == 0 or rest[0] | 0x20 != 'h' or !isWeb(rest) or i > 0 and isWord(text[i - 1])) return null;
+    if (rest.len == 0 or (rest[0] | 0x20) != 'h' or !isWeb(rest) or (i > 0 and isWord(text[i - 1]))) return null;
     var url = rest[0 .. std.mem.findAny(u8, rest, " \t\n<>\"`*\\[]") orelse rest.len];
     while (url.len > 0) {
         const c = url[url.len - 1];

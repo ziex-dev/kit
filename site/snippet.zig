@@ -56,7 +56,7 @@ fn declares(line: []const u8, name: []const u8) bool {
     const start = if (std.mem.startsWith(u8, rest, "const ")) "const ".len else if (std.mem.startsWith(u8, rest, "fn ")) "fn ".len else return false;
     const named = rest[start..];
     if (!std.mem.startsWith(u8, named, name)) return false;
-    return named.len == name.len or !std.ascii.isAlphanumeric(named[name.len]) and named[name.len] != '_';
+    return named.len == name.len or (!std.ascii.isAlphanumeric(named[name.len]) and named[name.len] != '_');
 }
 
 test decls {

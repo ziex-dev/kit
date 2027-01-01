@@ -140,7 +140,7 @@ fn indexed(n: u8) Color {
     if (n < 16) return .{ .theme = @intCast(n) };
     if (n >= 232) return .{ .rgb = @splat(8 + (n - 232) * 10) };
     const cube = n - 16;
-    return .{ .rgb = .{ level(cube / 36), level(cube / 6 % 6), level(cube % 6) } };
+    return .{ .rgb = .{ level(cube / 36), level((cube / 6) % 6), level(cube % 6) } };
 }
 
 fn level(n: u8) u8 {

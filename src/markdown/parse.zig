@@ -273,7 +273,7 @@ const Parser = struct {
             'h', 'H' => {
                 if (!isWeb(rest) or (i > 0 and std.ascii.isAlphanumeric(text[i - 1]))) return null;
                 const url = trimUrl(rest[0 .. std.mem.findAny(u8, rest, " \t\n<>\"`") orelse rest.len]);
-                if (!isSafe(url) or std.mem.endsWith(u8, url, "/") and url.len <= "https://".len) return null;
+                if (!isSafe(url) or (std.mem.endsWith(u8, url, "/") and url.len <= "https://".len)) return null;
                 return .{ .node = try p.bare(url), .end = i + url.len };
             },
             else => return null,
@@ -339,7 +339,7 @@ const Search = struct {
                 const end = i + run;
                 const closes = i > from and !std.ascii.isWhitespace(s.text[i - 1]) and
                     (c != '_' or end >= s.text.len or !std.ascii.isAlphanumeric(s.text[end]));
-                if (closes and (run == n or run == 3 and n < 3)) return end - n;
+                if (closes and (run == n or (run == 3 and n < 3))) return end - n;
                 i = end;
             } else i += 1;
         }

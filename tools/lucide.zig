@@ -1,6 +1,6 @@
 const std = @import("std");
 
-const Markup = std.StringArrayHashMapUnmanaged([]const u8);
+const Markup = std.array_hash_map.String([]const u8);
 const Meta = struct { aliases: []const struct { name: []const u8 } = &.{} };
 
 pub fn main(init: std.process.Init) !void {

@@ -430,7 +430,7 @@ fn buildImports(module: js.Value, extra: Extra) !js.Object {
             std.log.err("wasi: unsupported import {s}.{s}", .{ mod, name });
             return error.MissingImport;
         };
-        const func = own.get(?js.Object, export_name) catch null orelse {
+        const func = (own.get(?js.Object, export_name) catch null) orelse {
             std.log.err("wasi: unsupported import {s}.{s}", .{ mod, name });
             return error.MissingImport;
         };

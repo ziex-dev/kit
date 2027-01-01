@@ -1,5 +1,8 @@
 const std = @import("std");
 
+pub const package_util = @import("package.zig");
+const wasm_libc = @import("wasm_libc");
+
 pub const Grammar = struct {
     // Has `parser.c`, and `scanner.c` if there is one.
     src: std.Build.LazyPath,
@@ -68,7 +71,7 @@ const languages: []const Language = &.{
 pub fn build(b: *std.Build) void {
     const names = b.option([]const []const u8, "language", "Build only this one, can be repeated") orelse &.{};
     const optimize = b.option(std.lang.Optimize, "optimize", "Defaults to small") orelse .small;
-    if (b.isRoot() and names.len == 0) {
+    if (b.package.isRoot() and names.len == 0) {
         for (languages) |language| addLanguage(b, language, optimize);
         addTests(b);
     } else for (names) |name| addLanguage(b, find(name) orelse std.debug.panic("the kit has no language named {s}", .{name}), optimize);
@@ -90,7 +93,6 @@ pub fn addGrammar(b: *std.Build, name: []const u8, grammar: Grammar, optimize: s
     if (package(b, "tree_sitter") == null) return null;
     const exe = b.addExecutable(.{ .name = name, .root_module = wasm(b, name, grammar, optimize) });
     exe.entry = .disabled;
-    exe.wasi_exec_model = .reactor;
     exe.root_module.export_symbol_names = &.{ "alloc", "tokens", "highlight", "track", "forget", "edit", "include", "paint", "folds", "pieces" };
     exe.stack_size = 256 * 1024;
     const run = b.addRunArtifact(tool(b, "pack", .fast));
@@ -127,7 +129,8 @@ fn queryFiles(b: *std.Build, language: Language, queries: []const Language.Query
 }
 
 fn package(b: *std.Build, name: []const u8) ?*std.Build.Dependency {
-    return b.lazyDependency(name, .{});
+    // Its own, as another package may use one of these with other options.
+    return b.createNamespace().lazyDependency(name, .{});
 }
 
 fn tool(b: *std.Build, name: []const u8, optimize: std.lang.Optimize) *std.Build.Step.Compile {
@@ -139,12 +142,14 @@ fn tool(b: *std.Build, name: []const u8, optimize: std.lang.Optimize) *std.Build
 }
 
 fn wasm(b: *std.Build, name: []const u8, grammar: Grammar, optimize: std.lang.Optimize) *std.Build.Module {
+    // Zig has no libc for wasm.
+    const target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+    const libc = b.dependency("wasm_libc", .{ .target = target, .optimize = optimize });
     const mod = b.createModule(.{
         .root_source_file = b.path("src/wasm.zig"),
-        .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi }),
+        .target = target,
         .optimize = optimize,
         .strip = true,
-        .link_libc = true,
         .sanitize_c = .off,
     });
     const options = b.addOptions();
@@ -152,8 +157,10 @@ fn wasm(b: *std.Build, name: []const u8, grammar: Grammar, optimize: std.lang.Op
     options.addOption(bool, "has_injections", grammar.injections.len > 0);
     mod.addOptions("options", options);
 
-    const flags: []const []const u8 = &.{ "-std=c11", "-DNDEBUG", "-D_DEFAULT_SOURCE" };
+    const flags: []const []const u8 = &.{ "-std=c11", "-DNDEBUG", "-D_DEFAULT_SOURCE", "-D__wasi__" };
     mod.addIncludePath(b.path("src/include"));
+    wasm_libc.includeHeaders(b, libc.path("include"), mod);
+    mod.addObjectFile(libc.artifact("c").getEmittedBin());
     addRuntime(b, mod, flags);
     addParser(mod, grammar, flags);
     mod.addCSourceFile(.{ .file = compiledQueries(b, name, grammar), .flags = flags });

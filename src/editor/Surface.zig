@@ -371,7 +371,7 @@ fn put(s: *Surface, was: Read, doc: *Doc, how: How) !void {
     const children = page.root.childNodes();
     defer children.deinit();
     const changed = try std.mem.concat(doc.arena, u8, new[same .. new.len - below]);
-    if (children.length() != old.len or old.len > 0 and same == 0 and below == 0) {
+    if (children.length() != old.len or (old.len > 0 and same == 0 and below == 0)) {
         page.root.setInnerHtml(js.string(try std.mem.concat(doc.arena, u8, new)));
     } else {
         for (0..old.len - same - below) |_| {
@@ -397,7 +397,7 @@ fn reveal(s: *Surface) void {
     defer element.deinit();
     const box = dom.boxOf(element);
     const height: f64 = @floatFromInt(web.window().innerHeight());
-    if (box.height > height / 2 or box.y >= 0 and box.y + box.height <= height) return;
+    if (box.height > height / 2 or (box.y >= 0 and box.y + box.height <= height)) return;
     element.scrollIntoView(.{ .block = js.string("nearest") }).deinit();
 }
 
@@ -427,7 +427,7 @@ fn keep(s: *Surface, place: html.Selection) !void {
 fn tell(s: *Surface, arena: Allocator, doc: *const Doc) !void {
     const page = s.page.?;
     const list = doc.blocks.items;
-    const is_empty = list.len == 0 or list.len == 1 and list[0].kind == .paragraph and list[0].isEmpty();
+    const is_empty = list.len == 0 or (list.len == 1 and list[0].kind == .paragraph and list[0].isEmpty());
     const classes = page.root.classList();
     defer classes.deinit();
     _ = classes.toggle("is-empty", is_empty);
@@ -542,7 +542,7 @@ fn menuFor(s: *Surface, doc: *const Doc, cause: Cause) ?Shown.Menu {
         return null;
     };
     const open = s.shown.menu;
-    if (s.is_menu_dismissed or cause == .moved and open == null) return null;
+    if (s.is_menu_dismissed or (cause == .moved and open == null)) return null;
     if (commands.find(query, s.tools()).len == 0) return null;
     const active = if (open) |menu| if (std.mem.eql(u8, menu.query, query)) menu.active else 0 else 0;
     const at = if (open) |menu| menu.at else s.menuAt() orelse return null;
@@ -572,7 +572,7 @@ fn placeOf(s: *Surface, x: f64, y: f64, is_above: bool) Shown.Place {
 }
 
 fn nameAt(s: *Surface, status: edit.Status) ?Shown.Place {
-    if (status.is_range or status.tag != .code and status.tag != .callout) return null;
+    if (status.is_range or (status.tag != .code and status.tag != .callout)) return null;
     const element = dom.around(s.page.?.root.as(web.Element), "pre, blockquote") orelse return null;
     defer element.deinit();
     const box = dom.boxOf(element);

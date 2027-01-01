@@ -388,10 +388,10 @@ const Fence = struct {
 
     fn of(line: []const u8) ?Fence {
         const text = std.mem.trimStart(u8, line, " ");
-        if (text.len < 3 or text[0] != '`' and text[0] != '~') return null;
+        if (text.len < 3 or (text[0] != '`' and text[0] != '~')) return null;
         const len = std.mem.findNone(u8, text, text[0..1]) orelse text.len;
         const info = std.mem.trim(u8, text[len..], " \t");
-        if (len < 3 or text[0] == '`' and std.mem.findScalar(u8, info, '`') != null) return null;
+        if (len < 3 or (text[0] == '`' and std.mem.findScalar(u8, info, '`') != null)) return null;
         return .{ .char = text[0], .len = len, .indent = line.len - text.len, .info = info };
     }
 
@@ -413,7 +413,7 @@ const Heading = struct { level: u8, text: []const u8 };
 fn headingOf(line: []const u8) ?Heading {
     const text = std.mem.trim(u8, line, " \t");
     const level = std.mem.findNone(u8, text, "#") orelse text.len;
-    if (level == 0 or level > 6 or level < text.len and text[level] != ' ' and text[level] != '\t') return null;
+    if (level == 0 or level > 6 or (level < text.len and text[level] != ' ' and text[level] != '\t')) return null;
     var body = std.mem.trim(u8, text[level..], " \t");
     const without = std.mem.trimEnd(u8, body, "#");
     if (without.len == 0 or std.mem.endsWith(u8, without, " ")) body = std.mem.trimEnd(u8, without, " \t");
@@ -447,7 +447,7 @@ fn isAlert(text: []const u8) bool {
 }
 
 fn checkbox(text: []const u8) ?bool {
-    if (text.len < 3 or text[0] != '[' or text[2] != ']' or text.len > 3 and text[3] != ' ') return null;
+    if (text.len < 3 or text[0] != '[' or text[2] != ']' or (text.len > 3 and text[3] != ' ')) return null;
     return switch (text[1]) {
         ' ' => false,
         'x', 'X' => true,

@@ -495,7 +495,7 @@ const Reader = struct {
             // Google Docs writes all of its marks as styles, inside a `<b>` that isn't bold.
             if (std.mem.find(u8, style, "font-weight:")) |at| {
                 const weight = std.mem.trimStart(u8, style[at + "font-weight:".len ..], " ");
-                inner.strong = std.mem.startsWith(u8, weight, "bold") or weight.len > 0 and weight[0] >= '6' and weight[0] <= '9';
+                inner.strong = std.mem.startsWith(u8, weight, "bold") or (weight.len > 0 and weight[0] >= '6' and weight[0] <= '9');
             }
             if (std.mem.find(u8, style, "font-style:italic") != null or std.mem.find(u8, style, "font-style: italic") != null) inner.em = true;
         };
