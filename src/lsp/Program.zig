@@ -6,18 +6,19 @@ const Program = @This();
 const std = @import("std");
 const zx = @import("zx");
 const wasi = @import("../wasi.zig");
+
 const Allocator = std.mem.Allocator;
 
 session: wasi.Session,
 settings: ?Settings,
 
-// Its settings as JSON, each time it asks for them.
+/// Its settings as JSON, each time it asks for them.
 pub const Settings = *const fn (Allocator) anyerror![]const u8;
 
 pub const Options = struct {
-    // A `WebAssembly.Module`.
+    /// A `WebAssembly.Module`.
     module: zx.client.js.Value,
-    // These two have to outlive it.
+    /// These two have to outlive it.
     args: []const []const u8 = &.{"server"},
     env: []const []const u8 = &.{},
     preopens: []const wasi.Preopen = &.{},
@@ -37,7 +38,7 @@ pub fn deinit(self: *Program) void {
     self.session.deinit();
 }
 
-// What it says to one JSON-RPC message. After an error it can't go on: `deinit` it and start another.
+/// What it says to one JSON-RPC message. After an error it can't go on: `deinit` it and start another.
 pub fn send(self: *Program, arena: Allocator, message: []const u8) ![]const []const u8 {
     self.session.enter();
     defer self.session.leave();
@@ -77,7 +78,7 @@ fn answer(self: *const Program, arena: Allocator, message: []const u8) !?[]const
     return out.written();
 }
 
-// How many settings a message asks for, and its id.
+/// How many settings a message asks for, and its id.
 fn asked(arena: Allocator, message: []const u8) !?struct { usize, std.json.Value } {
     const method = "workspace/configuration";
     if (std.mem.find(u8, message, "\"" ++ method ++ "\"") == null) return null;

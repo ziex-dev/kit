@@ -1,0 +1,25 @@
+const Page = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Flash = @import("../Flash.zig");
+const FlashAlert = @import("../ui/FlashAlert.zx");
+
+title: []const u8 = "Sign in",
+description: []const u8 = "",
+brand: ?zx.Component = null,
+flash: ?Flash = null,
+
+pub fn render(self: Page, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <main @{allocator} class={css.class("auth")}>
+            <section class={css.class("auth-card")}>
+                {if (self.brand) |brand| (<div class={css.class("auth-brand")}>{brand}</div>)}
+                <h1 class={css.class("auth-title")}>{self.title}</h1>
+                {if (self.description.len > 0) (<p class={css.class("muted")}>{self.description}</p>)}
+                <FlashAlert flash={self.flash} />
+                {children}
+            </section>
+        </main>
+    );
+}

@@ -1,3 +1,7 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
 pub fn Page(page: zx.Page) !zx.Component {
     const by_code = page.request.query.get("code") != null;
     return (
@@ -40,7 +44,3 @@ pub fn onCode(ctx: *zx.server.Action, reply: *zx.State(kit.Reply)) void {
 }
 
 pub const options: zx.Page.Options = .{ .rendering = .request };
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");

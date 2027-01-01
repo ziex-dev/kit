@@ -1,13 +1,13 @@
-// What the lists and tips over the text have in common.
 const std = @import("std");
 const dom = @import("dom.zig");
 const html = @import("html.zig");
+
 const Element = dom.Element;
 const gpa = dom.gpa;
 
 pub const Side = enum { above, below };
 
-// Puts `el` next to `at`, on the side with room for it, and inside the window.
+/// Puts `el` next to `at`, on the side with room for it, and inside the window.
 pub fn place(el: Element, at: dom.Rect, wanted: Side) void {
     el.px("left", 0);
     el.px("top", 0);
@@ -29,7 +29,7 @@ pub fn place(el: Element, at: dom.Rect, wanted: Side) void {
     el.px("top", (if (side == .above) @max(above, 0) else below) - r.top);
 }
 
-// Text with the letters that were typed marked.
+/// Text with the letters that were typed marked.
 pub fn highlighted(w: *std.Io.Writer, text: []const u8, positions: []const u16) !void {
     var at: usize = 0;
     for (positions) |p| {
@@ -54,7 +54,6 @@ pub fn mark(list: Element, index: usize, on: bool) void {
     if (on) el.call("scrollIntoView", .{.{ .block = "nearest" }});
 }
 
-// The option an event is on.
 pub fn indexOf(e: dom.Event) ?usize {
     const target = e.target() orelse return null;
     defer target.deinit();

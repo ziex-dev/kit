@@ -1,0 +1,11 @@
+const HoverCard = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+trigger: zx.Component.Slot,
+children: zx.Component.Slot,
+
+pub fn render(self: HoverCard) zx.Component {
+    return (<span class={css.class("hover-card")}>{self.trigger}<span class={css.class("hover-panel")}>{self.children}</span></span>);
+}

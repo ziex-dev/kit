@@ -1,15 +1,17 @@
-// What keys and menus do to a document. Names follow VS Code's where it has the command.
+//! What keys and menus do to a document. Names follow VS Code's where it has the command.
+
 const std = @import("std");
+const mapPos = @import("change.zig").mapPos;
 const unicode = @import("unicode.zig");
-const Model = @import("Model.zig");
 const Language = @import("Language.zig");
+const Model = @import("Model.zig");
 const Search = @import("Search.zig");
+
 const Range = Model.Range;
 const Splice = Model.Splice;
 const Allocator = std.mem.Allocator;
 
 pub const Command = enum {
-    // Moving
     cursor_left,
     cursor_right,
     cursor_up,
@@ -25,7 +27,6 @@ pub const Command = enum {
     cursor_top,
     cursor_bottom,
     jump_to_bracket,
-    // Selecting
     select_left,
     select_right,
     select_up,
@@ -53,7 +54,6 @@ pub const Command = enum {
     select_all_matches,
     single_cursor,
     cursor_undo,
-    // Editing
     new_line,
     insert_line_below,
     insert_line_above,
@@ -90,7 +90,6 @@ pub const Command = enum {
     indent_with_tabs,
     undo,
     redo,
-    // Folding
     fold,
     unfold,
     toggle_fold,
@@ -104,7 +103,7 @@ pub const Command = enum {
     fold_level_4,
     fold_level_5,
     fold_other,
-    // Left to the view, which has the screen, the language server and the clipboard.
+    /// Left to the view, which has the screen, the language server and the clipboard.
     cut,
     copy,
     paste,
@@ -137,7 +136,7 @@ pub const Command = enum {
     center_cursor,
 };
 
-// False when there was nothing to do it to, or it's the view's.
+/// False when there was nothing to do it to, or it's the view's.
 pub fn run(m: *Model, command: Command, page: u32) Allocator.Error!bool {
     var arena_state: std.heap.ArenaAllocator = .init(m.gpa);
     defer arena_state.deinit();
@@ -250,8 +249,6 @@ pub fn run(m: *Model, command: Command, page: u32) Allocator.Error!bool {
     return true;
 }
 
-// --- Moving --- //
-
 const Motion = fn (*Model, u32) u32;
 
 fn move(m: *Model, a: Allocator, comptime motion: Motion, extend: bool) !void {
@@ -268,7 +265,7 @@ fn move(m: *Model, a: Allocator, comptime motion: Motion, extend: bool) !void {
     try m.select(out, .{});
 }
 
-// Folded lines are passed over in one step.
+/// Folded lines are passed over in one step.
 fn visible(m: *Model, pos: u32, forward: bool) u32 {
     const line = m.text.lineAt(pos);
     if (!m.display.isHidden(line)) return pos;
@@ -329,7 +326,7 @@ pub fn wordRight(m: *Model, pos: u32) u32 {
     return p;
 }
 
-// Deleting a word stops after a run of spaces, or takes one space with it.
+/// Deleting a word stops after a run of spaces, or takes one space with it.
 fn deletedWordLeft(m: *Model, pos: u32) u32 {
     const line = m.text.lineAt(pos);
     const before = m.text.slice(m.text.lineStart(line), pos);
@@ -343,7 +340,7 @@ fn deletedWordRight(m: *Model, pos: u32) u32 {
     return if (spaces > 1) pos + @as(u32, @intCast(spaces)) else wordRight(m, pos);
 }
 
-// Stops inside `camelCase` and `snake_case` too.
+/// Stops inside `camelCase` and `snake_case` too.
 pub fn wordPartLeft(m: *Model, pos: u32) u32 {
     const word = wordLeft(m, pos);
     const text = m.text.all();
@@ -374,7 +371,7 @@ fn partStart(text: []const u8, p: u32) bool {
     return std.ascii.isUpper(b) and std.ascii.isUpper(c) and p + 1 < text.len and std.ascii.isLower(text[p + 1]);
 }
 
-// The first character that isn't a space, then the very start.
+/// The first character that isn't a space, then the very start.
 fn lineStart(m: *Model, pos: u32) u32 {
     const row = m.display.row(&m.text, m.display.rowOf(&m.text, pos));
     if (!row.first) return row.from;
@@ -433,9 +430,7 @@ fn vertical(m: *Model, a: Allocator, by: i64, extend: bool) !void {
     try m.select(out, .{});
 }
 
-// --- Selecting --- //
-
-// The lines a range touches; not the last when it ends right at its start.
+/// The lines a range touches; not the last when it ends right at its start.
 fn linesOf(m: *Model, r: Range) [2]u32 {
     const first = m.text.lineAt(r.from());
     var last = m.text.lineAt(r.to());
@@ -443,7 +438,6 @@ fn linesOf(m: *Model, r: Range) [2]u32 {
     return .{ first, last };
 }
 
-// Lines touched by any range, joined where they meet.
 fn blocks(m: *Model, a: Allocator) ![]const [2]u32 {
     var out: std.ArrayList([2]u32) = .empty;
     for (m.ranges()) |r| {
@@ -477,7 +471,7 @@ fn selectToBracket(m: *Model, a: Allocator) !bool {
     return any;
 }
 
-// The word, then what's inside the brackets around it, then the brackets too, then everything.
+/// The word, then what's inside the brackets around it, then the brackets too, then everything.
 fn expand(m: *Model, a: Allocator) !bool {
     const out = try a.dupe(Range, m.ranges());
     for (out) |*r| {
@@ -541,7 +535,7 @@ fn cursorsAtLineEnds(m: *Model, a: Allocator) !void {
     try m.select(out.items, .{});
 }
 
-// First the word under each cursor, then the next place the same text is.
+/// First the word under each cursor, then the next place the same text is.
 fn addNextMatch(m: *Model, a: Allocator, skip: bool) !bool {
     const out = try a.dupe(Range, m.ranges());
     var picked = false;
@@ -609,7 +603,7 @@ fn selectAllMatches(m: *Model, a: Allocator) !bool {
     return true;
 }
 
-// A cursor or range on every row between two corners, for alt+shift+drag.
+/// A cursor or range on every row between two corners, for alt+shift+drag.
 pub fn selectBox(m: *Model, a: Allocator, from_row: u32, from_col: u32, to_row: u32, to_col: u32) !void {
     var out: std.ArrayList(Range) = .empty;
     const first = @min(from_row, to_row);
@@ -625,9 +619,7 @@ pub fn selectBox(m: *Model, a: Allocator, from_row: u32, from_col: u32, to_row: 
     try m.select(out.items, .{ .main = if (to_row >= from_row) @intCast(out.items.len - 1) else 0, .quiet = true });
 }
 
-// --- Typing --- //
-
-// Text from the keyboard; `raw` is what a person typed, not normalized.
+/// Text from the keyboard; `raw` is what a person typed, not normalized.
 pub fn insert(m: *Model, raw: []const u8) Allocator.Error!void {
     if (m.options.read_only or raw.len == 0) return;
     var arena_state: std.heap.ArenaAllocator = .init(m.gpa);
@@ -642,7 +634,7 @@ pub fn insert(m: *Model, raw: []const u8) Allocator.Error!void {
     if (m.language.tags and m.options.auto_close) try closeTag(m, a, text);
 }
 
-// A closing bracket typed on an empty line goes where its opening one's line starts.
+/// A closing bracket typed on an empty line goes where its opening one's line starts.
 fn dedented(m: *Model, a: Allocator, r: Range, text: []const u8, from: *u32) ![]const u8 {
     from.* = r.from();
     if (!m.options.auto_indent or !r.empty()) return text;
@@ -658,7 +650,7 @@ fn dedented(m: *Model, a: Allocator, r: Range, text: []const u8, from: *u32) ![]
     return text;
 }
 
-// Surrounds a selection, goes past a closing bracket, or puts one in. False to insert as usual.
+/// Surrounds a selection, goes past a closing bracket, or puts one in. False to insert as usual.
 fn closing(m: *Model, a: Allocator, text: []const u8) !bool {
     const all = m.text.all();
     const ranges = m.ranges();
@@ -716,7 +708,7 @@ fn closes(m: *Model, pos: u32, pair: Language.Pair, quote: bool) bool {
     return unicode.class(before) != .word and before != pair.open[0] and before != '\\';
 }
 
-// `<div>` gets its `</div>`.
+/// `<div>` gets its `</div>`.
 fn closeTag(m: *Model, a: Allocator, typed: []const u8) !void {
     if (!std.mem.eql(u8, typed, ">")) return;
     if (try typedClosingTag(m, a)) return;
@@ -738,7 +730,7 @@ fn closeTag(m: *Model, a: Allocator, typed: []const u8) !void {
     for (m.ranges()) |r| if (std.mem.startsWith(u8, m.text.all()[r.head..], "</")) try m.auto_closed.append(m.gpa, r.head);
 }
 
-// A `</div>` typed right before the one put in for it takes its place.
+/// A `</div>` typed right before the one put in for it takes its place.
 fn typedClosingTag(m: *Model, a: Allocator) !bool {
     const all = m.text.all();
     const splices = try a.alloc(Splice, m.ranges().len);
@@ -825,8 +817,6 @@ fn insertLine(m: *Model, a: Allocator, below: bool) !void {
     try m.splice(splices, .other);
 }
 
-// --- Deleting --- //
-
 fn deleteBy(m: *Model, a: Allocator, comptime motion: Motion) !void {
     const splices = try a.alloc(Splice, m.ranges().len);
     for (m.ranges(), splices) |r, *s| {
@@ -896,8 +886,6 @@ fn deleteLines(m: *Model, a: Allocator) !void {
     try m.edit(changes, .{ .ranges = ranges });
 }
 
-// --- Indenting --- //
-
 fn tab(m: *Model, a: Allocator) !void {
     if (try m.nextStop(true)) return;
     for (m.ranges()) |r| {
@@ -931,7 +919,7 @@ fn indentLines(m: *Model, a: Allocator, in: bool) !void {
     try editLines(m, a, changes.items);
 }
 
-// A selection from a line's start keeps holding the whole line.
+/// A selection from a line's start keeps holding the whole line.
 fn editLines(m: *Model, a: Allocator, changes: []const Model.Change) !void {
     const out = try a.dupe(Range, m.ranges());
     for (out) |*r| {
@@ -951,8 +939,6 @@ fn outdentLen(m: *Model, indent: []const u8) u32 {
     }
     return n;
 }
-
-const mapPos = @import("change.zig").mapPos;
 
 fn mapBefore(changes: []const Model.Change, pos: u32) u32 {
     return mapPos(changes, pos, .before);
@@ -989,8 +975,6 @@ fn trimTrailing(m: *Model, a: Allocator) !void {
     }
     try m.edit(changes.items, .{});
 }
-
-// --- Whole lines --- //
 
 fn moveLines(m: *Model, a: Allocator, up: bool) !bool {
     const list = try blocks(m, a);
@@ -1130,8 +1114,6 @@ fn rewriteLines(m: *Model, a: Allocator, how: LineRewrite) !void {
     try m.edit(changes.items, .{});
 }
 
-// --- Comments and case --- //
-
 fn toggleComment(m: *Model, a: Allocator) !bool {
     const mark = m.language.line_comment orelse return blockLines(m, a);
     var changes: std.ArrayList(Model.Change) = .empty;
@@ -1171,7 +1153,7 @@ fn toggleComment(m: *Model, a: Allocator) !bool {
     return true;
 }
 
-// Line comments for languages that only have block ones.
+/// Line comments for languages that only have block ones.
 fn blockLines(m: *Model, a: Allocator) !bool {
     if (m.language.block_comment == null) return false;
     // Each line once, however many cursors are on it.
@@ -1266,13 +1248,11 @@ fn transform(m: *Model, a: Allocator, case: Case) !void {
     try m.splice(splices, .other);
 }
 
-// --- Clipboard --- //
-
 pub const Copied = struct {
     text: []const u8,
-    // One for each cursor, so pasting to as many puts each back.
+    /// One for each cursor, so pasting to as many puts each back.
     pieces: []const []const u8,
-    // Nothing was selected, so it's whole lines.
+    /// Nothing was selected, so it's whole lines.
     lines: bool,
 };
 
@@ -1299,7 +1279,7 @@ pub fn cut(m: *Model) !void {
     try m.splice(splices, .other);
 }
 
-// `own` is what this editor last copied, if that is what's being pasted.
+/// `own` is what this editor last copied, if that is what's being pasted.
 pub fn paste(m: *Model, raw: []const u8, own: ?Copied) !void {
     if (m.options.read_only or raw.len == 0) return;
     var arena_state: std.heap.ArenaAllocator = .init(m.gpa);
@@ -1331,7 +1311,7 @@ pub fn paste(m: *Model, raw: []const u8, own: ?Copied) !void {
     try m.splice(splices, .other);
 }
 
-// Moves or copies the selection to `to`, as dragging does.
+/// Moves or copies the selection to `to`, as dragging does.
 pub fn dropSelection(m: *Model, to: u32, copy: bool) !void {
     var arena_state: std.heap.ArenaAllocator = .init(m.gpa);
     defer arena_state.deinit();
@@ -1347,9 +1327,6 @@ pub fn dropSelection(m: *Model, to: u32, copy: bool) !void {
     try m.edit(if (to < r.from()) &.{ add, del } else &.{ del, add }, .{ .ranges = &new, .main = 0 });
 }
 
-// --- Folding --- //
-
-// The smallest range around the cursor's line, or the one that starts on it.
 fn rangeAround(m: *Model, line: u32) !?Model.FoldRange {
     var best: ?Model.FoldRange = null;
     for (try m.foldRanges()) |f| {

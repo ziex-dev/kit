@@ -1,0 +1,25 @@
+const StepList = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Mark = @import("Mark.zx");
+const Step = @import("Step.zig");
+
+steps: []const Step,
+
+pub fn render(self: StepList, allocator: zx.Allocator) zx.Component {
+    return (
+        <ol @{allocator} class={css.class("trace-steps")}>
+            {for (self.steps) |step| (
+                <li class=`is-{@tagName(step.state)}` aria-current={if (step.state == .running) "step" else null}>
+                    <span class={css.class("trace-icon")}><Mark state={step.state} /></span>
+                    <span>
+                        {step.label}
+                        <span class={css.class("sr-only")}>, {@tagName(step.state)}</span>
+                        {if (step.hint.len > 0) (<small>{step.hint}</small>)}
+                    </span>
+                </li>
+            )}
+        </ol>
+    );
+}

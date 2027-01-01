@@ -6,8 +6,8 @@
     .dependencies = .{
         // `zig build --fork=../ziex` for a local one.
         .ziex = .{
-            .url = "git+https://github.com/ziex-dev/ziex#b5a717bede47591db9e0e3137ba0355e29d5155c",
-            .hash = "ziex-0.3.0-dev-Z3YcvSh2mwDfPg7Rbpsqzas5AX5VAh8i5VPo8aJZ5cSE",
+            .url = "git+https://github.com/ziex-dev/ziex#02550b03a7c0138cb70bdcae88dbbbe03eee536f",
+            .hash = "ziex-0.3.0-dev-Z3YcvZuXngBpiHdhEOrQ0_LZz60ps6td_hyDhHbfV3kO",
             .lazy = true,
         },
         .lsp_kit = .{

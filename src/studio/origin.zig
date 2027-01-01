@@ -1,5 +1,6 @@
-// Which table and columns a result came from, so its rows can be edited in place. Anything it
-// can't be sure of is read-only, with the reason.
+//! Which table and columns a result came from, so its rows can be edited in place. Anything it
+//! can't be sure of is read-only, with the reason.
+
 const std = @import("std");
 const zx = @import("zx");
 const Db = @import("Db.zig");
@@ -9,9 +10,9 @@ const Token = sql_scan.Token;
 
 pub const Origin = struct {
     table: ?Db.Table = null,
-    // Per result column, the table's column it shows; null for expressions.
+    /// Per result column, the table's column it shows; null for expressions.
     columns: []const ?usize = &.{},
-    // Why the rows can't be edited; empty when they can.
+    /// Why the rows can't be edited; empty when they can.
     why: []const u8 = "",
 
     pub fn editable(self: Origin) bool {
@@ -108,7 +109,7 @@ fn isClause(t: Token) bool {
     return false;
 }
 
-// `col`, `t.col`, or either with an alias.
+/// `col`, `t.col`, or either with an alias.
 fn columnOf(engine: Db.Engine, table: Db.Table, full: []const Token) ?usize {
     var item = full;
     if (item.len >= 3 and item[item.len - 2].is("as")) {

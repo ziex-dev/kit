@@ -1,4 +1,3 @@
-/// The series of a chart with their stacking worked out.
 const Layers = @This();
 
 const std = @import("std");
@@ -15,13 +14,12 @@ pub const Stack = enum { none, sum, percent };
 
 pub const Series = struct {
     name: []const u8,
-    // NaN, or a list that ends early, leaves a gap.
+    /// NaN, or a list that ends early, leaves a gap.
     values: []const f64,
-    // Where each bar or area starts, to draw a range. Not used when stacked.
+    /// Where each bar or area starts, to draw a range. Not used when stacked.
     from: []const f64 = &.{},
-    // Mixes lines, bars and areas in one chart.
     kind: ?Kind = null,
-    // Any CSS color, in place of the palette's.
+    /// Any CSS color, in place of the palette's.
     color: []const u8 = "",
 };
 
@@ -56,7 +54,6 @@ pub fn span(layers: Layers, i: usize, at: usize) Span {
     return .{ .from = from * ratio, .to = (from + own) * ratio };
 }
 
-// The last of its stack, or alone.
 pub fn isEnd(layers: Layers, i: usize, at: usize) bool {
     if (!layers.isStacked(i)) return true;
     const own = layers.value(i, at);
@@ -85,7 +82,7 @@ fn toPercent(layers: Layers, at: usize) f64 {
     return if (sum > 0) 100 / sum else 0;
 }
 
-// Includes zero, so lengths can be compared.
+/// Includes zero, so lengths can be compared.
 pub fn scale(layers: Layers, limits: Scale.Limits) Scale {
     var low: f64 = 0;
     var high: f64 = 0;
@@ -99,7 +96,6 @@ pub fn scale(layers: Layers, limits: Scale.Limits) Scale {
     return .init(low, high, limits);
 }
 
-// What a screen reader says for one label.
 pub fn summary(layers: Layers, arena: std.mem.Allocator, label: []const u8, at: usize, format: Format) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(arena);
     try out.writer.print("{s}:", .{label});

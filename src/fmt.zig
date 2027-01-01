@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const Allocator = std.mem.Allocator;
 
 pub fn compact(arena: Allocator, n: i64) []const u8 {
@@ -14,7 +15,7 @@ pub fn ago(arena: Allocator, io: std.Io, timestamp_s: i64) []const u8 {
     return elapsed(arena, std.Io.Timestamp.now(io, .real).toSeconds() - timestamp_s);
 }
 
-// The same from how many seconds ago it was.
+/// The same from how many seconds ago it was.
 pub fn elapsed(arena: Allocator, seconds: i64) []const u8 {
     const minute = std.time.s_per_min;
     const hour = std.time.s_per_hour;
@@ -42,6 +43,11 @@ pub fn bytes(arena: Allocator, n: u64) []const u8 {
     return arena.print("{d:.1} {s}", .{ value, units[unit] }) catch "";
 }
 
+pub fn micros(arena: Allocator, count: u64) []const u8 {
+    const ms = @as(f64, @floatFromInt(count)) / std.time.us_per_ms;
+    return (if (ms < 1) arena.print("{d:.2} ms", .{ms}) else if (ms < 1000) arena.print("{d:.0} ms", .{ms}) else arena.print("{d:.2} s", .{ms / 1000})) catch "";
+}
+
 test bytes {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -66,7 +72,7 @@ pub fn initials(arena: Allocator, name: []const u8) []const u8 {
     return out;
 }
 
-// The bytes of its first character, which may be of any script.
+/// The bytes of its first character, which may be of any script.
 fn letterOf(word: []const u8) ?[]const u8 {
     const len = std.unicode.utf8ByteSequenceLength(word[0]) catch return null;
     return if (len <= word.len) word[0..len] else null;

@@ -1,14 +1,16 @@
-// The exports of a language, described in the README.
+//! The exports of a language, described in the README.
+
 const std = @import("std");
 const options = @import("options");
 const Document = @import("Document.zig");
 const Grammar = @import("Language.zig");
 const Kind = @import("Kind.zig").Kind;
 
-// A trap says as much as a message nobody reads, and keeps the file small.
+const gpa = std.heap.c_allocator;
+
+/// A trap says as much as a message nobody reads, and keeps the file small.
 pub const panic = std.debug.no_panic;
 
-const gpa = std.heap.c_allocator;
 const failed = std.math.maxInt(u32);
 
 const Token = extern struct { start: u32, end: u32, kind: u32 };
@@ -116,13 +118,12 @@ fn color(document: *Document, from: u32, to: u32) !void {
     if (kinds.items.len > 0) try document.paint(from, kinds.items);
 }
 
-// In UTF-16 units, as the DOM counts.
+/// In UTF-16 units, as the DOM counts.
 fn collectUnits(source: []const u8) !void {
     found.clearRetainingCapacity();
     var kind: Kind = .plain;
     var start: u32 = 0;
     var at: u32 = 0;
-    // Past the last character that isn't a space.
     var end: u32 = 0;
     for (source, kinds.items) |byte, painted| {
         const is_continued = byte & 0xc0 == 0x80;
@@ -153,7 +154,7 @@ fn findFolds(id: u32) !void {
     for (list.items) |fold| try found.append(gpa, .{ .start = fold.first, .end = fold.last, .kind = 0 });
 }
 
-// A name is where it is in memory, which has a zero after it.
+/// A name is where it is in memory, which has a zero after it.
 fn findPieces(id: u32) !void {
     const document = documents.get(id) orelse return error.NotOpen;
     var list: std.ArrayList(Document.Piece) = .empty;

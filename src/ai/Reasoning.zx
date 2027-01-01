@@ -1,0 +1,23 @@
+/// A model's thinking, in Markdown. Open while it's written, unless `open` says otherwise.
+const Reasoning = @This();
+
+const zx = @import("zx");
+const fmt = @import("../fmt.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+const Markdown = @import("../ui/Markdown.zx");
+const State = @import("state.zig").State;
+const Trace = @import("Trace.zx");
+
+text: []const u8,
+pending: bool = false,
+seconds: ?u32 = null,
+open: ?bool = null,
+
+pub fn render(self: Reasoning, allocator: zx.Allocator) !zx.Component {
+    const title = if (self.pending) "Thinking…" else if (self.seconds) |seconds| try allocator.print("Thought for {s}", .{fmt.duration(allocator, seconds)}) else "Thought about it";
+    return (
+        <Trace @{allocator} {title} icon={(<Icon @{allocator} name={.brain} />)} state={if (self.pending) .running else @as(State, .done)} open={self.open orelse self.pending}>
+            {if (self.text.len > 0) (<Markdown text={self.text} streaming={self.pending} heading={4} />)}
+        </Trace>
+    );
+}

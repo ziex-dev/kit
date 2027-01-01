@@ -4,7 +4,7 @@ pub fn Example(page: zx.Page) zx.Component {
 
 const labels: []const []const u8 = &.{ "Design", "Frontend", "Backend", "Testing", "Writing", "Support" };
 
-const series: []const kit.chart.Series = &.{
+const series: []const kit.Chart.Series = &.{
     .{ .name = "Web", .values = &.{ 8, 9, 5, 6, 7, 4 } },
     .{ .name = "Platform", .values = &.{ 3, 4, 9, 8, 5, 6 } },
 };

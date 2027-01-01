@@ -1,0 +1,38 @@
+const Dialog = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("Button.zx");
+const Icon = @import("icon.zx").Icon;
+
+id: []const u8,
+title: []const u8,
+description: []const u8 = "",
+side: Side = .center,
+modal: bool = false,
+footer: ?zx.Component = null,
+
+pub const Side = enum { center, left, right, bottom };
+
+pub fn render(self: Dialog, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <dialog
+            @{allocator}
+            id={self.id}
+            class=`{css.class("dialog")} is-{@tagName(self.side)}`
+            role={if (self.modal) "alertdialog" else "dialog"}
+            aria-label={self.title}
+            closedby={if (self.modal) "closerequest" else "any"}
+        >
+            <header class={css.class("dialog-head")}>
+                <div>
+                    <h2>{self.title}</h2>
+                    {if (self.description.len > 0) (<p>{self.description}</p>)}
+                </div>
+                {if (!self.modal) (<Button variant={.ghost} size={.icon} closes={self.id} title="Close"><Icon name={.x} /></Button>)}
+            </header>
+            {children}
+            {if (self.footer) |footer| (<footer class={css.class("dialog-foot")}>{footer}</footer>)}
+        </dialog>
+    );
+}

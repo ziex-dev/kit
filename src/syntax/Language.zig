@@ -6,6 +6,7 @@ const std = @import("std");
 const zx = @import("zx");
 const languages = @import("languages.zig");
 const Text = @import("Text.zig");
+
 const js = zx.client.js;
 
 pub const Token = Text.Token;
@@ -15,12 +16,10 @@ step: enum { response, bytes, unpacked, instance } = .response,
 arrived: js.Callback = .{ .id = 0 },
 broke: js.Callback = .{ .id = 0 },
 exports: js.Object = .{ .value = .undefined },
-// What `wait` waits for, once something does.
 end: ?js.Object = null,
 
 var all: [count]Language = @splat(.{});
 const count = @typeInfo(languages.Language).@"enum".field_names.len;
-// After any of them has loaded.
 pub var on_ready: ?*const fn () void = null;
 
 pub fn find(name: []const u8) ?*Language {
@@ -39,7 +38,7 @@ pub fn load(language: *Language) void {
     language.fetch() catch |err| language.fail(err);
 }
 
-// Suspends until it has loaded.
+/// Suspends until it has loaded.
 pub fn wait(language: *Language) !void {
     if (language.state == .idle) language.load();
     if (language.state == .loading) {
@@ -129,13 +128,13 @@ pub fn fail(language: *Language, err: anyerror) void {
     language.finish(.failed);
 }
 
-// In UTF-16 units, with the kinds of `Painter.zig`.
+/// In UTF-16 units, with the kinds of `Painter.zig`.
 pub fn highlight(language: *Language, gpa: std.mem.Allocator, source: []const u8) ![]const Token {
     try language.send(source);
     return language.read(gpa, try language.countOf("highlight", .{source.len}));
 }
 
-// The rest is for a text that stays open under an id, and counts bytes.
+/// The rest is for a text that stays open under an id, and counts bytes.
 pub fn track(language: *Language, id: u32, source: []const u8) !void {
     try language.send(source);
     if (!try language.does("track", .{ id, source.len })) return error.NotTracked;
@@ -167,7 +166,6 @@ pub fn pieces(language: *Language, gpa: std.mem.Allocator, id: u32) ![]const Tok
     return language.read(gpa, try language.countOf("pieces", .{id}));
 }
 
-// The zero-terminated text at `at`.
 pub fn nameAt(language: *Language, gpa: std.mem.Allocator, at: u32) ![]const u8 {
     var buffer: [32]u8 = undefined;
     const view = try language.memory(at, buffer.len);
@@ -202,7 +200,7 @@ fn read(language: *Language, gpa: std.mem.Allocator, len: u32) ![]const Token {
     return tokens;
 }
 
-// Anew each time, as memory that grows moves.
+/// Anew each time, as memory that grows moves.
 fn memory(language: *Language, at: u32, len: usize) !js.Object {
     const own = try language.exports.get(js.Object, "memory");
     defer own.deinit();

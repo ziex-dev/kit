@@ -1,8 +1,8 @@
-// Keys, typing, input methods and the clipboard.
 const std = @import("std");
 const core = @import("core.zig");
 const dom = @import("dom.zig");
 const View = @import("View.zig");
+
 const Command = core.Command;
 const keymap = core.keymap;
 const js = dom.js;
@@ -74,7 +74,7 @@ fn handle(view: *View, s: keymap.Stroke) bool {
     }
 }
 
-// What each kind of input does, for those a key didn't already do, as on touch screens.
+/// What each kind of input does, for those a key didn't already do, as on touch screens.
 const commands = std.StaticStringMap(Command).initComptime(.{
     .{ "insertLineBreak", .new_line },
     .{ "insertParagraph", .new_line },
@@ -119,7 +119,7 @@ fn onBeforeInput(view: *View, e: dom.Event) void {
     view.insertText(text);
 }
 
-// A corrected word, or a deletion by a screen's keyboard, is about a range that isn't selected.
+/// A corrected word, or a deletion by a screen's keyboard, is about a range that isn't selected.
 fn takeTarget(view: *View, e: dom.Event, kind: []const u8) void {
     if (!std.mem.eql(u8, kind, "insertReplacementText") and !std.mem.eql(u8, kind, "insertFromDrop")) return;
     const list = e.object().call(js.Object, "getTargetRanges", .{}) catch return;
@@ -137,8 +137,6 @@ fn boundary(view: *View, o: js.Object, node_name: []const u8, offset_name: []con
     defer node.deinit();
     return view.posOfPage(node.value, o.get(u32, offset_name) catch 0);
 }
-
-// --- Input methods --- //
 
 fn onCompositionStart(view: *View, _: dom.Event) void {
     const b = view.buffer orelse return;
@@ -165,7 +163,7 @@ fn onCompositionEnd(view: *View, _: dom.Event) void {
     }
 }
 
-// Also before anything else changes the text, as the row is about to be another.
+/// Also before anything else changes the text, as the row is about to be another.
 fn endComposition(view: *View) void {
     const index = view.composing orelse return;
     readRow(view, index);
@@ -188,7 +186,7 @@ fn onInput(view: *View, _: dom.Event) void {
     view.redraw();
 }
 
-// Makes the model's row what the page's is, as one edit around what differs.
+/// Makes the model's row what the page's is, as one edit around what differs.
 fn readRow(view: *View, index: u32) void {
     const b = view.buffer orelse return;
     const m = &b.model;
@@ -218,7 +216,7 @@ fn readRow(view: *View, index: u32) void {
     view.follow();
 }
 
-// Bytes into a row the page's cursor is.
+/// Bytes into a row the page's cursor is.
 fn pageHead(row: dom.Element, len: usize) usize {
     const sel = js.global.call(js.Object, "getSelection", .{}) catch return len;
     defer sel.deinit();
@@ -236,7 +234,7 @@ fn pageHead(row: dom.Element, len: usize) usize {
     return @min(text.len, len);
 }
 
-// Selections made by the page: by touch, a screen reader, or its own menus.
+/// Selections made by the page: by touch, a screen reader, or its own menus.
 fn onSelectionChange(view: *View, _: dom.Event) void {
     if (!view.focused or view.composing != null or view.pointer.busy()) return;
     const b = view.buffer orelse return;
@@ -254,8 +252,6 @@ fn onSelectionChange(view: *View, _: dom.Event) void {
     view.completion.movedAway();
     view.tip.cursorMoved();
 }
-
-// --- Clipboard --- //
 
 fn clipboard(e: dom.Event) ?js.Object {
     return e.object().get(?js.Object, "clipboardData") catch null;
@@ -328,7 +324,7 @@ fn sameLines(a: []const u8, b: []const u8) bool {
     return i == a.len;
 }
 
-// From the command palette, where the browser has to be asked and may ask the user.
+/// From the command palette, where the browser has to be asked and may ask the user.
 pub fn pasteFromClipboard(view: *View) bool {
     const nav = js.global.get(js.Object, "navigator") catch return false;
     defer nav.deinit();

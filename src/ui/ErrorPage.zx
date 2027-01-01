@@ -1,0 +1,19 @@
+const ErrorPage = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+code: []const u8 = "404",
+title: []const u8 = "Page not found",
+description: []const u8 = "The page may have moved, or the address may be wrong.",
+
+pub fn render(self: ErrorPage, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <main @{allocator} class={css.class("error-page")}>
+            <p class={css.class("error-code")}>{self.code}</p>
+            <h1 class={css.class("page-title")}>{self.title}</h1>
+            <p class={css.class("muted")}>{self.description}</p>
+            <div class={css.class("actions")}>{children}</div>
+        </main>
+    );
+}

@@ -1,4 +1,3 @@
-/// One choice in a Select, Combobox, RadioGroup or ToggleGroup.
 const Option = @This();
 
 const std = @import("std");

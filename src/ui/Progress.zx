@@ -1,0 +1,17 @@
+const Progress = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+percent: i64,
+label: []const u8 = "Progress",
+
+pub fn render(self: Progress, allocator: zx.Allocator) zx.Component {
+    const percent = std.math.clamp(self.percent, 0, 100);
+    return (
+        <div @{allocator} class={css.class("progress")} role="progressbar" aria-label={self.label} aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100">
+            <span style=`width:{percent}%`></span>
+        </div>
+    );
+}

@@ -1,4 +1,3 @@
-/// How a chart writes its numbers.
 const Format = @This();
 
 const std = @import("std");
@@ -18,6 +17,14 @@ pub fn text(format: Format, arena: std.mem.Allocator, value: f64) []const u8 {
 pub fn share(arena: std.mem.Allocator, part: f64, whole: f64) []const u8 {
     if (!(whole > 0)) return "0%";
     return arena.print("{d}%", .{@round(part / whole * 1000) / 10}) catch "";
+}
+
+pub fn positive(value: f64) f64 {
+    return if (value > 0 and std.math.isFinite(value)) value else 0;
+}
+
+pub fn percentOf(value: f64, whole: f64) f64 {
+    return if (whole > 0) @round(positive(value) / whole * 10_000) / 100 else 0;
 }
 
 test text {

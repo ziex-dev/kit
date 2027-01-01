@@ -1,0 +1,129 @@
+/// Questions an agent needs answered, as a form that posts to `url`. Check the answers on the server too.
+const Questionnaire = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("../ui/Button.zx");
+const Option = @import("../Option.zig");
+
+const js = zx.client.js;
+
+questions: []const Question,
+url: []const u8 = "",
+submit: []const u8 = "Send",
+/// One question at a time, for use inside an island.
+steps: bool = false,
+onsubmit: ?zx.EventHandler = null,
+
+pub const Question = struct {
+    name: []const u8,
+    title: []const u8,
+    hint: []const u8 = "",
+    options: []const Option = &.{},
+    multiple: bool = false,
+    /// A box for an answer in their own words, sent as the field's name with "_other" behind it.
+    other: bool = false,
+    optional: bool = false,
+};
+
+pub fn render(self: Questionnaire, allocator: zx.Allocator) zx.Component {
+    if (self.steps and self.questions.len > 1) return (<Stepped @{allocator} {..self} />);
+    return (
+        <form @{allocator} class={css.class("questionnaire")} method="post" action={self.url} onsubmit={self.onsubmit}>
+            {for (self.questions) |question| (<Fields {question} />)}
+            <footer><Button type={.submit} variant={.primary}>{self.submit}</Button></footer>
+        </form>
+    );
+}
+
+fn Stepped(allocator: zx.Allocator, hooks: *zx.Hooks, props: Questionnaire) zx.Component {
+    const step = hooks.state(usize, 0);
+    const last = props.questions.len - 1;
+    const now = @min(step.get(), last);
+    // Every question stays in the form, so its answers are kept and sent.
+    return (
+        <form
+            @{allocator}
+            class={css.class("questionnaire")}
+            method="post"
+            action={props.url}
+            novalidate={now < last}
+            onsubmit={if (now < last) hooks.bind(onNext, .{step}) else props.onsubmit}
+        >
+            <small role="status">Question {now + 1} of {props.questions.len}</small>
+            {for (props.questions, 0..) |question, i| (<Fields {question} hidden={i != now} />)}
+            <footer>
+                {if (now > 0) (<Button onclick={hooks.bind(onBack, .{step})}>Back</Button>)}
+                <Button type={.submit} variant={.primary}>{if (now < last) "Next" else props.submit}</Button>
+            </footer>
+        </form>
+    );
+}
+
+fn Fields(allocator: zx.Allocator, props: struct { question: Question, hidden: bool = false }) !zx.Component {
+    const question = props.question;
+    const required = !question.optional and !question.multiple and !question.other;
+    return (
+        <fieldset @{allocator} class={css.class("choices")} hidden={props.hidden} aria-describedby={if (question.hint.len > 0) try allocator.print("{s}-hint", .{question.name}) else null}>
+            <legend>{question.title}{if (question.optional) (<small> (optional)</small>)}</legend>
+            {if (question.hint.len > 0) (<p id=`{question.name}-hint` class={css.class("muted")}>{question.hint}</p>)}
+            {for (question.options) |option| (
+                <label class={css.class("question-option")}>
+                    <input
+                        class={if (question.multiple) css.class("checkbox") else css.class("radio")}
+                        type={if (question.multiple) "checkbox" else "radio"}
+                        name={question.name}
+                        value={option.value}
+                        disabled={option.disabled}
+                        {required}
+                    />
+                    <span>{option.label}{if (option.hint.len > 0) (<small class={css.class("hint")}>{option.hint}</small>)}</span>
+                </label>
+            )}
+            {if (question.other or question.options.len == 0) (
+                <input
+                    class={css.class("input")}
+                    type="text"
+                    name={if (question.options.len == 0) question.name else try allocator.print("{s}_other", .{question.name})}
+                    aria-label={if (question.options.len == 0) question.title else "Another answer"}
+                    placeholder={if (question.options.len == 0) "Your answer" else "Something else…"}
+                    required={question.options.len == 0 and !question.optional}
+                />
+            )}
+        </fieldset>
+    );
+}
+
+fn onBack(_: *zx.client.Event, step: *zx.State(usize)) void {
+    step.set(step.get() -| 1);
+}
+
+fn onNext(e: *zx.client.Event, step: *zx.State(usize)) void {
+    e.preventDefault();
+    const form = e.currentTarget() orelse return;
+    defer form.deinit();
+    if (form.call(js.Object, "querySelector", .{js.string("fieldset:not([hidden]) :invalid")})) |field| {
+        defer field.deinit();
+        field.call(void, "reportValidity", .{}) catch {};
+        return;
+    } else |_| {}
+    step.set(step.get() + 1);
+}
+
+test Questionnaire {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const questions: []const Question = &.{
+        .{ .name = "when", .title = "When?", .options = &.{.{ .value = "now", .label = "Now" }} },
+        .{ .name = "what", .title = "What?", .multiple = true, .other = true, .options = &.{.{ .value = "a", .label = "A" }} },
+        .{ .name = "why", .title = "Why?", .optional = true },
+    };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Questionnaire @allocator={arena.allocator()} {questions} url="/answers" />).render(&out.writer, .{});
+    const html = out.written();
+    try std.testing.expect(std.mem.find(u8, html, "hidden") == null);
+    for ([_][]const u8{ "type=\"radio\"", "type=\"checkbox\"", "name=\"what_other\"", "name=\"why\"" }) |part| {
+        try std.testing.expect(std.mem.find(u8, html, part) != null);
+    }
+}

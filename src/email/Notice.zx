@@ -1,0 +1,47 @@
+const Notice = @This();
+
+const std = @import("std");
+const Brand = @import("Brand.zig");
+const Message = @import("Message.zx");
+const Theme = @import("../Theme.zig");
+
+brand: Brand,
+title: []const u8,
+lines: []const []const u8,
+action: ?Action = null,
+footer: []const u8 = "",
+theme: Theme = .neutral,
+
+pub const Action = Message.Link;
+
+pub fn html(notice: Notice, arena: std.mem.Allocator) ![]const u8 {
+    return (try notice.toMessage(arena)).html(arena);
+}
+
+pub fn text(notice: Notice, arena: std.mem.Allocator) ![]const u8 {
+    return (try notice.toMessage(arena)).text(arena);
+}
+
+fn toMessage(notice: Notice, arena: std.mem.Allocator) !Message {
+    var blocks: std.ArrayList(Message.Block) = .empty;
+    for (notice.lines) |line| try blocks.append(arena, .{ .text = line });
+    if (notice.action) |action| try blocks.append(arena, .{ .button = action });
+    var brand = notice.brand;
+    brand.theme = notice.theme;
+    return .{ .brand = brand, .subject = notice.title, .blocks = blocks.items, .reason = notice.footer };
+}
+
+test Notice {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const notice: Notice = .{
+        .brand = .{ .name = "Kit", .url = "https://ziex.dev" },
+        .title = "Confirm your email",
+        .lines = &.{"1 < 2"},
+        .action = .{ .label = "Confirm", .url = "https://ziex.dev/?a=1&b=2" },
+    };
+    const sent = try notice.html(arena.allocator());
+    try std.testing.expect(std.mem.find(u8, sent, "1 &lt; 2") != null);
+    try std.testing.expect(std.mem.find(u8, sent, "href=\"https://ziex.dev/?a=1&amp;b=2\"") != null);
+    try std.testing.expectEqualStrings("1 < 2\n\nConfirm: https://ziex.dev/?a=1&b=2\n\n-- \nKit\n", try notice.text(arena.allocator()));
+}

@@ -1,10 +1,23 @@
-// `can_try` is for a part with a playground.
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("code.zx");
+const props = @import("props.zx");
+const registry = @import("registry.zx");
+const snippet = @import("snippet.zig");
+
+const examples = registry.examples;
+const File = snippet.File;
+const Row = props.Row;
+const rowsOf = props.rowsOf;
+
+/// `can_try` is for a part with a playground.
 pub const Part = struct { name: []const u8, rows: []const Row, can_try: bool };
 
 pub const Entry = struct {
     slug: []const u8,
     href: []const u8,
-    // Needs the server for each request, so it isn't prerendered.
+    /// Needs the server for each request, so it isn't prerendered.
     live: bool,
     title: []const u8,
     summary: []const u8,
@@ -107,15 +120,4 @@ comptime {
     }
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const registry = @import("registry.zx");
-const examples = registry.examples;
 pub const Group = registry.Group;
-const code = @import("code.zx");
-const props = @import("props.zx");
-const snippet = @import("snippet.zig");
-const File = snippet.File;
-const Row = props.Row;
-const rowsOf = props.rowsOf;

@@ -7,6 +7,7 @@ const core = @import("core.zig");
 const dom = @import("dom.zig");
 const features = @import("features.zig");
 const View = @import("View.zig");
+
 const Range = core.Model.Range;
 const js = dom.js;
 const gpa = dom.gpa;
@@ -15,10 +16,10 @@ const Unit = enum { character, word, line };
 
 const Drag = union(enum) {
     no,
-    // The others stay; the last one follows.
+    /// The others stay; the last one follows.
     select: struct { unit: Unit, first: Range, kept: []const Range },
     box: struct { row: u32, col: u32 },
-    // Pressed on the selection, which may be dragged from there.
+    /// Pressed on the selection, which may be dragged from there.
     press: struct { x: f64, y: f64, pos: u32 },
     move: struct { to: u32, copy: bool },
 };
@@ -27,14 +28,14 @@ view: *View,
 drag: Drag = .no,
 x: f64 = 0,
 y: f64 = 0,
-// Scrolls while the pointer is held outside.
+/// Scrolls while the pointer is held outside.
 scroll_timer: dom.Timer(Pointer, scrollMore) = .{},
-// A drop from elsewhere, before it's let go.
+/// A drop from elsewhere, before it's let go.
 over: ?u32 = null,
-// The page is about to select where a finger was, which must not be undone.
+/// The page is about to select where a finger was, which must not be undone.
 touched: bool = false,
 is_inside: bool = false,
-// The word a click with the key held goes to the definition of, once it's known to have one.
+/// The word a click with the key held goes to the definition of, once it's known to have one.
 link: ?Link = null,
 link_timer: dom.Timer(Pointer, askLink) = .{},
 
@@ -75,12 +76,9 @@ pub fn busy(self: *const Pointer) bool {
     return self.drag != .no;
 }
 
-// Where dragged text would go.
 pub fn dropAt(self: *const Pointer) ?u32 {
     return if (self.drag == .move) self.drag.move.to else self.over;
 }
-
-// --- Links to definitions --- //
 
 fn onKey(self: *Pointer, e: dom.Event) void {
     if (self.is_inside or self.link != null) self.look(e);
@@ -118,7 +116,7 @@ fn askLink(self: *Pointer) void {
     f(p.ctx, v, t, .definition, link.from);
 }
 
-// Whether the answer is for the word under the pointer rather than for a click.
+/// Whether the answer is for the word under the pointer rather than for a click.
 pub fn giveLink(self: *Pointer, t: features.Ticket, places: []const features.Place) bool {
     const link = &(self.link orelse return false);
     if (link.serial != t.serial) return false;
@@ -157,7 +155,7 @@ fn isTouch(e: dom.Event) bool {
     return std.mem.eql(u8, e.string(fixed.allocator(), "pointerType"), "touch");
 }
 
-// Keeps the page from selecting on its own; the pointer events do it.
+/// Keeps the page from selecting on its own; the pointer events do it.
 fn onMouseDown(self: *Pointer, e: dom.Event) void {
     if (self.drag != .no) e.prevent();
 }
@@ -281,7 +279,7 @@ fn onDown(self: *Pointer, e: dom.Event) void {
 
 var last_click: struct { time: f64 = -1000, x: f64 = 0, y: f64 = 0, count: u32 = 0 } = .{};
 
-// Pointer events don't count clicks everywhere.
+/// Pointer events don't count clicks everywhere.
 fn clicks(self: *const Pointer) u32 {
     const time = dom.now();
     const again = time - last_click.time < 500 and @abs(self.x - last_click.x) < 5 and @abs(self.y - last_click.y) < 5;
@@ -316,7 +314,6 @@ fn onMove(self: *Pointer, e: dom.Event) void {
     self.track();
 }
 
-// Follows the pointer to where it is now.
 fn track(self: *Pointer) void {
     const v = self.view;
     const m = &(v.buffer orelse return).model;
@@ -385,7 +382,7 @@ fn onCancel(self: *Pointer, _: dom.Event) void {
     self.view.redraw();
 }
 
-// The menu is about what's under the pointer, unless that's selected.
+/// The menu is about what's under the pointer, unless that's selected.
 fn onContextMenu(self: *Pointer, e: dom.Event) void {
     const v = self.view;
     const m = &(v.buffer orelse return).model;
@@ -397,8 +394,6 @@ fn onContextMenu(self: *Pointer, e: dom.Event) void {
     m.selectOne(.at(at.pos)) catch return;
     v.draw();
 }
-
-// --- The gutter --- //
 
 fn onGutterDown(self: *Pointer, e: dom.Event) void {
     const v = self.view;
@@ -429,9 +424,7 @@ fn onGutterDown(self: *Pointer, e: dom.Event) void {
     self.track();
 }
 
-// --- Text from elsewhere --- //
-
-// Ours is dragged with the pointer.
+/// Ours is dragged with the pointer.
 fn onDragStart(_: *Pointer, e: dom.Event) void {
     e.prevent();
 }

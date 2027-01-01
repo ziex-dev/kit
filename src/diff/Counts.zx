@@ -1,0 +1,16 @@
+const Counts = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+added: usize,
+removed: usize,
+
+pub fn render(self: Counts, allocator: zx.Allocator) zx.Component {
+    return (
+        <span @{allocator} class={css.class("diff-counts")}>
+            {if (self.added > 0) (<span class="is-added">+{self.added}</span>)}
+            {if (self.removed > 0) (<span class="is-removed">−{self.removed}</span>)}
+        </span>
+    );
+}

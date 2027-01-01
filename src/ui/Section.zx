@@ -1,0 +1,20 @@
+/// A title and a hint beside the fields or content they explain, for settings pages.
+const Section = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+title: []const u8,
+description: []const u8 = "",
+
+pub fn render(self: Section, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <section @{allocator} class={css.class("section")}>
+            <div>
+                <h2 class={css.class("section-title")}>{self.title}</h2>
+                {if (self.description.len > 0) (<p class={css.class("muted")}>{self.description}</p>)}
+            </div>
+            <div class={css.class("section-body")}>{children}</div>
+        </section>
+    );
+}

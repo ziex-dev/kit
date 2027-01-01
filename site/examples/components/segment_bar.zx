@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.SegmentBar @allocator={page.arena} title="Storage" description="58 of 100 GB used" unit=" GB" max={100} {segments} />);
 }
 
-const segments: []const kit.chart.Slice = &.{
+const segments: []const kit.SegmentBar.Slice = &.{
     .{ .label = "Photos", .value = 31 },
     .{ .label = "Videos", .value = 18 },
     .{ .label = "Documents", .value = 9 },

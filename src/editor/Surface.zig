@@ -2,24 +2,49 @@
 /// The browser only types letters; every other change is one to the blocks, written back.
 const Surface = @This();
 
+const std = @import("std");
+const zx = @import("zx");
+const blocks = @import("blocks.zig");
+const commands = @import("commands.zig");
+const css = @import("../css.zig");
+const dom = @import("dom.zig");
+const edit = @import("edit.zig");
+const html = @import("html.zig");
+const image_types = @import("image.zig");
+const images = @import("images.zig");
+const isSafe = @import("../markdown.zig").isSafe;
+const model = @import("model.zig");
+const view = @import("view.zig");
+const Document = @import("Document.zig");
+const History = @import("History.zig");
+const ImageTools = @import("ImageTools.zig");
+const Shown = @import("Shown.zig");
+
+const js = zx.client.js;
+const web = zx.client.web;
+const Allocator = std.mem.Allocator;
+const Command = commands.Command;
+const Doc = model.Doc;
+const Image = image_types.Image;
+const Tools = commands.Tools;
+
 gpa: Allocator,
 id: []const u8,
 options: Options,
 settings: Settings,
-// The `value` it was last given.
+/// The `value` it was last given.
 given: []const u8,
-// What it says now.
+/// What it says now.
 current: []const u8 = "",
-// As of the last `change` event.
+/// As of the last `change` event.
 told: []const u8 = "",
 document: Document,
 history: History,
 shown: Shown = .{},
 shown_arena: std.heap.ArenaAllocator,
 page: ?Page = null,
-// Where the selection was, for when the focus is in a box.
+/// Where the selection was, for when the focus is in a box.
 place: ?html.Selection = null,
-// The picture clicked last.
 picked: ?web.Element = null,
 jobs: std.ArrayList(Job) = .empty,
 is_editing_image: bool = false,
@@ -28,14 +53,14 @@ is_composing: bool = false,
 is_pressed: bool = false,
 is_plain_paste: bool = false,
 is_erasing: bool = false,
-// Closed with Escape, until there is no "/" any more.
+/// Closed with Escape, until there is no "/" any more.
 is_menu_dismissed: bool = false,
 is_telling: bool = false,
 frame_wanted: bool = false,
-// For the next frame: a new `value`, and a box whose input wants the focus.
+/// For the next frame: a new `value`, and a box whose input wants the focus.
 is_given: bool = false,
 is_box_new: bool = false,
-// Waiting for a promise, which has to come back to something.
+/// Waiting for a promise, which has to come back to something.
 waiting: u32 = 0,
 is_closed: bool = false,
 
@@ -67,7 +92,6 @@ pub const Settings = struct {
     }
 };
 
-// Its elements, once they are there.
 const Page = struct {
     frame: web.HtmlElement,
     root: web.HtmlElement,
@@ -80,7 +104,6 @@ const Page = struct {
 };
 
 const Job = struct {
-    // Of the placeholder in the text.
     number: u32 = 0,
     source: union(enum) { file: web.File, image: struct { element: web.HtmlImageElement, figure: web.Element } },
 
@@ -120,7 +143,7 @@ pub fn create(gpa: Allocator, id: []const u8, value: []const u8, settings: Setti
     return s;
 }
 
-// New props. The page follows in the next frame, not while it is being rendered.
+/// New props. The page follows in the next frame, not while it is being rendered.
 pub fn configure(s: *Surface, value: []const u8, settings: Settings) !void {
     if (!std.mem.eql(u8, s.given, value)) {
         const is_new = !std.mem.eql(u8, s.current, value);
@@ -233,7 +256,7 @@ fn applySettings(s: *Surface) void {
     root.setAttribute("tabindex", "0");
 }
 
-// Drops the editors whose elements are gone. Called when a component leaves the page, a frame later.
+/// Drops the editors whose elements are gone. Called when a component leaves the page, a frame later.
 pub fn sweep() void {
     if (!sweep_wanted) _ = web.window().requestAnimationFrame(.fromFn(onSweep, .{ .once = true }));
     sweep_wanted = true;
@@ -283,12 +306,12 @@ fn destroy(s: *Surface) void {
     gpa.destroy(s);
 }
 
-// What it says, until the next change.
+/// What it says, until the next change.
 pub fn markdown(s: *const Surface) []const u8 {
     return s.current;
 }
 
-// Starts over with another text, which nothing before it can be undone to.
+/// Starts over with another text, which nothing before it can be undone to.
 pub fn setMarkdown(s: *Surface, text: []const u8) !void {
     var arena: std.heap.ArenaAllocator = .init(s.gpa);
     defer arena.deinit();
@@ -323,7 +346,7 @@ pub fn focus(s: *Surface) void {
 
 const Read = struct { doc: Doc, nodes: []const []const u8 };
 
-// The page as blocks, with the selection in them.
+/// The page as blocks, with the selection in them.
 fn read(s: *Surface, arena: Allocator) !Read {
     const root = try html.parse(arena, try s.markup(arena));
     const nodes = try arena.alloc([]const u8, root.children.items.len);
@@ -336,7 +359,6 @@ fn markup(s: *Surface, arena: Allocator) ![]const u8 {
     const value = s.page.?.root.innerHtml();
     defer value.deinit();
     const all = try value.string(arena);
-    // Only for show.
     const without = try std.mem.replaceOwned(u8, arena, all, " class=\"is-picked\"", "");
     return std.mem.replaceOwned(u8, arena, without, " class=\"\"", "");
 }
@@ -347,13 +369,13 @@ fn writeAll(arena: Allocator, nodes: []const *html.Node) ![]const u8 {
     return out.written();
 }
 
-// Somewhere to go on writing, below anything that isn't text.
+/// Somewhere to go on writing, below anything that isn't text.
 fn end(_: *Surface, doc: *Doc) !void {
     const list = doc.blocks.items;
     if (list.len == 0 or !list[list.len - 1].hasText()) try doc.blocks.append(doc.arena, .{});
 }
 
-// Puts changed blocks in the page. The others keep their elements, so pictures don't flicker.
+/// Puts changed blocks in the page. The others keep their elements, so pictures don't flicker.
 fn put(s: *Surface, was: Read, doc: *Doc, how: How) !void {
     try s.end(doc);
     const page = s.page.?;
@@ -391,7 +413,7 @@ fn put(s: *Surface, was: Read, doc: *Doc, how: How) !void {
     try s.settle(doc.arena, doc, how);
 }
 
-// Browsers only follow the caret where they moved it themselves.
+/// Browsers only follow the caret where they moved it themselves.
 fn reveal(s: *Surface) void {
     const element = dom.around(s.page.?.root.as(web.Element), "p, h1, h2, h3, h4, h5, h6, li, blockquote, pre") orelse return;
     defer element.deinit();
@@ -403,7 +425,6 @@ fn reveal(s: *Surface) void {
 
 const How = enum { typing, step };
 
-// After any change to the page.
 fn settle(s: *Surface, arena: Allocator, doc: *const Doc, how: How) !void {
     const place = try dom.selectionIn(arena, s.page.?.root.as(web.Element));
     if (place) |one| try s.keep(one);
@@ -443,7 +464,7 @@ fn notify(s: *Surface) void {
     if (s.options.onchange) |onchange| onchange(s);
 }
 
-// As an element of a form would, so a handler around it hears of it.
+/// As an element of a form would, so a handler around it hears of it.
 fn dispatch(s: *Surface, comptime name: []const u8) void {
     s.is_telling = true;
     defer s.is_telling = false;
@@ -452,7 +473,7 @@ fn dispatch(s: *Surface, comptime name: []const u8) void {
     _ = s.page.?.field.dispatchEvent(event);
 }
 
-// One change to the blocks. False when there was nothing to do.
+/// One change to the blocks. False when there was nothing to do.
 fn change(s: *Surface, comptime op: anytype, args: anytype) bool {
     return s.tryChange(op, args) catch |err| {
         log(err);
@@ -472,7 +493,6 @@ fn tryChange(s: *Surface, comptime op: anytype, args: anytype) !bool {
     return true;
 }
 
-// Looks at the text again, for the toolbar and the rest around it.
 fn look(s: *Surface, cause: Cause) !void {
     if (s.page == null or s.shown.is_source) return;
     var arena: std.heap.ArenaAllocator = .init(s.gpa);
@@ -602,7 +622,6 @@ fn boxAt(s: *Surface, box: Shown.Box) Shown.Place {
     return s.placeOf(at.x, if (is_above) at.y - 6 else at.y + at.height + 6, is_above);
 }
 
-// Does what a button or an entry of the menu says.
 pub fn run(s: *Surface, command: Command) void {
     if (s.page == null) return;
     if (command == .source) return s.toggleSource() catch |err| log(err);
@@ -678,7 +697,6 @@ fn toggleSource(s: *Surface) !void {
     s.focus();
 }
 
-// Typed in the Markdown view.
 pub fn onSource(s: *Surface) void {
     if (s.is_telling or !s.shown.is_source) return;
     const value = s.page.?.field.value(s.gpa) catch return;
@@ -715,14 +733,13 @@ pub fn closeBox(s: *Surface) void {
     s.focusBack();
 }
 
-// To the text, with the selection it had.
+/// To the text, with the selection it had.
 fn focusBack(s: *Surface) void {
     const page = s.page orelse return;
     s.focus();
     if (s.place) |place| dom.select(page.root.as(web.Element), place);
 }
 
-// What was typed in the box: the address of a link or a picture.
 pub fn submitBox(s: *Surface, address: []const u8) void {
     const box = s.shown.box;
     s.shown.box = .none;
@@ -738,7 +755,7 @@ pub fn submitBox(s: *Surface, address: []const u8) void {
     if (!did or s.shown.box == .none) zx.client.rerender();
 }
 
-// "ziex.dev" is meant as a site, not as a page of this one.
+/// "ziex.dev" is meant as a site, not as a page of this one.
 fn withScheme(buffer: []u8, address: []const u8) []const u8 {
     const host = address[0 .. std.mem.findAny(u8, address, "/?#") orelse address.len];
     const is_host = std.mem.findScalar(u8, host, '.') != null and host[0] != '.' and std.mem.findAny(u8, host, " :@") == null;
@@ -761,7 +778,6 @@ pub fn openLink(s: *Surface) void {
     web.window().open(address, "_blank", "noopener").deinit();
 }
 
-// The language of the code or the name of the callout.
 pub fn rename(s: *Surface, name: []const u8) void {
     s.focusBack();
     _ = s.change(edit.rename, .{name});
@@ -785,7 +801,6 @@ fn dropSlash(doc: *Doc) !bool {
     return edit.dropSlash(doc);
 }
 
-// One step to undo, not two.
 fn chosen(doc: *Doc, command: Command) !bool {
     _ = edit.dropSlash(doc);
     if (command.style()) |style| {
@@ -802,7 +817,7 @@ pub fn submitTyped(s: *Surface) void {
     s.submitBox(address);
 }
 
-// The focus, from one part of the toolbar to another.
+/// The focus, from one part of the toolbar to another.
 pub fn moveTool(s: *Surface, toolbar: js.Object, to: enum { back, on, first, last }) void {
     const all = (web.Element{ .h = toolbar.value }).querySelectorAll("button, select");
     defer all.deinit();
@@ -911,7 +926,7 @@ fn replaceBlocks(doc: *Doc, typed: []const u8) !bool {
     return edit.insertText(doc, typed);
 }
 
-// True when it is done here, and not by the browser.
+/// True when it is done here, and not by the browser.
 fn erase(s: *Surface, side: enum { before, after }) bool {
     return s.tryErase(side == .before) catch |err| {
         log(err);
@@ -973,7 +988,7 @@ fn lastTyped(doc: *const Doc) []const u8 {
     return if (before.len > 0) before[before.len - 1 ..] else "\x00";
 }
 
-// Browsers leave text outside of any block, and `<div>`s.
+/// Browsers leave text outside of any block, and `<div>`s.
 fn isTidy(nodes: []const []const u8) bool {
     for (nodes) |node| {
         for ([_][]const u8{ "<p", "<h", "<ul", "<ol", "<blockquote", "<pre", "<figure" }) |tag| {
@@ -1221,7 +1236,7 @@ fn onRelease(s: *Surface, args: []const js.Value) void {
     s.wantFrame();
 }
 
-// A press outside of the editor closes what it had open.
+/// A press outside of the editor closes what it had open.
 fn leaveBox(s: *Surface, event: js.Value) void {
     if (s.picked == null and !s.shown.box.isEdit()) return;
     const target = (web.Event{ .h = event }).target() orelse return;
@@ -1250,7 +1265,7 @@ fn onBlur(s: *Surface, _: []const js.Value) void {
     s.tellChange();
 }
 
-// As an input does, once the focus leaves with another text than it came to.
+/// As an input does, once the focus leaves with another text than it came to.
 pub fn tellChange(s: *Surface) void {
     if (std.mem.eql(u8, s.told, s.current)) return;
     setText(s.gpa, &s.told, s.current) catch return;
@@ -1316,7 +1331,7 @@ fn pick(s: *Surface, figure: ?web.Element) void {
     if (figure) |one| one.setClassName("is-picked");
 }
 
-// The picture next to the caret, for Backspace and Delete.
+/// The picture next to the caret, for Backspace and Delete.
 fn pickNear(s: *Surface, is_before: bool) void {
     const root = s.page.?.root.as(web.Element);
     const block = dom.around(root, "p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote") orelse return;
@@ -1346,7 +1361,7 @@ pub fn deletePicked(s: *Surface) void {
     _ = s.change(deleteNode, .{ s, i orelse return });
 }
 
-// Changes one picture by its place among the elements, where lists are one with all of their items.
+/// Changes one picture by its place among the elements, where lists are one with all of their items.
 fn deleteNode(doc: *Doc, s: *Surface, i: usize) !bool {
     const at = try s.blockAt(doc, i) orelse return false;
     _ = doc.blocks.orderedRemove(at);
@@ -1372,7 +1387,7 @@ fn blockAt(s: *Surface, doc: *const Doc, node: usize) !?usize {
     return null;
 }
 
-// What the picked picture shows, for who can't see it.
+/// What the picked picture shows, for who can't see it.
 pub fn pickedAlt(s: *Surface, arena: Allocator) []const u8 {
     const figure = s.picked orelse return "";
     const image = figure.querySelector("img") orelse return "";
@@ -1448,7 +1463,7 @@ fn onPicked(s: *Surface, args: []const js.Value) void {
     _ = s.takeFiles(target.as(web.HtmlInputElement).files() orelse return);
 }
 
-// Uploads the pictures among them. False when there are none.
+/// Uploads the pictures among them. False when there are none.
 fn takeFiles(s: *Surface, files: web.FileList) bool {
     defer files.deinit();
     var any = false;
@@ -1480,7 +1495,7 @@ fn addJob(s: *Surface, job: Job) void {
     s.jobs.append(s.gpa, job) catch job.deinit();
 }
 
-// One at a time, since the image tools are one dialog.
+/// One at a time, since the image tools are one dialog.
 fn work(s: *Surface) void {
     while (!s.is_editing_image and s.jobs.items.len > 0 and !s.is_closed) {
         s.is_editing_image = true;
@@ -1544,7 +1559,7 @@ fn onEdited(context: ?*anyopaque, result: ?ImageTools.Result) void {
     s.work();
 }
 
-// The first job, as edited in the image tools or as it came.
+/// The first job, as edited in the image tools or as it came.
 fn upload(s: *Surface, edited: ?ImageTools.Result) void {
     var arena: std.heap.ArenaAllocator = .init(s.gpa);
     defer arena.deinit();
@@ -1589,7 +1604,7 @@ fn setNodeAddress(doc: *Doc, s: *Surface, i: usize, address: []const u8) !bool {
     return true;
 }
 
-// Also in what can be undone to, where the placeholder would never end.
+/// Also in what can be undone to, where the placeholder would never end.
 fn replaceUpload(s: *Surface, number: u32, new: []const u8) !void {
     var arena: std.heap.ArenaAllocator = .init(s.gpa);
     defer arena.deinit();
@@ -1629,7 +1644,7 @@ fn wallClock() u64 {
     return @intFromFloat(date.call(f64, "now", .{}) catch 0);
 }
 
-// Posts it as the `file` of a form. The answer is its address, as text or as the `url` of a JSON object.
+/// Posts it as the `file` of a form. The answer is its address, as text or as the `url` of a JSON object.
 fn send(arena: Allocator, url: []const u8, image: Image) ![]const u8 {
     const blob = web.Blob.new(.{js.bytes(image.bytes)}, .{ .type = js.string(image.mime) });
     defer blob.deinit();
@@ -1651,28 +1666,3 @@ fn send(arena: Allocator, url: []const u8, image: Image) ![]const u8 {
     const parsed = try std.json.parseFromSliceLeaky(struct { url: []const u8 }, arena, answer, .{ .ignore_unknown_fields = true });
     return parsed.url;
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const css = @import("../css.zig");
-const blocks = @import("blocks.zig");
-const commands = @import("commands.zig");
-const dom = @import("dom.zig");
-const edit = @import("edit.zig");
-const html = @import("html.zig");
-const image_types = @import("image.zig");
-const images = @import("images.zig");
-const model = @import("model.zig");
-const view = @import("view.zig");
-const Document = @import("Document.zig");
-const History = @import("History.zig");
-const ImageTools = @import("ImageTools.zig");
-const Shown = @import("Shown.zig");
-const isSafe = @import("../markdown/parse.zig").isSafe;
-const js = zx.client.js;
-const web = zx.client.web;
-const Allocator = std.mem.Allocator;
-const Command = commands.Command;
-const Doc = model.Doc;
-const Image = image_types.Image;
-const Tools = commands.Tools;

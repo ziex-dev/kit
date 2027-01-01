@@ -1,13 +1,15 @@
-// The HTML of one row: a span with one text for each piece that looks different, and nothing else,
-// so places in the page and in the text are easy to go between.
+//! The HTML of one row: a span with one text for each piece that looks different, and nothing else,
+//! so places in the page and in the text are easy to go between.
+
 const std = @import("std");
 const core = @import("core.zig");
 const html = @import("html.zig");
+
 const Token = core.tokens.Token;
 const Layer = core.tokens.Layer;
 const Writer = std.Io.Writer;
 
-// A class put on a piece of text, like a problem's underline. They may overlap.
+/// A class put on a piece of text, like a problem's underline. They may overlap.
 pub const Mark = struct { from: u32, to: u32, class: []const u8 };
 
 pub const Row = struct {
@@ -15,15 +17,15 @@ pub const Row = struct {
     from: u32,
     to: u32,
     syntax: *const Layer,
-    // Said by the language server, which knows better where both do.
+    /// Said by the language server, which knows better where both do.
     semantic: *const Layer,
     marks: []const Mark = &.{},
 };
 
-// The rest of a very long row isn't highlighted.
+/// The rest of a very long row isn't highlighted.
 const max_highlighted = 10_000;
 
-// `starts` is given where each span's text starts.
+/// `starts` is given where each span's text starts.
 pub fn write(w: *Writer, r: Row, gpa: std.mem.Allocator, starts: *std.ArrayList(u32)) !void {
     if (r.from == r.to) return w.writeAll("<br>");
     const end = @min(r.to, r.text.boundary(r.from +| max_highlighted));
@@ -126,7 +128,6 @@ test "rows > tokens and marks split the text" {
         &.{.{ .from = 3, .to = 5, .kind = .function }},
         &.{.{ .from = 4, .to = 6, .class = "bad" }},
     );
-    // Tokens over several lines, and a variable the grammar knows more of.
     try expectRow(
         "<span class=\"tok-comment\">a</span><span class=\"tok-property tok-deprecated\">b</span>",
         "ab\nc",

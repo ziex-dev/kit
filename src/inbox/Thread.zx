@@ -1,0 +1,197 @@
+/// What people wrote to each other, by day, with the newest in view. Its children go below, such as a `kit.PromptBox`.
+const Thread = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Avatar = @import("../ui/Avatar.zx");
+const Date = @import("../Date.zig");
+const File = @import("../chat/types.zig").File;
+const Files = @import("../chat/Files.zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const Keep = @import("Keep.zx");
+const More = @import("More.zx");
+
+title: []const u8,
+description: []const u8 = "",
+messages: []const Message,
+/// Back to the list, where only one of them fits.
+back: []const u8 = "",
+/// Links to the messages before and after these, when there are more.
+older: []const u8 = "",
+newer: []const u8 = "",
+/// Or what loads them, as that end comes near. What you read stays where it is. They only run in an island.
+onolder: ?zx.EventHandler = null,
+onnewer: ?zx.EventHandler = null,
+actions: ?zx.Component = null,
+/// For "Today" and "Yesterday".
+today: ?Date = null,
+utc_offset_minutes: i32 = 0,
+
+pub const Status = enum { none, sending, sent, delivered, read, failed };
+
+pub const Message = struct {
+    from: []const u8 = "",
+    text: []const u8 = "",
+    /// Yours, on the right.
+    mine: bool = false,
+    /// Seconds since 1970, or 0 to show no time.
+    at: i64 = 0,
+    avatar: []const u8 = "",
+    files: []const File = &.{},
+    /// Only the team sees it.
+    note: bool = false,
+    status: Status = .none,
+    /// Shown below it, such as "👍 2".
+    reactions: []const []const u8 = &.{},
+    /// To link to it as `#id`. With `onolder` or `onnewer`, give every message one: it tells which are still there.
+    id: ?[]const u8 = null,
+    marked: bool = false,
+
+    /// Follows `before` closely enough to sit in one group with it.
+    fn continues(message: Message, before: Message) bool {
+        return message.mine == before.mine and message.note == before.note and
+            std.mem.eql(u8, message.from, before.from) and message.at -| before.at < 5 * std.time.s_per_min;
+    }
+};
+
+pub fn render(self: Thread, allocator: zx.Allocator, hooks: *zx.Hooks, children: zx.Component) !zx.Component {
+    const clock: Clock = .{ .offset = @as(i64, self.utc_offset_minutes) * std.time.s_per_min, .today = self.today };
+    const messages = self.messages;
+    const box: ?[]const u8 = if (self.onolder != null or self.onnewer != null) try allocator.print("thread-{s}", .{hooks.id}) else null;
+    const first = if (messages.len > 0) try keyOf(allocator, messages[0], 0) else "";
+    const last = if (messages.len > 0) try keyOf(allocator, messages[messages.len - 1], messages.len - 1) else "";
+    return (
+        <section @{allocator} class={css.class("thread")} aria-label={self.title}>
+            <header>
+                {if (self.back.len > 0) (<a class={css.class("btn btn-ghost btn-icon thread-back")} href={self.back} aria-label="Back to the list"><Icon name={.chevron_left} /></a>)}
+                <div>
+                    <strong>{self.title}</strong>
+                    {if (self.description.len > 0) (<small>{self.description}</small>)}
+                </div>
+                {if (self.actions) |actions| (<div class={css.class("actions")}>{actions}</div>)}
+            </header>
+            <div id={box} class={css.class("messages")} role="log" tabindex="0" aria-label="Messages">
+                <ol class={css.class("messages-list")}>
+                    {if (self.older.len > 0) (<li class={css.class("thread-more")}><a class={css.class("btn btn-sm")} href={self.older}>Older messages</a></li>)}
+                    {if (self.onolder) |onmore| (<li class={css.class("thread-more")}><More key={first} label="Older messages" {onmore} /></li>)}
+                    {for (messages, 0..) |message, i| (<Entry key={try keyOf(allocator, message, i)} {message} before={if (i > 0) messages[i - 1] else null} {clock} />)}
+                    {if (self.newer.len > 0) (<li class={css.class("thread-more")}><a class={css.class("btn btn-sm")} href={self.newer}>Newer messages</a></li>)}
+                    {if (self.onnewer) |onmore| (<li class={css.class("thread-more")}><More key={last} label="Newer messages" {onmore} /></li>)}
+                </ol>
+                {if (box) |id| (<Keep key={try std.mem.concat(allocator, u8, &.{ first, " ", last })} box={id} />)}
+            </div>
+            <footer>{children}</footer>
+        </section>
+    );
+}
+
+fn keyOf(allocator: zx.Allocator, message: Message, index: usize) ![]const u8 {
+    return message.id orelse try allocator.print("#{d}", .{index});
+}
+
+const Clock = struct {
+    offset: i64,
+    today: ?Date,
+
+    fn day(clock: Clock, at: i64) Date {
+        return .of(at + clock.offset);
+    }
+
+    fn dayName(clock: Clock, arena: std.mem.Allocator, at: i64) ![]const u8 {
+        const date = clock.day(at);
+        if (clock.today) |today| {
+            if (date.order(today) == .eq) return "Today";
+            if (date.order(today.addDays(-1)) == .eq) return "Yesterday";
+        }
+        return date.short(arena);
+    }
+
+    fn time(clock: Clock, arena: std.mem.Allocator, at: i64) ![]const u8 {
+        const minutes: u64 = @intCast(@divTrunc(@mod(at + clock.offset, std.time.s_per_day), std.time.s_per_min));
+        return arena.print("{d:0>2}:{d:0>2}", .{ minutes / 60, minutes % 60 });
+    }
+};
+
+fn Entry(allocator: zx.Allocator, props: struct { message: Message, before: ?Message, clock: Clock }) !zx.Component {
+    const message = props.message;
+    const clock = props.clock;
+    const new_day = message.at > 0 and (props.before == null or clock.day(message.at).order(clock.day(props.before.?.at)) != .eq);
+    const joined = !new_day and props.before != null and message.continues(props.before.?);
+    const who = if (message.from.len > 0) message.from else if (message.mine) "You" else "Them";
+    return (
+        <fragment @{allocator}>
+            {if (new_day) (<li class={css.class("thread-day")}><span>{try clock.dayName(allocator, message.at)}</span></li>)}
+            <li id={message.id} class=`{css.class("thread-message")}{if (message.marked) " is-marked" else ""}{if (message.mine) " is-mine" else ""}{if (message.note) " is-note" else ""}{if (joined) " is-joined" else ""}`>
+                {if (!message.mine and !joined) (<Avatar name={who} src={message.avatar} size={.sm} />)}
+                <div>
+                    {if (joined) (<span class={css.class("sr-only")}>{who}:</span>) else (<small>{who}{if (message.note) " left a note" else ""}</small>)}
+                    <Files files={message.files} />
+                    {if (message.text.len > 0) (<p>{message.text}</p>)}
+                    {if (message.reactions.len > 0) (<span class={css.class("thread-reactions")}>{for (message.reactions) |reaction| (<span>{reaction}</span>)}</span>)}
+                    {if (message.at > 0 or message.status != .none) (
+                        <small class={if (message.status == .failed) "is-failed" else null}>
+                            {if (message.at > 0) (<time>{try clock.time(allocator, message.at)}</time>)}
+                            {if (message.status != .none) (<span>{statusOf(message.status)}</span>)}
+                        </small>
+                    )}
+                </div>
+            </li>
+        </fragment>
+    );
+}
+
+fn statusOf(status: Status) []const u8 {
+    return switch (status) {
+        .none => "",
+        .sending => "Sending…",
+        .sent => "Sent",
+        .delivered => "Delivered",
+        .read => "Read",
+        .failed => "Not sent",
+    };
+}
+
+fn ignore(_: *zx.client.Event) void {}
+
+test Clock {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    // 2026-12-27 23:30 UTC, which is the next day two hours east.
+    const at = 1_798_414_200;
+    const utc: Clock = .{ .offset = 0, .today = .{ .year = 2026, .month = 12, .day = 28 } };
+    const east: Clock = .{ .offset = 2 * std.time.s_per_hour, .today = utc.today };
+    try std.testing.expectEqualStrings("Yesterday", try utc.dayName(arena.allocator(), at));
+    try std.testing.expectEqualStrings("Today", try east.dayName(arena.allocator(), at));
+    try std.testing.expectEqualStrings("23:30", try utc.time(arena.allocator(), at));
+    try std.testing.expectEqualStrings("01:30", try east.time(arena.allocator(), at));
+}
+
+test Thread {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const messages: []const Message = &.{
+        .{ .from = "Ada", .text = "One", .at = 1000 },
+        .{ .from = "Ada", .text = "<b>", .at = 1060 },
+        .{ .mine = true, .text = "Three", .at = 1070, .status = .read },
+        .{ .mine = true, .text = "Later", .at = 1070 + 2 * std.time.s_per_day },
+    };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Thread @allocator={arena.allocator()} title="Ada" {messages}>end</Thread>).render(&out.writer, .{});
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "is-joined"));
+    try std.testing.expectEqual(2, std.mem.count(u8, out.written(), "thread-day"));
+    try std.testing.expect(std.mem.find(u8, out.written(), "<p>&lt;b&gt;</p>") != null);
+}
+
+test "Thread loads more" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    const messages: []const Message = &.{ .{ .from = "Ada", .text = "One", .id = "m1" }, .{ .from = "Ada", .text = "Two", .id = "m2" } };
+    const load: zx.EventHandler = .bind(ignore, allocator, .{});
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    try (<Thread @{allocator} title="Ada" {messages} onolder={load}>end</Thread>).render(&out.writer, .{});
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "Older messages</button>"));
+    try std.testing.expectEqual(0, std.mem.count(u8, out.written(), "Newer messages"));
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "id=\"thread-"));
+}

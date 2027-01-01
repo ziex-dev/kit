@@ -1,0 +1,59 @@
+/// An error and its calls. Those outside of the app's own code are folded away.
+const StackTrace = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Stack = @import("Stack.zig");
+const Trace = @import("Trace.zx");
+
+text: []const u8,
+title: []const u8 = "",
+open: bool = true,
+
+pub fn render(self: StackTrace, allocator: zx.Allocator) !zx.Component {
+    const stack: Stack = try .parse(allocator, self.text);
+    if (self.title.len == 0) return (<Frames @{allocator} {stack} />);
+    return (<Trace @{allocator} title={self.title} state={.failed} open={self.open}><Frames {stack} /></Trace>);
+}
+
+fn Frames(allocator: zx.Allocator, props: struct { stack: Stack }) !zx.Component {
+    var own: std.ArrayList(Stack.Frame) = .empty;
+    var framework: std.ArrayList(Stack.Frame) = .empty;
+    for (props.stack.frames) |frame| try (if (frame.isFramework()) &framework else &own).append(allocator, frame);
+    return (
+        <div @{allocator} class={css.class("stack-trace")} translate="no">
+            <strong>{props.stack.message}</strong>
+            {if (own.items.len > 0) (<List frames={own.items} />)}
+            {if (framework.items.len > 0) (
+                <details>
+                    <summary>{framework.items.len}{if (framework.items.len == 1) " framework frame" else " framework frames"}</summary>
+                    <List frames={framework.items} />
+                </details>
+            )}
+        </div>
+    );
+}
+
+fn List(allocator: zx.Allocator, props: struct { frames: []const Stack.Frame }) zx.Component {
+    return (<ol @{allocator}>{for (props.frames) |frame| (<Row {frame} />)}</ol>);
+}
+
+fn Row(allocator: zx.Allocator, props: struct { frame: Stack.Frame }) zx.Component {
+    const frame = props.frame;
+    return (
+        <li @{allocator}>
+            {if (frame.function.len > 0) (<><b>{frame.function}</b>{" in "}</>)}
+            <span>{frame.file}{if (frame.line > 0) (<>:{frame.line}</>)}{if (frame.column > 0) (<>:{frame.column}</>)}</span>
+        </li>
+    );
+}
+
+test StackTrace {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<StackTrace @allocator={arena.allocator()} text={"Error: no\n at a (b.ts:1:2)\n at c (node:d:3:4)"} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "1 framework frame<") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "b.ts:1:2") != null);
+}

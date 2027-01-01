@@ -1,0 +1,89 @@
+/// Parts of a whole. `hole` makes it a donut, with `center` inside. Past eight, the rest become "Other".
+const PieChart = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const palette = @import("palette.zig");
+const ring = @import("ring.zig");
+const Center = @import("Center.zx");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Legend = @import("Legend.zx");
+const Point = @import("curve.zig").Point;
+
+title: []const u8,
+description: []const u8 = "",
+slices: []const Slice,
+hole: u8 = 0,
+center: []const u8 = "",
+center_note: []const u8 = "",
+before: []const u8 = "",
+unit: []const u8 = "",
+size: u16 = 220,
+legend: bool = true,
+
+pub const Slice = @import("Slice.zig");
+
+pub fn render(self: PieChart, allocator: zx.Allocator) !zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    const slices = try fold(allocator, self.slices);
+    var total: f64 = 0;
+    for (slices) |slice| total += slice.value;
+
+    const parts = try allocator.alloc(Part, slices.len);
+    const keys = try allocator.alloc(Legend.Key, slices.len);
+    var from: f64 = 0;
+    const inner = outer * @as(f64, @floatFromInt(@min(self.hole, 95))) / 100;
+    for (parts, keys, slices) |*part, *key, slice| {
+        const to = from + if (total > 0) slice.value / total else 0;
+        const middle = ring.point((from + to) / 2, if (slices.len == 1) 0 else (outer + inner) / 2);
+        key.* = .{ .name = slice.label, .value = format.text(allocator, slice.value), .note = Format.share(allocator, slice.value, total), .color = slice.color };
+        part.* = .{ .path = if (to > from) try ring.slice(allocator, from, to, outer, inner) else "", .middle = middle, .key = key.* };
+        from = to;
+    }
+
+    return (
+        <Frame @{allocator} title={self.title} description={self.description} many={true}>
+            <div class={css.class("chart-round")}>
+                <div class={css.class("chart-ring")} style=`width:{self.size}px`>
+                    <svg viewBox="0 0 100 100" role="group" aria-label={self.title}>
+                        {for (parts, 0..) |part, i| (
+                            <path class=`{css.class("chart-slice")} {palette.slot(i)}` d={part.path} role="img" tabindex="0" aria-label=`{part.key.name}: {part.key.value}, {part.key.note}` style={palette.paint(allocator, part.key.color)} />
+                        )}
+                    </svg>
+                    {if (self.hole > 0 and self.center.len > 0) (<Center text={self.center} note={self.center_note} />)}
+                    {for (parts, 0..) |part, i| (
+                        <span class=`{css.class("chart-tip")} {palette.slot(i)}` style=`left:{part.middle.x}%;top:{part.middle.y}%;{palette.paint(allocator, part.key.color) orelse ""}` aria-hidden="true">
+                            <span><i></i>{part.key.name}<b>{part.key.value}</b></span>
+                        </span>
+                    )}
+                </div>
+                {if (self.legend) (<Legend {keys} />)}
+            </div>
+        </Frame>
+    );
+}
+
+const Part = struct { path: []const u8, middle: Point, key: Legend.Key };
+
+fn fold(allocator: zx.Allocator, given: []const Slice) ![]const Slice {
+    const out = try allocator.alloc(Slice, @min(given.len, palette.slots));
+    for (out, given[0..out.len]) |*slice, one| slice.* = .{ .label = one.label, .value = Format.positive(one.value), .color = one.color };
+    if (given.len <= palette.slots) return out;
+    const last = &out[out.len - 1];
+    last.* = .{ .label = "Other", .value = 0 };
+    for (given[out.len - 1 ..]) |one| last.value += Format.positive(one.value);
+    return out;
+}
+
+const outer = 48;
+
+test fold {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const slices = try fold(arena.allocator(), &@as([10]Slice, @splat(.{ .label = "a", .value = 2 })));
+    try std.testing.expectEqual(8, slices.len);
+    try std.testing.expectEqualStrings("Other", slices[7].label);
+    try std.testing.expectEqual(6, slices[7].value);
+}

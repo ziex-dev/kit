@@ -1,8 +1,9 @@
-// Highlights SQL without a grammar: words, literals, comments and operators, with names told
-// apart by what comes before them. Apps can pass a real parser instead (see `editor.zx`).
+//! Highlights SQL without a grammar: words, literals, comments and operators, with names told
+//! apart by what comes before them. Apps can pass a real parser instead (see `editor.zx`).
+
 const std = @import("std");
-const Token = @import("token.zig").Token;
 const Kind = @import("token.zig").Kind;
+const Token = @import("token.zig").Token;
 
 pub const keywords: std.StaticStringMapWithEql(void, std.ascii.eqlIgnoreCase) = .initComptime(blk: {
     const words = [_][]const u8{
@@ -27,7 +28,7 @@ pub fn isKeyword(word: []const u8) bool {
     return keywords.has(word);
 }
 
-// Keywords a table name follows.
+/// Keywords a table name follows.
 const before_table = [_][]const u8{ "from", "join", "into", "update", "table", "references", "describe", "truncate" };
 
 pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) ![]const Token {
@@ -95,7 +96,6 @@ pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) ![]const Token {
     return out.toOwnedSlice(gpa);
 }
 
-// What the name ending at `end` is.
 fn name(src: []const u8, end: usize, expect_table: *bool) Kind {
     const after = std.mem.trimStart(u8, src[end..], " \t\r\n");
     if (expect_table.*) {

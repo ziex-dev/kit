@@ -7,7 +7,7 @@ pub fn Example(page: zx.Page) zx.Component {
             value={kit.fmt.compact(a, 48200)}
             note="+12%"
             note_kind={.ok}
-            chart={kit.chart.line(a, &.{ 3, 5, 4, 8, 6, 9 })}
+            chart={kit.spark.line(a, &.{ 3, 5, 4, 8, 6, 9 })}
         />
     );
 }

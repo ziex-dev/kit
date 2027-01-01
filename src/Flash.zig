@@ -3,6 +3,7 @@ const Flash = @This();
 
 const std = @import("std");
 const zx = @import("zx");
+
 const codec = std.base64.url_safe_no_pad;
 
 text: []const u8,

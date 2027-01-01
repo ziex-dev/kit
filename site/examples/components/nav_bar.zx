@@ -6,7 +6,7 @@ pub fn Example(page: zx.Page) zx.Component {
     );
 }
 
-const links: []const kit.navbar.Link = &.{
+const links: []const kit.NavBar.Link = &.{
     .{ .label = "Product", .href = "#product", .active = true },
     .{ .label = "Pricing", .href = "#pricing" },
     .{ .label = "Docs", .href = "#docs" },

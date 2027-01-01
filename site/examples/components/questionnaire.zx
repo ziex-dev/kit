@@ -3,11 +3,11 @@ pub fn Example(page: zx.Page) !zx.Component {
 }
 
 // An island of its own, since one with handlers among its props gets none of them.
-pub fn Setup(allocator: zx.Allocator, props: struct { questions: []const kit.ai.Question }) zx.Component {
+pub fn Setup(allocator: zx.Allocator, props: struct { questions: []const kit.Questionnaire.Question }) zx.Component {
     return (<div @{allocator}><kit.Questionnaire questions={props.questions} url="#" steps={true} /></div>);
 }
 
-const questions: []const kit.ai.Question = &.{
+const questions: []const kit.Questionnaire.Question = &.{
     .{
         .name = "discount",
         .title = "How should the discount work?",
@@ -31,8 +31,8 @@ pub const meta = .{
     .summary = "Questions an agent needs answered, all at once or one at a time.",
     .group = .agents,
     .parts = .{
-        .{ "Questionnaire", kit.Questionnaire, .{ .props = .{ .url = "#", .submit = "Send", .questions = &.{kit.ai.Question{ .name = "size", .title = "Which size?", .options = &.{ kit.Option{ .value = "s", .label = "Small" }, kit.Option{ .value = "l", .label = "Large" } } }} } } },
-        .{ "ai.Question", kit.ai.Question },
+        .{ "Questionnaire", kit.Questionnaire, .{ .props = .{ .url = "#", .submit = "Send", .questions = &.{kit.Questionnaire.Question{ .name = "size", .title = "Which size?", .options = &.{ kit.Option{ .value = "s", .label = "Small" }, kit.Option{ .value = "l", .label = "Large" } } }} } } },
+        .{ "Questionnaire.Question", kit.Questionnaire.Question },
         .{ "Option", kit.Option },
     },
 };

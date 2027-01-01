@@ -1,0 +1,48 @@
+const Input = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+name: []const u8,
+type: enum { text, email, number, search, tel, url, date, time, password } = .text,
+value: []const u8 = "",
+placeholder: []const u8 = "",
+id: ?[]const u8 = null,
+label: ?[]const u8 = null,
+autocomplete: ?[]const u8 = null,
+min: ?[]const u8 = null,
+max: ?[]const u8 = null,
+step: ?[]const u8 = null,
+maxlength: ?u32 = null,
+invalid: bool = false,
+disabled: bool = false,
+readonly: bool = false,
+required: bool = false,
+oninput: ?zx.EventHandler = null,
+onchange: ?zx.EventHandler = null,
+
+pub fn render(self: Input, allocator: zx.Allocator) zx.Component {
+    return (
+        <input
+            @{allocator}
+            class={css.class("input")}
+            id={self.id}
+            type={self.type}
+            name={self.name}
+            value={self.value}
+            placeholder={self.placeholder}
+            aria-label={self.label}
+            aria-invalid={if (self.invalid) "true" else "false"}
+            autocomplete={self.autocomplete}
+            min={self.min}
+            max={self.max}
+            step={self.step}
+            maxlength={self.maxlength}
+            disabled={self.disabled}
+            readonly={self.readonly}
+            required={self.required}
+            oninput={self.oninput}
+            onchange={self.onchange}
+        />
+    );
+}

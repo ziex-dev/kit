@@ -1,0 +1,19 @@
+const NavLink = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+href: []const u8,
+label: []const u8,
+icon: ?zx.Component = null,
+active: bool = false,
+
+pub fn render(self: NavLink, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <a @{allocator} class={css.class("nav-link")} href={self.href} title={self.label} aria-current={if (self.active) @as(?[]const u8, "page") else null}>
+            {self.icon}
+            <span class={css.class("nav-label")}>{self.label}</span>
+            {children}
+        </a>
+    );
+}

@@ -4,7 +4,7 @@ pub fn Example(page: zx.Page) zx.Component {
 
 pub const Search = kit.Command;
 
-const items: []const kit.command.Item = &.{
+const items: []const kit.Command.Item = &.{
     .{ .label = "Overview", .href = "/demo", .group = "Demo" },
     .{ .label = "Projects", .href = "/demo/projects", .group = "Demo", .keywords = "deploys builds" },
     .{ .label = "Components", .href = "/docs/components", .group = "Docs" },

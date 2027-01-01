@@ -1,0 +1,135 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
+pub fn Page(page: zx.Page) !zx.Component {
+    const arena = page.arena;
+    const range = std.meta.stringToEnum(Range, page.request.query.get("range") orelse "") orelse .month;
+    const now = std.Io.Timestamp.now(page.io, .real).toSeconds();
+
+    const labels = try labelsOf(arena, range, .of(now));
+    const visitors = try valuesOf(arena, range, labels.len, 0);
+    const before = try valuesOf(arena, range, labels.len, 5);
+    const total = sum(visitors);
+    const change = (total / sum(before) - 1) * 100;
+
+    const tabs = try arena.alloc(kit.Tabs.Tab, std.enums.values(Range).len);
+    for (tabs, std.enums.values(Range)) |*tab, one| tab.* = .{
+        .label = one.label(),
+        .href = try arena.print("{s}?range={t}", .{ path, one }),
+        .active = one == range,
+    };
+    const traffic = try arena.dupe(kit.Chart.Series, &.{
+        .{ .name = "Visitors", .kind = .area, .values = visitors },
+        .{ .name = "The time before", .kind = .line, .values = before },
+    });
+    const pages = try arena.dupe(kit.BarList.Row, top_pages);
+    for (pages) |*row| row.value = @round(row.value * total);
+    const steps = try arena.dupe(kit.FunnelChart.Slice, funnel);
+    for (steps) |*step| step.value = @round(step.value * total);
+
+    const slices = try arena.dupe(kit.PieChart.Slice, browsers);
+    for (slices) |*slice| slice.value = @round(slice.value * total);
+
+    return (
+        <fragment @allocator={arena}>
+            <kit.PageHeader title="Analytics" description="Charts drawn on the server. The numbers are made up." />
+            <kit.Tabs {tabs} label="Time range" />
+            <div class={css.demo}>
+                <kit.Metric label="Visitors" value={kit.fmt.compact(arena, @as(i64, @trunc(total)))} note={try arena.print("{s}{d:.1}%", .{ if (change < 0) "" else "+", change })} note_kind={if (change < 0) .err else @as(@FieldType(kit.Metric, "note_kind"), .ok)} />
+                <kit.Metric label="Sign-ups" value={kit.fmt.compact(arena, @as(i64, @trunc(steps[1].value)))} note="25% of visitors" />
+                <kit.Metric label="Paid" value={kit.fmt.compact(arena, @as(i64, @trunc(steps[3].value)))} note="3% of visitors" />
+            </div>
+            <div class={css.stack}>
+                <kit.Card><kit.Chart title="Traffic" description={range.label()} gradient={true} {labels} series={traffic} /></kit.Card>
+                <div class={css.halves}>
+                    <kit.Card><kit.BarList title="Top pages" value_label="Visitors" rows={pages} /></kit.Card>
+                    <kit.Card><kit.FunnelChart title="From visit to plan" {steps} /></kit.Card>
+                    <kit.Card><kit.PieChart title="Browsers" {slices} hole={62} /></kit.Card>
+                    <kit.Card><kit.Heatmap title="Busiest hours" {columns} {rows} {cells} values={true} /></kit.Card>
+                </div>
+            </div>
+        </fragment>
+    );
+}
+
+const path = "/demo/analytics";
+
+const Range = enum {
+    week,
+    month,
+    year,
+
+    fn label(range: Range) []const u8 {
+        return switch (range) {
+            .week => "Last 7 days",
+            .month => "Last 30 days",
+            .year => "Last 12 months",
+        };
+    }
+};
+
+fn labelsOf(arena: std.mem.Allocator, range: Range, today: kit.Date) ![]const []const u8 {
+    const labels = try arena.alloc([]const u8, switch (range) {
+        .week => 7,
+        .month => 30,
+        .year => 12,
+    });
+    for (labels, 0..) |*label, i| {
+        const back = @as(i32, @intCast(i + 1)) - @as(i32, @intCast(labels.len));
+        const date = if (range == .year) today.addMonths(back) else today.addDays(back);
+        label.* = if (range == .year) kit.Date.months[date.month - 1][0..3] else try arena.print("{d}", .{date.day});
+    }
+    return labels;
+}
+
+fn valuesOf(arena: std.mem.Allocator, range: Range, len: usize, seed: usize) ![]const f64 {
+    const values = try arena.alloc(f64, len);
+    const scale: f64 = if (range == .year) 30 else 1;
+    for (values, 0..) |*value, i| {
+        const wave = (i * 7 + i / 3 + seed) % 11;
+        value.* = scale * @as(f64, @floatFromInt(900 + wave * 62 + i * 14 - seed * 20));
+    }
+    return values;
+}
+
+fn sum(values: []const f64) f64 {
+    var total: f64 = 0;
+    for (values) |value| total += value;
+    return total;
+}
+
+/// These, like the steps and browsers below, are shares of all visitors.
+const top_pages: []const kit.BarList.Row = &.{
+    .{ .label = "/", .value = 0.41 },
+    .{ .label = "/docs", .value = 0.27 },
+    .{ .label = "/pricing", .value = 0.16 },
+    .{ .label = "/blog/first-release", .value = 0.07 },
+    .{ .label = "/changelog", .value = 0.04 },
+};
+
+const funnel: []const kit.FunnelChart.Slice = &.{
+    .{ .label = "Visited", .value = 1 },
+    .{ .label = "Signed up", .value = 0.25 },
+    .{ .label = "Created a project", .value = 0.15 },
+    .{ .label = "Paid", .value = 0.03 },
+};
+
+const browsers: []const kit.PieChart.Slice = &.{
+    .{ .label = "Chrome", .value = 0.48 },
+    .{ .label = "Safari", .value = 0.31 },
+    .{ .label = "Firefox", .value = 0.13 },
+    .{ .label = "Edge", .value = 0.08 },
+};
+
+const columns: []const []const u8 = &.{ "8–10", "10–12", "12–14", "14–16", "16–18" };
+const rows: []const []const u8 = &.{ "Mon", "Tue", "Wed", "Thu", "Fri" };
+const cells: []const []const f64 = &.{
+    &.{ 41, 122, 180, 96, 63 },
+    &.{ 62, 141, 223, 114, 85 },
+    &.{ 53, 118, 251, 132, 74 },
+    &.{ 71, 164, 284, 155, 121 },
+    &.{ 94, 211, 340, 243, 190 },
+};
+
+const css = zx.style.css(@import("../../../style.zig"));

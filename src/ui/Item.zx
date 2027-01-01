@@ -1,0 +1,25 @@
+const Item = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+title: []const u8,
+description: []const u8 = "",
+note: []const u8 = "",
+href: []const u8 = "",
+media: ?zx.Component = null,
+actions: ?zx.Component = null,
+
+pub fn render(self: Item, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("item")}>
+            {self.media}
+            <div class={css.class("item-text")}>
+                {if (self.href.len > 0) (<a class={css.class("item-title")} href={self.href}>{self.title}</a>) else (<span class={css.class("item-title")}>{self.title}</span>)}
+                {if (self.description.len > 0) (<span class={css.class("hint")}>{self.description}</span>)}
+                {if (self.note.len > 0) (<span class={css.class("hint")}>{self.note}</span>)}
+            </div>
+            {if (self.actions) |actions| (<div class={css.class("actions")}>{actions}</div>)}
+        </div>
+    );
+}

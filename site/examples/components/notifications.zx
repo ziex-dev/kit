@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) !zx.Component {
     return (<kit.Notifications @allocator={page.arena} {items} url="#" all_href="#all" />);
 }
 
-const items: []const kit.notifications.Notification = &.{
+const items: []const kit.Notifications.Item = &.{
     .{ .from = "Grace Hopper", .title = "Grace mentioned you", .text = "Can we try a shorter title?", .time = "5m ago", .href = "#comment", .unread = true },
     .{ .title = "Build 412 failed", .text = "The tests of api stopped after 3 minutes.", .time = "1h ago", .href = "#build", .unread = true },
     .{ .from = "Alan Turing", .title = "Alan joined the team", .time = "2d ago" },
@@ -13,7 +13,7 @@ pub const meta = .{
     .group = .overlays,
     .parts = .{
         .{ "Notifications", kit.Notifications, .{ .props = .{ .id = "try-notifications", .items = items, .url = "#", .all_href = "#all" } } },
-        .{ "notifications.Notification", kit.notifications.Notification },
+        .{ "Notifications.Item", kit.Notifications.Item },
     },
 };
 

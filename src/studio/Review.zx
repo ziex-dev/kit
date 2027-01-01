@@ -1,0 +1,18 @@
+const Review = @This();
+
+const zx = @import("zx");
+
+sql: []const u8,
+onclose: zx.EventHandler,
+
+pub fn render(self: Review, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>SQL that Apply will run</strong>
+                <button type="button" class="studio-button" onclick={self.onclose}>Back to rows</button>
+            </div>
+            <pre class="studio-sql">{self.sql}</pre>
+        </div>
+    );
+}

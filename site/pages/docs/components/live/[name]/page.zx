@@ -1,5 +1,5 @@
+const zx = @import("zx");
+
 pub const Page = @import("../../[name]/page.zx").Page;
 
 pub const options: zx.Page.Options = .{ .rendering = .request };
-
-const zx = @import("zx");

@@ -1,4 +1,3 @@
-/// A tree-sitter language and its queries.
 const Grammar = @This();
 
 const std = @import("std");

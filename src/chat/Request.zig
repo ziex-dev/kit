@@ -18,13 +18,13 @@ pub const Part = struct {
     url: ?[]const u8 = null,
 };
 
-// What isn't a request reads as an empty one, which a model answers with an error.
+/// What isn't a request reads as an empty one, which a model answers with an error.
 pub fn parse(arena: std.mem.Allocator, body: []const u8) Request {
     return std.json.parseFromSliceLeaky(Request, arena, body, .{ .ignore_unknown_fields = true, .allocate = .alloc_always }) catch .{};
 }
 
-// The messages for `zx.ai.gen.stream`. Text files are written out in the message, other files are only named.
-// Nothing but the user's and the assistant's words, as anyone can post a "system" message here.
+/// The messages for `zx.ai.gen.stream`. Text files are written out in the message, other files are only named.
+/// Nothing but the user's and the assistant's words, as anyone can post a "system" message here.
 pub fn conversation(request: Request, arena: std.mem.Allocator) ![]const zx.Ai.Message {
     var out: std.ArrayList(zx.Ai.Message) = .empty;
     for (request.messages) |message| {

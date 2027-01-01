@@ -1,3 +1,14 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const emails = @import("emails.zx");
+const play = @import("play.zx");
+const registry = @import("registry.zx");
+
+const Control = play.Control;
+const Edits = play.Edits;
+const Play = play.Play;
+
 const plays: []const Play = plays: {
     @setEvalBranchQuota(10_000_000);
     var out: []const Play = &.{};
@@ -13,7 +24,6 @@ fn find(name: []const u8) ?Play {
     return null;
 }
 
-// A component with its props in a table: changing one changes the component and its code.
 pub fn Playground(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { part: []const u8 }) !zx.Component {
     const edits = hooks.state(Edits, @splat(null));
     const typed = edits.get();
@@ -85,7 +95,7 @@ fn onReset(_: *zx.client.Event, edits: *zx.State(Edits)) void {
     for (old) |edit| if (edit) |text| zx.allocator.free(text);
 }
 
-// Takes `text`, which `zx.allocator` owns.
+/// Takes `text`, which `zx.allocator` owns.
 fn change(edits: *zx.State(Edits), i: usize, text: []const u8) void {
     var next = edits.get();
     const old = next[i];
@@ -112,13 +122,4 @@ test plays {
     }
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const emails = @import("emails.zx");
-const play = @import("play.zx");
-const registry = @import("registry.zx");
-const Control = play.Control;
-const Edits = play.Edits;
-const Play = play.Play;
 const css = zx.style.css(@import("style.zig"));

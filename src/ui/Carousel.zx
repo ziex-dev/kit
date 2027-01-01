@@ -1,0 +1,11 @@
+/// Each child is a slide. Scrolls by touch, trackpad and arrow keys, without JavaScript.
+const Carousel = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+label: []const u8,
+
+pub fn render(self: Carousel, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<div @{allocator} class={css.class("carousel")} role="region" aria-label={self.label} tabindex="0">{children}</div>);
+}

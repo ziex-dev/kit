@@ -1,0 +1,53 @@
+/// A button for what comes next in a list, which presses itself as it comes near.
+/// Give it a key for where the list ends, so that what comes after the next part has a button of its own.
+const More = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const dom = @import("dom.zig");
+
+const js = zx.client.js;
+
+label: []const u8,
+onmore: zx.EventHandler,
+
+pub fn render(self: More, allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
+    const id = try allocator.print("more-{s}", .{hooks.id});
+    hooks.once(watch, .{id});
+    return (<button @{allocator} {id} type="button" class={css.class("btn btn-sm")} onclick={self.onmore}>{self.label}</button>);
+}
+
+var observer: ?js.Object = null;
+
+fn watch(id: []const u8) void {
+    if (comptime !is_client) return;
+    // The button still works when pressed.
+    observe(id) catch |err| std.log.err("the list doesn't load by itself: {t}", .{err});
+}
+
+fn observe(id: []const u8) !void {
+    const button = try dom.byId(id) orelse return;
+    defer button.deinit();
+    const near = observer orelse made: {
+        const kind = try js.global.get(js.Object, "IntersectionObserver");
+        defer kind.deinit();
+        // `scrollMargin` is for boxes that scroll inside the page. Browsers without it wait until the button is in view.
+        observer = try kind.new(.{ js.Callback.fromFn(onNear, .{}), .{ .rootMargin = js.string("800px"), .scrollMargin = js.string("800px") } });
+        break :made observer.?;
+    };
+    try near.call(void, "observe", .{button});
+}
+
+fn onNear(args: []const js.Value) void {
+    for (0..args[0].len()) |i| {
+        const entry: js.Object = .{ .value = args[0].at(i) };
+        defer entry.deinit();
+        if (!(entry.get(bool, "isIntersecting") catch false)) continue;
+        const button = entry.get(js.Object, "target") catch continue;
+        defer button.deinit();
+        button.call(void, "click", .{}) catch {};
+    }
+}
+
+const is_client = zx.platform.role == .client;

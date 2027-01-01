@@ -1,0 +1,11 @@
+const AspectRatio = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+width: u16 = 16,
+height: u16 = 9,
+
+pub fn render(self: AspectRatio, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<div @{allocator} class={css.class("aspect")} style=`aspect-ratio:{self.width}/{self.height}`>{children}</div>);
+}

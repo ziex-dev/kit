@@ -1,4 +1,3 @@
-// What is used of tree-sitter's API.
 pub const Language = opaque {};
 pub const Parser = opaque {};
 pub const Tree = opaque {};

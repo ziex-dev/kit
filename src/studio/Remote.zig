@@ -1,4 +1,5 @@
-// Sends `zx.util.devtool.storage` requests over any transport and hands each reply to its callback.
+//! Sends `zx.util.devtool.storage` requests over any transport and hands each reply to its callback.
+
 const std = @import("std");
 const zx = @import("zx");
 
@@ -9,8 +10,8 @@ pub const Request = storage.Request;
 pub const Response = storage.Response;
 pub const Side = storage.Side;
 
-// The last render's tree points at the text it showed until the next one replaces it, so what the
-// UI shows is freed a task later, after the render that follows every change.
+/// The last render's tree points at the text it showed until the next one replaces it, so what the
+/// UI shows is freed a task later, after the render that follows every change.
 const retired = struct {
     var replies: std.ArrayList(*Reply) = .empty;
     var texts: std.ArrayList([]const u8) = .empty;
@@ -42,13 +43,13 @@ pub fn retireText(text: []const u8) void {
     retired.schedule();
 }
 
-// `arena` may live inside itself.
+/// `arena` may live inside itself.
 pub fn retireArena(arena: std.heap.ArenaAllocator) void {
     retired.arenas.append(gpa, arena) catch return;
     retired.schedule();
 }
 
-// Owned by the callback that receives it, until `deinit`, or `retire` once it has been shown.
+/// Owned by the callback that receives it, until `deinit`, or `retire` once it has been shown.
 pub const Reply = struct {
     id: u32,
     arena: std.heap.ArenaAllocator,
@@ -67,8 +68,8 @@ pub const Reply = struct {
 
 pub const Callback = *const fn (reply: *Reply) void;
 
-// `send(side, id, json)` delivers a request; its transport answers with `receive(id, body)`,
-// where a null body means it never got through. `json` is only valid during the call.
+/// `send(side, id, json)` delivers a request; its transport answers with `receive(id, body)`,
+/// where a null body means it never got through. `json` is only valid during the call.
 pub fn Client(comptime send: fn (Side, u32, []const u8) void) type {
     return struct {
         const Pending = struct { id: u32, callback: Callback };
@@ -76,7 +77,7 @@ pub fn Client(comptime send: fn (Side, u32, []const u8) void) type {
         var pending: std.ArrayList(Pending) = .empty;
         var next_id: u32 = 1;
 
-        // `latest` gets the request's id, to tell a reply to an older one by its `id`.
+        /// `latest` gets the request's id, to tell a reply to an older one by its `id`.
         pub fn request(side: Side, req: Request, callback: Callback, latest: ?*u32) void {
             if (!zx.platform.isClient()) return;
             const id = next_id;
@@ -88,7 +89,7 @@ pub fn Client(comptime send: fn (Side, u32, []const u8) void) type {
             send(side, id, json);
         }
 
-        // Forgets every request, so late replies are dropped.
+        /// Forgets every request, so late replies are dropped.
         pub fn reset() void {
             pending.clearRetainingCapacity();
         }
@@ -110,7 +111,7 @@ pub fn Client(comptime send: fn (Side, u32, []const u8) void) type {
     };
 }
 
-// Requests for a transport that takes one at a time.
+/// Requests for a transport that takes one at a time.
 pub const Calls = struct {
     pub const Call = struct { id: u32, json: []const u8 };
 
@@ -127,7 +128,7 @@ pub const Calls = struct {
         calls.items.clearRetainingCapacity();
     }
 
-    // Free `json` after use.
+    /// Free `json` after use.
     pub fn next(calls: *Calls) ?Call {
         return if (calls.items.items.len > 0) calls.items.orderedRemove(0) else null;
     }

@@ -1,0 +1,7 @@
+const PasskeyScript = @This();
+
+const zx = @import("zx");
+
+pub fn render(_: PasskeyScript) zx.Component {
+    return (<script @escaping={.none}>{zx.Auth.WebAuthn.script}</script>);
+}

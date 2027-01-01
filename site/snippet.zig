@@ -32,7 +32,7 @@ pub fn importsFile(comptime source: []const u8) bool {
     return false;
 }
 
-// A declaration ends at the first line that closes it without indentation.
+/// A declaration ends at the first line that closes it without indentation.
 fn find(comptime source: []const u8, comptime name: []const u8) ?[]const u8 {
     @setEvalBranchQuota(1_000_000);
     var start: usize = 0;

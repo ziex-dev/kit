@@ -1,3 +1,14 @@
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("../code.zx");
+const components = @import("../components.zx");
+const emails = @import("../emails.zx");
+const header = @import("../header.zx");
+
+const Header = header.Header;
+const Footer = header.Footer;
+const Code = code.Code;
+
 pub fn Page(page: zx.Page) zx.Component {
     const a = page.arena;
     return (
@@ -20,8 +31,8 @@ pub fn Page(page: zx.Page) zx.Component {
                 <p>Pick one at the top of the page.</p>
                 <section class={css.showcase}>
                     <div>
-                        <kit.Metric label="Builds" value={kit.fmt.compact(a, 1234)} note="+12%" note_kind={.ok} chart={kit.chart.bars(a, &.{ 3, 5, 2, 8, 6 }, &.{ 0, 1, 0, 2, 0 })} />
-                        <kit.Metric label="Visitors" value={kit.fmt.compact(a, 48200)} chart={kit.chart.line(a, &.{ 3, 5, 4, 8, 6, 9 })} />
+                        <kit.Metric label="Builds" value={kit.fmt.compact(a, 1234)} note="+12%" note_kind={.ok} chart={kit.spark.bars(a, &.{ 3, 5, 2, 8, 6 }, &.{ 0, 1, 0, 2, 0 })} />
+                        <kit.Metric label="Visitors" value={kit.fmt.compact(a, 48200)} chart={kit.spark.line(a, &.{ 3, 5, 4, 8, 6, 9 })} />
                     </div>
                     <kit.Card title="Team" description="Who can see this project">
                         {for (people) |name| (<p class="row"><kit.Avatar {name} />{name}</p>)}
@@ -44,11 +55,11 @@ pub fn Page(page: zx.Page) zx.Component {
                     <a class={css.tile} href="/docs/components"><kit.Icon name={.blocks} /><strong>Components</strong><span>{components.all.len} examples with code and props.</span></a>
                     <a class={css.tile} href="/demo"><kit.Icon name={.layout_dashboard} /><strong>Dashboard</strong><span>Sidebar, top bar and breadcrumbs.</span></a>
                     <a class={css.tile} href="/docs/auth"><kit.Icon name={.key_round} /><strong>Sign-in pages</strong><span>Passwords, email codes, passkeys, GitHub and Google.</span></a>
-                    <a class={css.tile} href="/docs/components/chart"><kit.Icon name={.chart_line} /><strong>Charts</strong><span>Bars, areas, pies, radars and heatmaps, drawn on the server.</span></a>
+                    <a class={css.tile} href="/demo/analytics"><kit.Icon name={.chart_line} /><strong>Charts</strong><span>Bars, areas, pies, radars and heatmaps, drawn on the server.</span></a>
                     <a class={css.tile} href="/docs/emails"><kit.Icon name={.mail} /><strong>Emails</strong><span>{emails.all.len} templates, from receipts to password resets.</span></a>
-                    <a class={css.tile} href="/docs/chat"><kit.Icon name={.message_circle} /><strong>AI chat</strong><span>Streaming replies, Markdown, sources and attached files.</span></a>
+                    <a class={css.tile} href="/demo/assistant"><kit.Icon name={.message_circle} /><strong>AI chat</strong><span>Streaming replies, Markdown, sources and attached files.</span></a>
                     <a class={css.tile} href="/docs/components/patch-opener"><kit.Icon name={.file_diff} /><strong>Diffs</strong><span>Open a .patch file or compare two texts.</span></a>
-                    <a class={css.tile} href="/docs/agents"><kit.Icon name={.bot} /><strong>AI agents</strong><span>Plans, tools, tests, terminals and questions.</span></a>
+                    <a class={css.tile} href="/demo/agent"><kit.Icon name={.bot} /><strong>AI agents</strong><span>Plans, tools, tests, terminals and questions.</span></a>
                     <a class={css.tile} href="/docs/code"><kit.Icon name={.code} /><strong>Code</strong><span>23 languages, each loaded when it is shown.</span></a>
                     <a class={css.tile} href="/demo/files"><kit.Icon name={.folder_tree} /><strong>File explorer</strong><span>Folders, search, sorting and previews.</span></a>
                     <a class={css.tile} href="/demo/write"><kit.Icon name={.pencil} /><strong>Text editor</strong><span>Rich text saved as Markdown, with pictures you can crop.</span></a>
@@ -66,13 +77,4 @@ pub fn Page(page: zx.Page) zx.Component {
 
 const people: []const []const u8 = &.{ "Ada Lovelace", "Grace Hopper", "Alan Turing" };
 
-const zx = @import("zx");
-const kit = @import("kit");
-const components = @import("../components.zx");
-const emails = @import("../emails.zx");
-const header = @import("../header.zx");
-const Header = header.Header;
-const Footer = header.Footer;
-const code = @import("../code.zx");
-const Code = code.Code;
 const css = zx.style.css(@import("../style.zig"));

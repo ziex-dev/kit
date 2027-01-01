@@ -1,8 +1,18 @@
-// Markdown in blocks, each with the lines it was written in.
-// What the editor has no form for is one `raw` block: tables, HTML, front matter, lists and quotes with blocks inside.
+const std = @import("std");
+const inlines = @import("inlines.zig");
+const model = @import("model.zig");
+
+const Allocator = std.mem.Allocator;
+const Block = model.Block;
+const Kind = model.Kind;
+const Marks = model.Marks;
+const Span = model.Span;
+
+/// Markdown in blocks, each with the lines it was written in.
+/// What the editor has no form for is one `raw` block: tables, HTML, front matter, lists and quotes with blocks inside.
 pub const Parsed = struct {
     blocks: []Block,
-    // Of each block in the text, without the end of its last line.
+    /// Of each block in the text, without the end of its last line.
     ranges: []const Range,
 
     pub const Range = struct { start: usize, end: usize };
@@ -38,7 +48,7 @@ const Parser = struct {
         return p.lines.items.len;
     }
 
-    // Lines `from` up to `to` are this block.
+    /// Lines `from` up to `to` are this block.
     fn add(p: *Parser, from: usize, to: usize, kind: Kind, spans: []const Span) !void {
         try p.blocks.append(p.arena, .{ .kind = kind, .spans = .fromOwnedSlice(try p.arena.dupe(Span, spans)) });
         try p.ranges.append(p.arena, .{ .start = p.lines.items[from].start, .end = p.lines.items[to - 1].end });
@@ -117,7 +127,7 @@ const Parser = struct {
         return i;
     }
 
-    // One block for each item. Raw when an item holds more than text and items.
+    /// One block for each item. Raw when an item holds more than text and items.
     fn list(p: *Parser, from: usize) !usize {
         const first_block = p.blocks.items.len;
         var parents: [max_depth]usize = undefined;
@@ -211,7 +221,7 @@ const Parser = struct {
         return i;
     }
 
-    // Whether a line ends the paragraph above it.
+    /// Whether a line ends the paragraph above it.
     fn isStart(p: *const Parser, i: usize) bool {
         const text = p.line(i);
         if (indentOf(text) >= 4 and Marker.of(text) == null) return false;
@@ -224,7 +234,7 @@ const Parser = struct {
         return i + 1 < p.count() and std.mem.findScalar(u8, p.line(i), '|') != null and isDelimiter(p.line(i + 1));
     }
 
-    // Where the raw block that begins here ends.
+    /// Where the raw block that begins here ends.
     fn rawEnd(p: *const Parser, from: usize) ?usize {
         const text = std.mem.trimStart(u8, p.line(from), " \t");
         if (indentOf(p.line(from)) >= 4) {
@@ -271,7 +281,7 @@ const Parser = struct {
 
 pub const max_depth = 8;
 
-// The Markdown of a block by itself: an item without its marker and indent.
+/// The Markdown of a block by itself: an item without its marker and indent.
 pub fn write(arena: Allocator, out: *std.ArrayList(u8), block: *const Block) Allocator.Error!void {
     const spans = block.spans.items;
     switch (block.kind) {
@@ -320,7 +330,7 @@ pub fn write(arena: Allocator, out: *std.ArrayList(u8), block: *const Block) All
     }
 }
 
-// Two breaks in a row are a new paragraph, where `prefix` allows for one.
+/// Two breaks in a row are a new paragraph, where `prefix` allows for one.
 fn writeText(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span, prefix: []const u8, has_paragraphs: bool) !void {
     var text: std.ArrayList(u8) = .empty;
     try inlines.write(arena, &text, spans);
@@ -339,7 +349,7 @@ fn writeText(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span, pre
     }
 }
 
-// Where a line of text needs a `\` to not begin a block.
+/// Where a line of text needs a `\` to not begin a block.
 fn guardAt(line: []const u8, is_first: bool) ?usize {
     if (line.len == 0) return null;
     const indent = std.mem.findNone(u8, line, " \t") orelse return null;
@@ -353,7 +363,7 @@ fn guardAt(line: []const u8, is_first: bool) ?usize {
 
 pub const Marker = struct {
     indent: usize,
-    // From the start of the line to the text.
+    /// From the start of the line to the text.
     width: usize,
     number: ?u32,
     sign: u8,
@@ -401,7 +411,7 @@ const Fence = struct {
     }
 };
 
-// Starts a block that ends the paragraph above it.
+/// Starts a block that ends the paragraph above it.
 fn startsBlock(line: []const u8) bool {
     if (Fence.of(line) != null or headingOf(line) != null or isRule(line) or quoted(line) != null) return true;
     const marker = Marker.of(line) orelse return false;
@@ -420,7 +430,7 @@ fn headingOf(line: []const u8) ?Heading {
     return .{ .level = @intCast(level), .text = body };
 }
 
-// The line below a paragraph that makes it a heading.
+/// The line below a paragraph that makes it a heading.
 fn underlineOf(line: []const u8) ?u8 {
     const text = std.mem.trim(u8, line, " \t");
     if (text.len == 0 or indentOf(line) >= 4) return null;
@@ -499,19 +509,10 @@ fn indentOf(line: []const u8) usize {
     return width;
 }
 
-// Also with only non-breaking spaces, which show nothing either.
+/// Also with only non-breaking spaces, which show nothing either.
 fn isBlank(line: []const u8) bool {
     return std.mem.findNone(u8, line, " \t\xc2\xa0") == null;
 }
-
-const std = @import("std");
-const inlines = @import("inlines.zig");
-const model = @import("model.zig");
-const Allocator = std.mem.Allocator;
-const Block = model.Block;
-const Kind = model.Kind;
-const Marks = model.Marks;
-const Span = model.Span;
 
 fn expectKinds(arena: Allocator, text: []const u8, expected: []const model.Tag) !void {
     const parsed = try parse(arena, text);

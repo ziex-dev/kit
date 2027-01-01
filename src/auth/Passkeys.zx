@@ -1,0 +1,76 @@
+const Passkeys = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("../ui/Button.zx");
+const Field = @import("../ui/Field.zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const Item = @import("../ui/Item.zx");
+const ItemGroup = @import("../ui/ItemGroup.zx");
+const PasskeyScript = @import("PasskeyScript.zx");
+
+keys: []const Key,
+links: Links,
+empty: []const u8 = "No passkeys yet.",
+placeholder: []const u8 = "e.g. MacBook Touch ID",
+label: []const u8 = "Add a passkey",
+
+pub const Key = struct { id: []const u8, name: []const u8, note: []const u8 = "" };
+
+pub const Links = struct {
+    options: []const u8,
+    verify: []const u8,
+    remove: []const u8,
+    failed: []const u8,
+    exists: []const u8,
+
+    pub fn of(auth: zx.Auth, arena: std.mem.Allocator) !Links {
+        const account = auth.options.account_path orelse auth.options.home;
+        return .{
+            .options = try auth.url(arena, .@"passkey/register/options"),
+            .verify = try auth.url(arena, .@"passkey/register"),
+            .remove = try auth.url(arena, .@"passkey/remove"),
+            .failed = try arena.print("{s}?err=passkey", .{account}),
+            .exists = try arena.print("{s}?err=passkey_exists", .{account}),
+        };
+    }
+};
+
+pub fn render(self: Passkeys, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("form")}>
+            {if (self.keys.len == 0) (<p class={css.class("muted")}>{self.empty}</p>) else (
+                <ItemGroup>
+                    {for (self.keys) |key| (
+                        <form method="post" action={self.links.remove}>
+                            <input type="hidden" name="credential_id" value={key.id} />
+                            <Item title={key.name} description={key.note} actions={(<Button size={.sm} danger={true} type={.submit}>Remove</Button>)} />
+                        </form>
+                    )}
+                </ItemGroup>
+            )}
+            <Field label="Name">
+                <input class={css.class("input")} id={name_id} maxlength="60" autocomplete="off" placeholder={self.placeholder} />
+            </Field>
+            <div>
+                <button
+                    type="button"
+                    class={css.class("btn btn-primary")}
+                    data-passkey="register"
+                    data-options={self.links.options}
+                    data-verify={self.links.verify}
+                    data-name={name_id}
+                    data-error={self.links.failed}
+                    data-exists={self.links.exists}
+                >
+                    <Icon name={.key} />
+                    {self.label}
+                </button>
+            </div>
+            <PasskeyScript />
+        </div>
+    );
+}
+
+const name_id = css.prefix ++ "passkey-name";

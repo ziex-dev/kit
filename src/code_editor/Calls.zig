@@ -5,11 +5,12 @@ const Calls = @This();
 const std = @import("std");
 const dom = @import("dom.zig");
 const Server = @import("Server.zig");
+
 const gpa = dom.gpa;
 
 pub const Call = *const fn (arena: std.mem.Allocator, message: []const u8) anyerror![]const []const u8;
 
-// Null once it's gone, which may be during a call.
+/// Null once it's gone, which may be during a call.
 server: ?*Server,
 call: Call,
 messages: std.ArrayList([]const u8) = .empty,

@@ -1,0 +1,10 @@
+const NavSection = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+label: []const u8,
+
+pub fn render(self: NavSection, allocator: zx.Allocator) zx.Component {
+    return (<p @{allocator} class={css.class("nav-section")}>{self.label}</p>);
+}

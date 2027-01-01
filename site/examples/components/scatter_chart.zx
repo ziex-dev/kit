@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.ScatterChart @allocator={page.arena} title="Page weight and load time" x_label="Weight" x_unit=" KB" y_label="Load time" y_unit=" ms" {groups} />);
 }
 
-const groups: []const kit.chart.Group = &.{
+const groups: []const kit.ScatterChart.Group = &.{
     .{ .name = "Docs", .dots = &.{
         .{ .label = "Install", .x = 120, .y = 210, .size = 900 },
         .{ .label = "Themes", .x = 180, .y = 260, .size = 420 },

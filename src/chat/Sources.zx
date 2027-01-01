@@ -1,0 +1,41 @@
+const Sources = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const isSafe = @import("../markdown.zig").isSafe;
+const Source = @import("types.zig").Source;
+
+items: []const Source,
+label: []const u8 = "Sources",
+
+pub fn render(self: Sources, allocator: zx.Allocator) zx.Component {
+    return (
+        <nav @{allocator} class={css.class("sources")} aria-label={self.label}>
+            <ol>{for (self.items, 1..) |source, i| (<>{if (isSafe(source.url)) (<SourceLink {source} number={i} />)}</>)}</ol>
+        </nav>
+    );
+}
+
+fn SourceLink(allocator: zx.Allocator, props: struct { source: Source, number: usize }) zx.Component {
+    const source = props.source;
+    const site = source.site();
+    return (
+        <li @{allocator}>
+            <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.url}>
+                <small>{props.number}</small>
+                <span>{if (source.title.len > 0) source.title else site}</span>
+                {if (source.title.len > 0) (<small>{site}</small>)}
+            </a>
+        </li>
+    );
+}
+
+test Sources {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Sources @allocator={arena.allocator()} items={&.{ Source{ .url = "https://www.ziex.dev/learn", .title = "Learn" }, Source{ .url = "javascript:x" } }} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<small>ziex.dev</small>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "javascript") == null);
+}

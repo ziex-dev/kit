@@ -1,3 +1,6 @@
+const std = @import("std");
+const zx = @import("zx");
+
 pub const Row = struct { name: []const u8, type: []const u8, default: ?[]const u8 };
 
 pub fn Props(allocator: zx.Allocator, props: struct { rows: []const Row }) zx.Component {
@@ -22,11 +25,14 @@ pub fn Props(allocator: zx.Allocator, props: struct { rows: []const Row }) zx.Co
 pub fn rowsOf(comptime component: anytype) []const Row {
     comptime {
         @setEvalBranchQuota(100_000);
-        if (@TypeOf(component) == type) return fieldsOf(component);
+        if (@TypeOf(component) == type) {
+            const rows = fieldsOf(component);
+            return if (takesChildren(component)) rows ++ .{children} else rows;
+        }
         var rows: []const Row = &.{};
         for (@typeInfo(@TypeOf(component)).@"fn".param_types) |param| {
             const T = param.?;
-            if (T == zx.Component) rows = rows ++ .{Row{ .name = "children", .type = "markup", .default = "none" }};
+            if (T == zx.Component) rows = rows ++ .{children};
             if (T == zx.Component or T == zx.Allocator or @typeInfo(T) != .@"struct") continue;
             rows = rows ++ fieldsOf(T);
         }
@@ -34,7 +40,19 @@ pub fn rowsOf(comptime component: anytype) []const Row {
     }
 }
 
-fn fieldsOf(comptime T: type) []const Row {
+const children: Row = .{ .name = "children", .type = "markup", .default = "none" };
+
+/// Whether a component, a function or a type with `render`, can have markup inside.
+pub fn takesChildren(comptime component: anytype) bool {
+    if (@TypeOf(component) == type and !@hasDecl(component, "render")) return false;
+    const Fn = if (@TypeOf(component) == type) @TypeOf(component.render) else @TypeOf(component);
+    for (@typeInfo(Fn).@"fn".param_types) |param| if (param.? == zx.Component) return true;
+    return false;
+}
+
+/// Like `rowsOf`, without a row for `children`.
+pub fn fieldsOf(comptime T: type) []const Row {
+    @setEvalBranchQuota(100_000);
     const info = @typeInfo(T).@"struct";
     var rows: []const Row = &.{};
     for (info.field_names, info.field_types, info.field_attrs) |name, Field, attr| {
@@ -81,8 +99,6 @@ fn valueName(comptime T: type, comptime value: T) []const u8 {
     };
 }
 
-const std = @import("std");
-const zx = @import("zx");
 const css = zx.style.css(@import("style.zig"));
 
 test rowsOf {

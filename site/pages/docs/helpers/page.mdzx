@@ -25,7 +25,7 @@ For rows with columns, use a [table](/docs/tables).
 
 ## Filtered lists
 
-`kit.filter.values` and `kit.filter.value` read what a [FilterBar](/docs/components/live/filter-bar) put in the address, so you can use it in a query.
+`kit.url.values` and `kit.url.value` read what a [FilterBar](/docs/components/live/filter-bar) put in the address, so you can use it in a query.
 
 ## Dates
 
@@ -37,7 +37,7 @@ For rows with columns, use a [table](/docs/tables).
 
 ## Charts
 
-`kit.chart.line` and `kit.chart.bars` draw the chart in a [Metric](/docs/components/metric). The second list given to `bars` is the errors. For charts with axes, see [Chart](/docs/components/chart).
+`kit.spark.line` and `kit.spark.bars` draw the chart in a [Metric](/docs/components/metric). The second list given to `bars` is the errors. For charts with axes, see [Chart](/docs/components/chart).
 
 <Code file={comptime code.decls("guides/helpers.zx", &.{"Builds"})} />
 

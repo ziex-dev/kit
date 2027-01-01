@@ -1,0 +1,27 @@
+const RailToggle = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+collapsed: bool,
+
+pub fn render(self: RailToggle, allocator: zx.Allocator) zx.Component {
+    return (
+        <label @{allocator} class={css.class("rail")} title="Toggle sidebar">
+            <input type="checkbox" aria-label="Collapse sidebar" checked={self.collapsed} onchange={onRailChange} />
+            <Icon name={.panel_left} />
+        </label>
+    );
+}
+
+pub const cookie = "kit_rail";
+
+fn onRailChange(e: *zx.client.Event) void {
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    const collapsed = input.get(bool, "checked") catch return;
+    const document = zx.client.web.document();
+    defer document.deinit();
+    document.setCookie(if (collapsed) cookie ++ "=1; path=/; max-age=31536000; samesite=lax" else cookie ++ "=; path=/; max-age=0");
+}

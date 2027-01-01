@@ -1,0 +1,47 @@
+const InlineCitation = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const isSafe = @import("../markdown.zig").isSafe;
+const HoverCard = @import("../ui/HoverCard.zx");
+const Source = @import("../chat/types.zig").Source;
+
+sources: []const Source,
+
+pub fn render(self: InlineCitation, allocator: zx.Allocator) ?zx.Component {
+    var safe: std.ArrayList(Source) = .empty;
+    for (self.sources) |source| if (isSafe(source.url)) safe.append(allocator, source) catch return null;
+    const sources = safe.items;
+    if (sources.len == 0) return null;
+    const trigger = (
+        <a @{allocator} class={css.class("citation")} href={sources[0].url} target="_blank" rel="noopener noreferrer">
+            {sources[0].site()}{if (sources.len > 1) (<> +{sources.len - 1}</>)}
+        </a>
+    );
+    return (
+        <HoverCard @{allocator} {trigger}>
+            <span class={css.class("citation-list")}>{for (sources) |source| (<Cited {source} />)}</span>
+        </HoverCard>
+    );
+}
+
+fn Cited(allocator: zx.Allocator, props: struct { source: Source }) zx.Component {
+    const source = props.source;
+    return (
+        <a @{allocator} href={source.url} target="_blank" rel="noopener noreferrer">
+            <strong>{if (source.title.len > 0) source.title else source.site()}</strong>
+            <small>{source.url}</small>
+        </a>
+    );
+}
+
+test InlineCitation {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    const sources: []const Source = &.{ .{ .url = "javascript:x" }, .{ .url = "https://www.ziex.dev/learn" }, .{ .url = "https://a.b" } };
+    try (<InlineCitation @allocator={arena.allocator()} {sources} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "ziex.dev +1") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "javascript") == null);
+}

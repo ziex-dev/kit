@@ -22,6 +22,16 @@ Where both don't fit, `is_open` says which one shows, and `back` links to the li
 
 A message with `note` is only for your team, so leave it out of what you show the other side. `status` says whether yours was sent, delivered or read.
 
+## Long conversations
+
+`older` and `newer` link to the messages before and after the ones you show. To load them while scrolling instead, pass `onolder` and `onnewer`. Each is a button that presses itself as that end comes near, and what you were reading stays where it is:
+
+<Code file={comptime code.decls("guides/inbox.zx", &.{ "History", "onOlder" })} />
+
+Leave one out once there is nothing more on that side. Give every message an `id`, so that the page keeps the ones it has. In a very long conversation, you can drop messages at the far end and pass the handler for that side again.
+
+`onmore` of `kit.Inbox` does the same at the end of the list.
+
 ## Replies
 
 The box posts its `prompt` field to `url`. It needs an island of its own, so that Enter sends:

@@ -1,0 +1,153 @@
+/// The changes of many files, with a list of them. Works without a script, apart from the
+/// buttons that act on several files.
+const DiffViewer = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const html = @import("html.zig");
+const Alert = @import("../ui/Alert.zx");
+const Body = @import("Body.zx");
+const Button = @import("../ui/Button.zx");
+const Checkbox = @import("../ui/Checkbox.zx");
+const Counts = @import("Counts.zx");
+const Diff = @import("Diff.zx");
+const File = @import("File.zig");
+const FileTree = @import("../files/FileTree.zx");
+const Head = @import("Head.zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const Option = @import("../Option.zig");
+const Patch = @import("Patch.zig");
+const ToggleGroup = @import("../ui/ToggleGroup.zx");
+
+/// The text of a .patch or .diff file, or the `files` of one or from `kit.diff.compare`.
+patch: []const u8 = "",
+files: []const File = &.{},
+/// Differs between the viewers of a page.
+id: []const u8 = "diff",
+view: Diff.View = .unified,
+wrap: bool = true,
+context: usize = 3,
+/// Files with more changed lines start closed.
+most_open: usize = 1000,
+/// The names of files already viewed. Each checkbox is a `viewed` field with the file's name.
+viewed: []const []const u8 = &.{},
+/// Remembers viewed files in this browser under this name, until they change again.
+save_as: []const u8 = "",
+/// j and k go to the next and previous file, v marks one as viewed.
+shortcuts: bool = true,
+
+pub const DiffTools = @import("DiffTools.zx");
+
+pub fn render(self: DiffViewer, allocator: zx.Allocator) !zx.Component {
+    const unnamed: [1]Patch.Commit = .{.{ .files = self.files }};
+    const patch: Patch = if (self.patch.len > 0) try .parse(allocator, self.patch) else .{ .commits = &unnamed };
+    const files = try patch.filesOf(allocator);
+    if (files.len == 0 and self.patch.len > 0 and patch.commits.len == 0) return (<Alert @{allocator} kind={.err}>This text has no changes in it that can be read.</Alert>);
+    var added: usize = 0;
+    var removed: usize = 0;
+    var damaged: usize = 0;
+    for (files) |file| {
+        added += file.added;
+        removed += file.removed;
+        damaged += @intFromBool(file.is_damaged);
+    }
+    const starts = try allocator.alloc(usize, patch.commits.len);
+    var start: usize = 1;
+    for (patch.commits, starts) |commit, *first| {
+        first.* = start;
+        start += commit.files.len;
+    }
+    return (
+        <section @{allocator} class={css.class("diff-viewer")} aria-label="Changes" data-save={if (self.save_as.len > 0) self.save_as else null} data-shortcuts={if (self.shortcuts) "" else null}>
+            <div class={css.class("diff-bar")}>
+                <p><strong>{files.len} {if (files.len == 1) "file" else "files"}</strong> changed {if (patch.commits.len > 1) (<>in {patch.commits.len} commits </>)}<Counts {added} {removed} /></p>
+                <ToggleGroup label="View" name=`{self.id}-view` value={@tagName(self.view)} options={views} />
+                <Checkbox name=`{self.id}-wrap` value="wrap" label="Wrap lines" checked={self.wrap} />
+                <DiffTools @client />
+            </div>
+            {if (damaged > 0) (<Alert kind={.err}>Part of this patch is missing or damaged. The files it touches say so.</Alert>)}
+            <div class={css.class("diff-layout")}>
+                <FileList {files} id={self.id} />
+                <div class={css.class("diff-list")}>
+                    {for (patch.commits, starts) |commit, first| (
+                        <>
+                            {if (commit.isNamed()) (<CommitHead {commit} />)}
+                            {for (commit.files, first..) |file, i| (
+                                <article class={css.class("diff")} id=`{self.id}-{i}` aria-label={file.name} data-hash={try allocator.print("{x}", .{file.hash()})}>
+                                    <details open={file.added + file.removed <= self.most_open and !contains(self.viewed, file.name)}>
+                                        <Head {file} />
+                                        <Body {file} options={html.Options{ .context = self.context, .split = true }} />
+                                    </details>
+                                    <div class={css.class("diff-actions")}>
+                                        <Button variant={.ghost} size={.sm} name="diff" value="copy" title="Copy path"><Icon name={.copy} /><Icon name={.check} /></Button>
+                                        <Checkbox name="viewed" value={file.name} label="Viewed" checked={contains(self.viewed, file.name)} />
+                                    </div>
+                                </article>
+                            )}
+                        </>
+                    )}
+                </div>
+            </div>
+        </section>
+    );
+}
+
+const views: []const Option = &.{ .{ .value = "unified", .label = "Unified" }, .{ .value = "split", .label = "Split" } };
+
+/// Each file links to `#<id>-<number>`, from 1.
+fn FileList(allocator: zx.Allocator, props: struct { files: []const File, id: []const u8 }) !zx.Component {
+    const files = try allocator.alloc(FileTree.File, props.files.len);
+    for (files, props.files, 1..) |*out, file, i| out.* = .{
+        .path = file.name,
+        .href = try allocator.print("#{s}-{d}", .{ props.id, i }),
+        .change = switch (file.status) {
+            .added, .copied => .added,
+            .deleted => .removed,
+            .renamed => .renamed,
+            else => .changed,
+        },
+        .added = file.added,
+        .removed = file.removed,
+    };
+    return (<div @{allocator} class={css.class("diff-files")}><FileTree {files} label="Changed files" /></div>);
+}
+
+fn CommitHead(allocator: zx.Allocator, props: struct { commit: Patch.Commit }) zx.Component {
+    const commit = props.commit;
+    return (
+        <header @{allocator} class={css.class("diff-commit")}>
+            <strong>{if (commit.subject.len > 0) commit.subject else "No message"}</strong>
+            <p>
+                {if (commit.author.len > 0) (<span>{commit.author}</span>)}
+                {if (commit.date.len > 0) (<span>{commit.date}</span>)}
+                {if (commit.hash.len > 0) (<code title={commit.hash}>{commit.hash[0..@min(commit.hash.len, 8)]}</code>)}
+            </p>
+            {if (commit.message.len > 0) (<pre>{commit.message}</pre>)}
+        </header>
+    );
+}
+
+fn contains(names: []const []const u8, name: []const u8) bool {
+    for (names) |other| if (std.mem.eql(u8, other, name)) return true;
+    return false;
+}
+
+test DiffViewer {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const cases = [_]struct { []const u8, []const []const u8 }{
+        .{ @embedFile("examples/mail.patch"), &.{ "14 files</strong> changed in 2 commits", "<strong>Größer</strong>", "Jörg Müller", "And a second paragraph.", "Mode changed from 100644 to 100755", "<s>old name.txt</s> → moved.txt", "Binary file", "Empty file", "id=\"diff-14\"", "href=\"#diff-14\"" } },
+        .{ @embedFile("examples/merge.patch"), &.{ "<strong>merged</strong>", "Merged from several versions" } },
+        .{ "--- a/x.ts\n+++ b/x.ts\n@@ -1,3 +1,3 @@\n a\n-b\n", &.{ "Part of this patch is missing", "This is what could be read", "data-syntax=\"typescript\"", "data-side=old>b</code>" } },
+        .{ "Dear all,", &.{"has no changes in it"} },
+    };
+    for (cases) |case| {
+        var out: std.Io.Writer.Allocating = .init(arena.allocator());
+        try (<DiffViewer @allocator={arena.allocator()} patch={case[0]} />).render(&out.writer, .{});
+        for (case[1]) |part| {
+            errdefer std.debug.print("no {s} in {s}\n", .{ part, out.written() });
+            try std.testing.expect(std.mem.find(u8, out.written(), part) != null);
+        }
+    }
+}

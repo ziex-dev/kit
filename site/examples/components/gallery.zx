@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.Gallery @allocator={page.arena} {albums} />);
 }
 
-const albums: []const kit.media.Album = &.{
+const albums: []const kit.Gallery.Album = &.{
     .{ .title = "June 2026", .note = "2 items", .shots = &.{
         .{ .src = "/favicon.svg", .href = "#1", .label = "The logo" },
         .{ .src = "", .href = "#2", .label = "A video", .kind = .video },
@@ -18,8 +18,8 @@ pub const meta = .{
     .parts = .{
         .{ "Gallery", kit.Gallery },
         .{ "Lightbox", kit.Lightbox },
-        .{ "media.Album", kit.media.Album },
-        .{ "media.Shot", kit.media.Shot },
+        .{ "Gallery.Album", kit.Gallery.Album },
+        .{ "Gallery.Shot", kit.Gallery.Shot },
     },
 };
 

@@ -1,0 +1,38 @@
+const Leaf = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Change = @import("File.zig").Change;
+const Counts = @import("../diff/Counts.zx");
+const Node = @import("File.zig").Node;
+const Note = @import("Note.zx");
+const Picture = @import("Picture.zx");
+
+node: Node,
+change: Change,
+icon: ?*const fn (zx.Allocator, Node) zx.Component = null,
+has_note: bool = false,
+
+pub fn render(self: Leaf, allocator: zx.Allocator) zx.Component {
+    return (
+        <fragment @{allocator}>
+            <Picture node={self.node} icon={self.icon} />
+            <span>{self.node.name}</span>
+            {if (self.has_note) (<Note text={self.node.note()} />)}
+            {if (self.node.where.len > 0) (<small>{self.node.where}</small>)}
+            {if (self.node.file) |file| (<>{if (file.added + file.removed > 0) (<Counts added={file.added} removed={file.removed} />)}</>)}
+            <ChangeMark change={self.change} />
+        </fragment>
+    );
+}
+
+fn ChangeMark(allocator: zx.Allocator, props: struct { change: Change }) zx.Component {
+    const letter = switch (props.change) {
+        .none => return (<fragment @{allocator}></fragment>),
+        .added => "A",
+        .changed => "M",
+        .removed => "D",
+        .renamed => "R",
+    };
+    return (<small @{allocator} class=`{css.class("file-change")} is-{@tagName(props.change)}` title={@tagName(props.change)}>{letter}</small>);
+}

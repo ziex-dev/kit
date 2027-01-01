@@ -1,0 +1,9 @@
+const Detail = @This();
+
+const zx = @import("zx");
+
+label: []const u8,
+
+pub fn render(self: Detail, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<div @{allocator}><dt>{self.label}</dt><dd>{children}</dd></div>);
+}

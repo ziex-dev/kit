@@ -7,9 +7,9 @@ pub fn Example(page: zx.Page) zx.Component {
     );
 }
 
-const used: []const kit.chart.Slice = &.{.{ .label = "Used", .value = 72 }};
+const used: []const kit.RadialChart.Slice = &.{.{ .label = "Used", .value = 72 }};
 
-const values: []const kit.chart.Slice = &.{
+const values: []const kit.RadialChart.Slice = &.{
     .{ .label = "Sales", .value = 86 },
     .{ .label = "Sign-ups", .value = 64 },
     .{ .label = "Replies", .value = 41 },

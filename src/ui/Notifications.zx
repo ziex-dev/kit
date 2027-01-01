@@ -1,0 +1,90 @@
+/// A bell with the newest notifications. "Mark all as read" posts to `action`, or to `url` without one.
+const Notifications = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Avatar = @import("Avatar.zx");
+const Button = @import("Button.zx");
+const Icon = @import("icon.zx").Icon;
+const Mark = @import("../ai/Mark.zx");
+
+items: []const Item,
+/// When there are more than the ones in `items`.
+unread: ?usize = null,
+action: ?zx.ActionHandle = null,
+url: []const u8 = "",
+all_href: []const u8 = "",
+label: []const u8 = "Notifications",
+empty: []const u8 = "You're all caught up.",
+id: []const u8 = "notifications",
+
+pub const Item = struct {
+    title: []const u8,
+    text: []const u8 = "",
+    /// Such as "5m ago", which `kit.fmt.ago` writes.
+    time: []const u8 = "",
+    href: []const u8 = "",
+    /// Shows an avatar of whoever caused it.
+    from: []const u8 = "",
+    unread: bool = false,
+};
+
+pub fn render(self: Notifications, allocator: zx.Allocator) !zx.Component {
+    const unread = self.unread orelse countUnread(self.items);
+    const label = if (unread > 0) try allocator.print("{s}, {d} unread", .{ self.label, unread }) else self.label;
+    const read = (<Button @{allocator} variant={.link} size={.sm} type={.submit} pending={if (self.action) |action| action.pending else false}>Mark all as read</Button>);
+    return (
+        <div @{allocator} class={css.class("notifications")}>
+            <button type="button" class={css.class("btn btn-ghost btn-icon")} popovertarget={self.id} aria-label={label} title={self.label}>
+                <Icon name={.bell} />
+                {if (unread > 0) (<span class={css.class("notifications-count")} aria-hidden="true">{if (unread > 99) "99+" else try allocator.print("{d}", .{unread})}</span>)}
+            </button>
+            <section id={self.id} class={css.class("popover notifications-panel")} popover="auto" aria-label={self.label}>
+                <header>
+                    <strong>{self.label}</strong>
+                    {if (unread > 0) (<>{if (self.action) |action| (<form {action}>{read}</form>) else if (self.url.len > 0) (<form method="post" action={self.url}>{read}</form>)}</>)}
+                </header>
+                {if (self.items.len > 0) (<ul>{for (self.items) |item| (<Entry {item} />)}</ul>) else (<p class={css.class("muted")}>{self.empty}</p>)}
+                {if (self.all_href.len > 0) (<footer><a href={self.all_href}>See all</a></footer>)}
+            </section>
+        </div>
+    );
+}
+
+fn Entry(allocator: zx.Allocator, props: struct { item: Item }) zx.Component {
+    const item = props.item;
+    return (
+        <li @{allocator} class={if (item.unread) "is-unread" else ""}>
+            {if (item.from.len > 0) (<Avatar name={item.from} />)}
+            <div>
+                {if (item.href.len > 0) (<a href={item.href}>{item.title}</a>) else (<strong>{item.title}</strong>)}
+                {if (item.unread) (<span class={css.class("sr-only")}>Unread</span>)}
+                {if (item.text.len > 0) (<p>{item.text}</p>)}
+                {if (item.time.len > 0) (<small class={css.class("hint")}>{item.time}</small>)}
+            </div>
+        </li>
+    );
+}
+
+fn countUnread(items: []const Item) usize {
+    var count: usize = 0;
+    for (items) |item| count += @intFromBool(item.unread);
+    return count;
+}
+
+fn shows(arena: std.mem.Allocator, props: anytype, text: []const u8) !bool {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try (<Notifications @allocator={arena} {..props} />).render(&out.writer, .{});
+    return std.mem.find(u8, out.written(), text) != null;
+}
+
+test Notifications {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const items: []const Item = &.{ .{ .title = "One", .unread = true }, .{ .title = "Two" } };
+    try std.testing.expect(try shows(arena.allocator(), .{ .items = items, .url = "/read" }, "Notifications, 1 unread"));
+    try std.testing.expect(try shows(arena.allocator(), .{ .items = items, .unread = 140 }, "99+"));
+    try std.testing.expect(!try shows(arena.allocator(), .{ .items = items[1..], .url = "/read" }, "Mark all"));
+    try std.testing.expect(!try shows(arena.allocator(), .{ .items = items }, "Mark all"));
+}

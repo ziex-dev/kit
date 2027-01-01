@@ -1,3 +1,7 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
@@ -51,7 +55,3 @@ const plans: []const kit.Option = &.{
     .{ .value = "pro", .label = "Pro", .hint = "Unlimited projects." },
     .{ .value = "team", .label = "Team", .hint = "Unlimited projects and people." },
 };
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");

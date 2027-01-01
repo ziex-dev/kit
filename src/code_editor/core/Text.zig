@@ -10,7 +10,7 @@ starts: std.ArrayList(u32) = .empty,
 
 pub const Eol = enum { lf, crlf };
 
-// A line and a byte column, both from 0; what tree-sitter calls a point.
+/// A line and a byte column, both from 0; what tree-sitter calls a point.
 pub const Point = struct { line: u32 = 0, col: u32 = 0 };
 
 pub fn init(gpa: std.mem.Allocator, src: []const u8) !Text {
@@ -28,7 +28,7 @@ pub fn deinit(self: *Text) void {
     self.starts.deinit(self.gpa);
 }
 
-// Line ends become `\n` and bytes that aren't UTF-8 U+FFFD. Every inserted text goes through this.
+/// Line ends become `\n` and bytes that aren't UTF-8 U+FFFD. Every inserted text goes through this.
 pub fn normalize(gpa: std.mem.Allocator, src: []const u8) ![]u8 {
     if (std.mem.findScalar(u8, src, '\r') == null and std.unicode.utf8ValidateSlice(src)) return gpa.dupe(u8, src);
     var out: std.ArrayList(u8) = .empty;
@@ -87,7 +87,7 @@ pub fn lineStart(self: *const Text, line: u32) u32 {
     return self.starts.items[line];
 }
 
-// Before its `\n`.
+/// Before its `\n`.
 pub fn lineEnd(self: *const Text, line: u32) u32 {
     return if (line + 1 < self.starts.items.len) self.starts.items[line + 1] - 1 else self.len();
 }
@@ -101,21 +101,21 @@ pub fn point(self: *const Text, pos: u32) Point {
     return .{ .line = line, .col = pos - self.lineStart(line) };
 }
 
-// The nearest position to a point that may be outside the text or inside a character.
+/// The nearest position to a point that may be outside the text or inside a character.
 pub fn posAt(self: *const Text, p: Point) u32 {
     if (p.line >= self.lineCount()) return self.len();
     const from = self.lineStart(p.line);
     return self.boundary(from + @min(p.col, self.lineEnd(p.line) - from));
 }
 
-// `pos`, moved back to a character's start.
+/// `pos`, moved back to a character's start.
 pub fn boundary(self: *const Text, pos: u32) u32 {
     var p = @min(pos, self.len());
     while (p > 0 and p < self.len() and self.bytes.items[p] & 0xc0 == 0x80) p -= 1;
     return p;
 }
 
-// `insert` must be normalized.
+/// `insert` must be normalized.
 pub fn replace(self: *Text, from: u32, to: u32, insert: []const u8) !void {
     const added = std.mem.countScalar(u8, insert, '\n');
     const first = self.lineAt(from) + 1;
@@ -140,7 +140,6 @@ pub fn replace(self: *Text, from: u32, to: u32, insert: []const u8) !void {
     }
 }
 
-// Leading spaces and tabs of a line.
 pub fn indentOf(self: *const Text, line: u32) []const u8 {
     const s = self.lineSlice(line);
     return s[0 .. std.mem.findNone(u8, s, " \t") orelse s.len];

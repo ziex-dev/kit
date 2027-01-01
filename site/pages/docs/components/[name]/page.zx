@@ -1,3 +1,9 @@
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../../../components.zx");
+const Code = @import("../../../../code.zx").Code;
+const Props = @import("../../../../props.zx").Props;
+
 pub fn Page(page: zx.Page) !zx.Component {
     const entry = components.find(page.request.pathname) orelse {
         page.response.setStatus(.not_found);
@@ -35,10 +41,5 @@ fn names(ctx: *zx.Static) !void {
     for (components.all) |entry| if (!entry.live) try ctx.params.add(.{ .name = entry.slug });
 }
 
-const zx = @import("zx");
-const kit = @import("kit");
-const components = @import("../../../../components.zx");
-const Props = @import("../../../../props.zx").Props;
-const Code = @import("../../../../code.zx").Code;
 pub const Playground = @import("../../../../playground.zx").Playground;
 const css = zx.style.css(@import("../../../../style.zig"));

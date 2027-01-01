@@ -12,7 +12,6 @@ pub const Frame = struct {
     line: u32 = 0,
     column: u32 = 0,
 
-    // Code of a runtime or a package rather than the app's own.
     pub fn isFramework(frame: Frame) bool {
         const parts = [_][]const u8{ "node:", "node_modules/", "webpack", "<anonymous>", "/lib/std/", "/.cache/zig/", "zig-pkg/", "site-packages/", "/lib/python", "<frozen" };
         for (parts) |part| if (std.mem.find(u8, frame.file, part) != null) return true;
@@ -50,12 +49,11 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Stack {
         if (message.items.len > 0) try message.append(arena, '\n');
         try message.appendSlice(arena, line);
     }
-    // The newest call first, as in the other languages.
     if (is_python) std.mem.reverse(Frame, frames.items);
     return .{ .message = message.items, .frames = frames.items };
 }
 
-// `at name (file:1:2)` or `at file:1:2`
+/// `at name (file:1:2)` or `at file:1:2`
 fn javascript(line: []const u8) ?Frame {
     const rest = std.mem.cutPrefix(u8, line, "at ") orelse return null;
     if (std.mem.endsWith(u8, rest, ")")) if (std.mem.findLast(u8, rest, " (")) |open| {
@@ -66,7 +64,7 @@ fn javascript(line: []const u8) ?Frame {
     return place(std.mem.cutPrefix(u8, rest, "async ") orelse rest);
 }
 
-// `file.zig:1:2: 0x10 in name (module)`
+/// `file.zig:1:2: 0x10 in name (module)`
 fn zig(line: []const u8) ?Frame {
     const at = std.mem.find(u8, line, ": 0x") orelse return null;
     var frame = place(line[0..at]);
@@ -78,7 +76,7 @@ fn zig(line: []const u8) ?Frame {
     return frame;
 }
 
-// `File "name.py", line 1, in name`
+/// `File "name.py", line 1, in name`
 fn python(line: []const u8) ?Frame {
     const rest = std.mem.cutPrefix(u8, line, "File \"") orelse return null;
     const quote = std.mem.findScalar(u8, rest, '"') orelse return null;

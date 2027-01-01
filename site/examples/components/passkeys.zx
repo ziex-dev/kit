@@ -4,12 +4,12 @@ pub fn Example(page: zx.Page) zx.Component {
     );
 }
 
-const keys: []const kit.auth.passkeys.Key = &.{
+const keys: []const kit.auth.Passkeys.Key = &.{
     .{ .id = "1", .name = "MacBook Touch ID", .note = "Added 3 March, last used today" },
 };
 
 // On a real page: `try .of(auth, page.arena)`.
-const links: kit.auth.passkeys.Links = .{ .options = "#", .verify = "#", .remove = "#", .failed = "#", .exists = "#" };
+const links: kit.auth.Passkeys.Links = .{ .options = "#", .verify = "#", .remove = "#", .failed = "#", .exists = "#" };
 
 pub const meta = .{
     .summary = "Lists, adds and removes passkeys on an account page.",

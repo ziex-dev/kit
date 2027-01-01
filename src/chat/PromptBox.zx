@@ -1,0 +1,87 @@
+/// Enter sends and Shift+Enter starts a new line, inside an island. Elsewhere it's a form that posts to `url`.
+const PromptBox = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const File = @import("types.zig").File;
+const Icon = @import("../ui/icon.zx").Icon;
+
+const js = zx.client.js;
+
+name: []const u8 = "prompt",
+label: []const u8 = "Message",
+placeholder: []const u8 = "Ask anything…",
+url: []const u8 = "",
+/// File types to attach, such as ".txt,image/*". None without it.
+accept: []const u8 = "",
+files: []const File = &.{},
+pending: bool = false,
+disabled: bool = false,
+onsubmit: ?zx.EventHandler = null,
+onstop: ?zx.EventHandler = null,
+onattach: ?zx.EventHandler = null,
+/// The file's index is the event's `value()`.
+onremove: ?zx.EventHandler = null,
+
+pub fn render(self: PromptBox, allocator: zx.Allocator) zx.Component {
+    const posts = self.url.len > 0;
+    return (
+        <form
+            @{allocator}
+            class={css.class("prompt-box")}
+            method={if (posts) "post" else null}
+            action={if (posts) self.url else null}
+            enctype={if (posts and self.accept.len > 0) "multipart/form-data" else null}
+            novalidate={!posts}
+            onsubmit={self.onsubmit}
+        >
+            {if (self.files.len > 0) (
+                <ul class={css.class("prompt-files")}>
+                    {for (self.files, 0..) |file, i| (
+                        <li>
+                            <span>
+                                <Icon name={.file_text} />{file.name}
+                                <button type="button" value={i} aria-label=`Remove {file.name}` onclick={self.onremove}><Icon name={.x} /></button>
+                            </span>
+                        </li>
+                    )}
+                </ul>
+            )}
+            <textarea
+                name={self.name}
+                rows="1"
+                required
+                aria-label={self.label}
+                placeholder={self.placeholder}
+                disabled={self.disabled}
+                onkeydown={onKey}
+            ></textarea>
+            <div class={css.class("prompt-bar")}>
+                {if (self.accept.len > 0) (
+                    <label class={css.class("btn btn-ghost btn-icon")} title="Attach files">
+                        <Icon name={.paperclip} />
+                        <input class={css.class("sr-only")} type="file" name="files" multiple accept={self.accept} aria-label="Attach files" disabled={self.disabled} onchange={self.onattach} />
+                    </label>
+                )}
+                {if (self.pending) (
+                    <button type="button" class={css.class("btn btn-primary btn-icon")} aria-label="Stop" title="Stop" onclick={self.onstop}><Icon name={.square} class="is-solid" /></button>
+                ) else (
+                    <button type="submit" class={css.class("btn btn-primary btn-icon")} aria-label="Send" title="Send" disabled={self.disabled}><Icon name={.arrow_up} /></button>
+                )}
+            </div>
+        </form>
+    );
+}
+
+fn onKey(e: zx.client.Event.Keyboard) void {
+    if (comptime zx.platform.role != .client) return;
+    // Enter also picks a word in Japanese or Chinese input; Safari says so only with 229.
+    if (!std.mem.eql(u8, e.dom.key, "Enter") or e.dom.shift_key or e.dom.is_composing or e.dom.key_code == 229) return;
+    e.preventDefault();
+    const box = e.base().currentTarget() orelse return;
+    defer box.deinit();
+    const form = box.get(js.Object, "form") catch return;
+    defer form.deinit();
+    form.call(void, "requestSubmit", .{}) catch {};
+}

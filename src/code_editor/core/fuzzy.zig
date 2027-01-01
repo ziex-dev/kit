@@ -1,4 +1,5 @@
-// Ranks completions the way people type them: characters in order, best at word starts.
+//! Ranks completions the way people type them: characters in order, best at word starts.
+
 const std = @import("std");
 const unicode = @import("unicode.zig");
 
@@ -6,7 +7,7 @@ pub const max_pattern = 64;
 
 pub const Result = struct {
     score: i32,
-    // Byte offsets of the characters that matched, for highlighting.
+    /// Byte offsets of the characters that matched, for highlighting.
     at: [max_pattern]u16 = undefined,
     len: u8 = 0,
 
@@ -15,7 +16,7 @@ pub const Result = struct {
     }
 };
 
-// Null when `text` doesn't have the characters of `pattern` in order.
+/// Null when `text` doesn't have the characters of `pattern` in order.
 pub fn match(pattern: []const u8, text: []const u8) ?Result {
     if (pattern.len == 0) return .{ .score = 0 };
     if (pattern.len > max_pattern or text.len > 512) return null;
@@ -104,7 +105,6 @@ test "fuzzy > every match is in order" {
         for (&text) |*c| c.* = "abcABC_1"[r.uintLessThan(usize, 8)];
         var pat: [5]u8 = undefined;
         for (&pat) |*c| c.* = "abcABC_1"[r.uintLessThan(usize, 8)];
-        // Whether it matches at all, the simple way.
         var i: usize = 0;
         for (text) |c| {
             if (i < pat.len and std.ascii.toLower(c) == std.ascii.toLower(pat[i])) i += 1;

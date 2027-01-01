@@ -3,18 +3,18 @@ const History = @This();
 
 const std = @import("std");
 const change = @import("change.zig");
-const Change = change.Change;
 const Range = @import("Selection.zig").Range;
 
-// What an edit was; runs of typing or deleting undo together.
+const Change = change.Change;
+
+/// What an edit was; runs of typing or deleting undo together.
 pub const Kind = enum { type, delete, other };
 
-// Typing pauses longer than this start a new step.
+/// Typing pauses longer than this start a new step.
 const group_ms = 500;
 const max_events = 1000;
 
 const Side = struct {
-    // Each to be made in order.
     steps: std.ArrayList([]const Change) = .empty,
     ranges: []const Range,
     main: u32,
@@ -33,9 +33,9 @@ done: std.ArrayList(Event) = .empty,
 undone: std.ArrayList(Event) = .empty,
 last_kind: Kind = .other,
 last_at: i64 = 0,
-// Where the last edit ended, so typing elsewhere starts a new step.
+/// Where the last edit ended, so typing elsewhere starts a new step.
 last_end: u32 = 0,
-// Set by moving the cursor, and by commands that must undo on their own.
+/// Set by moving the cursor, and by commands that must undo on their own.
 sealed: bool = true,
 
 pub fn deinit(self: *History) void {
@@ -59,16 +59,15 @@ fn dropRedo(self: *History) void {
 pub const Edit = struct {
     kind: Kind,
     now: i64,
-    // Before the edit.
     ranges: []const Range,
     main: u32,
-    // Where it starts and ends in the text before it, and ends in the text after, for grouping.
+    /// Where it starts and ends in the text before it, and ends in the text after, for grouping.
     start: u32,
     old_end: u32,
     end: u32,
 };
 
-// Takes `inverse`, which undoes the edit.
+/// Takes `inverse`, which undoes the edit.
 pub fn record(self: *History, inverse: []const Change, edit: Edit) !void {
     self.dropRedo();
     const near = edit.start == self.last_end or edit.old_end == self.last_end;

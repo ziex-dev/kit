@@ -1,0 +1,32 @@
+const BarList = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Format = @import("Format.zig");
+
+title: []const u8,
+value_label: []const u8 = "",
+rows: []const Row,
+before: []const u8 = "",
+unit: []const u8 = "",
+
+pub const Row = struct { label: []const u8, value: f64, href: []const u8 = "" };
+
+pub fn render(self: BarList, allocator: zx.Allocator) zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    var largest: f64 = 0;
+    for (self.rows) |row| largest = @max(largest, Format.positive(row.value));
+    return (
+        <div @{allocator} class={css.class("bar-list")}>
+            <header><strong>{self.title}</strong><span>{self.value_label}</span></header>
+            <ol>
+                {for (self.rows) |row| (
+                    <li>
+                        <span style=`--size:{Format.percentOf(row.value, largest)}%`>{if (row.href.len > 0) (<a href={row.href}>{row.label}</a>) else row.label}</span>
+                        <b>{format.text(allocator, row.value)}</b>
+                    </li>
+                )}
+            </ol>
+        </div>
+    );
+}

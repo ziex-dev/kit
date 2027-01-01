@@ -1,12 +1,12 @@
 const std = @import("std");
 
 pub const Grammar = struct {
-    // Has `parser.c`, and `scanner.c` if there is one.
+    /// Has `parser.c`, and `scanner.c` if there is one.
     src: std.Build.LazyPath,
-    // `zig` for `tree_sitter_zig`. The language's name without one.
+    /// `zig` for `tree_sitter_zig`. The language's name without one.
     symbol: ?[]const u8 = null,
     scanner: bool = false,
-    // The later patterns win.
+    /// The later patterns win.
     highlights: []const std.Build.LazyPath,
     injections: []const std.Build.LazyPath = &.{},
 };
@@ -17,15 +17,15 @@ const Language = struct {
     dir: []const u8 = "",
     symbol: ?[]const u8 = null,
     scanner: bool = false,
-    // The later patterns win.
+    /// The later patterns win.
     queries: []const Query = &.{.{}},
     injections: []const Query = &.{},
 
     const Query = struct {
-        // The language's own without one.
+        /// The language's own without one.
         dependency: ?[]const u8 = null,
         file: []const u8 = "queries/highlights.scm",
-        // In `queries` here instead, for where the grammar's fall short.
+        /// In `queries` here instead, for where the grammar's fall short.
         is_ours: bool = false,
 
         fn ours(comptime name: []const u8) Query {
@@ -85,7 +85,7 @@ fn addLanguage(b: *std.Build, language: Language, optimize: std.lang.Optimize) v
     b.getInstallStep().dependOn(&b.addInstallFile(file, b.fmt("{s}.wasm.gz", .{language.name})).step);
 }
 
-// `b` is this package's. Null while Zig still has something to fetch.
+/// `b` is this package's. Null while Zig still has something to fetch.
 pub fn addGrammar(b: *std.Build, name: []const u8, grammar: Grammar, optimize: std.lang.Optimize) ?std.Build.LazyPath {
     if (package(b, "tree_sitter") == null) return null;
     const exe = b.addExecutable(.{ .name = name, .root_module = wasm(b, name, grammar, optimize) });
@@ -99,7 +99,7 @@ pub fn addGrammar(b: *std.Build, name: []const u8, grammar: Grammar, optimize: s
     return run.addOutputFileArg(b.fmt("{s}.wasm.gz", .{name}));
 }
 
-// Asks for all that is missing, as Zig then runs this again.
+/// Asks for all that is missing, as Zig then runs this again.
 fn grammarOf(b: *std.Build, language: Language) ?Grammar {
     const source = package(b, language.dependency);
     const highlights = queryFiles(b, language, language.queries);
@@ -180,7 +180,7 @@ fn addParser(mod: *std.Build.Module, grammar: Grammar, flags: []const []const u8
     if (grammar.scanner) mod.addCSourceFile(.{ .file = grammar.src.path(b, "scanner.c"), .flags = flags });
 }
 
-// Its queries, parsed here and written as constants, so pages don't wait for that.
+/// Its queries, parsed here and written as constants, so pages don't wait for that.
 fn compiledQueries(b: *std.Build, name: []const u8, grammar: Grammar) std.Build.LazyPath {
     const flags: []const []const u8 = &.{ "-std=gnu11", "-D_DEFAULT_SOURCE", "-D_DARWIN_C_SOURCE" };
     const mod = b.createModule(.{
@@ -207,7 +207,7 @@ fn compiledQueries(b: *std.Build, name: []const u8, grammar: Grammar) std.Build.
     return out;
 }
 
-// On its own, as each grammar comes with its own `tree_sitter/parser.h`.
+/// On its own, as each grammar comes with its own `tree_sitter/parser.h`.
 fn parserLibrary(b: *std.Build, name: []const u8, grammar: Grammar) *std.Build.Step.Compile {
     const mod = b.createModule(.{ .target = b.graph.host, .optimize = .debug, .link_libc = true, .sanitize_c = .off });
     addParser(mod, grammar, &.{"-std=c11"});

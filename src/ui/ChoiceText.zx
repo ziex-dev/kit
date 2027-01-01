@@ -1,0 +1,16 @@
+const ChoiceText = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+label: []const u8,
+hint: []const u8,
+
+pub fn render(self: ChoiceText, allocator: zx.Allocator) zx.Component {
+    return (
+        <span @{allocator}>
+            {self.label}
+            {if (self.hint.len > 0) (<small class={css.class("hint")}>{self.hint}</small>)}
+        </span>
+    );
+}

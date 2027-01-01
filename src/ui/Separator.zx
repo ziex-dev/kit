@@ -1,0 +1,11 @@
+const Separator = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+label: []const u8 = "",
+
+pub fn render(self: Separator, allocator: zx.Allocator) zx.Component {
+    if (self.label.len == 0) return (<hr @{allocator} class={css.class("separator")} />);
+    return (<div @{allocator} class={css.class("auth-or")} role="separator">{self.label}</div>);
+}

@@ -1,0 +1,15 @@
+const Styles = @This();
+
+const zx = @import("zx");
+const Theme = @import("../Theme.zig");
+
+theme: []const u8 = Theme.neutral.css(),
+
+pub fn render(self: Styles, allocator: zx.Allocator) zx.Component {
+    return (
+        <fragment @{allocator}>
+            <link rel="stylesheet" href={zx.style.href("kit")} />
+            <style @escaping={.none}>{self.theme}</style>
+        </fragment>
+    );
+}

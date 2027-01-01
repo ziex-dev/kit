@@ -1,0 +1,20 @@
+const Values = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+head: []const []const u8,
+rows: []const []const []const u8,
+
+pub fn render(self: Values, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("table-wrap")}>
+            <table class={css.class("table")}>
+                <thead><tr>{for (self.head, 0..) |cell, i| (<th class={if (i > 0) "is-num" else null}>{cell}</th>)}</tr></thead>
+                <tbody>
+                    {for (self.rows) |row| (<tr>{for (row, 0..) |cell, i| (<td class={if (i > 0) "is-num" else null}>{cell}</td>)}</tr>)}
+                </tbody>
+            </table>
+        </div>
+    );
+}

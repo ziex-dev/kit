@@ -1,0 +1,26 @@
+const Metric = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const spark = @import("../chart/spark.zig");
+
+label: []const u8,
+value: []const u8,
+note: []const u8 = "",
+note_kind: enum { plain, ok, err } = .plain,
+chart: []const u8 = "",
+
+pub fn render(self: Metric, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("metric")}>
+            <span class={css.class("metric-label")}>{self.label}</span>
+            <span class={css.class("metric-value")}>
+                {self.value}
+                {if (self.note.len > 0) (<small class=`is-{@tagName(self.note_kind)}`>{self.note}</small>)}
+            </span>
+            {if (self.chart.len > 0) (
+                <svg class={css.class("spark")} viewBox=`0 0 {spark.width} {spark.height}` preserveAspectRatio="none" aria-hidden="true" @escaping={.none}>{self.chart}</svg>
+            )}
+        </div>
+    );
+}

@@ -1,0 +1,32 @@
+/// Dates are text like "2027-01-31". The form posts the same, or nothing when no day is picked.
+const DatePicker = @This();
+
+const zx = @import("zx");
+const Calendar = @import("Calendar.zx");
+const Date = @import("../Date.zig");
+const DateInput = @import("DateInput.zx");
+
+name: []const u8,
+label: []const u8,
+value: []const u8 = "",
+min: []const u8 = "",
+max: []const u8 = "",
+placeholder: []const u8 = "Pick a date",
+week_start: Calendar.WeekStart = .monday,
+disabled: bool = false,
+
+pub fn render(self: DatePicker, allocator: zx.Allocator) zx.Component {
+    const day = Date.parse(self.value);
+    return (
+        <DateInput
+            @{allocator}
+            names={[2][]const u8{ self.name, "" }}
+            label={self.label}
+            given={DateInput.Picked{ .from = day, .to = day }}
+            placeholder={self.placeholder}
+            week_start={self.week_start}
+            disabled={self.disabled}
+            rules={DateInput.Rules{ .min = Date.parse(self.min), .max = Date.parse(self.max) }}
+        />
+    );
+}

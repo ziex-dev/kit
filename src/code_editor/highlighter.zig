@@ -1,18 +1,21 @@
-// Colors for editors from the kit's languages, or simpler ones from `core/lexer.zig` when there are none.
+//! Colors for editors from the kit's languages, or simpler ones from `core/lexer.zig` when there are none.
+
 const std = @import("std");
 const zx = @import("zx");
 const core = @import("core.zig");
 const languages = @import("../syntax/languages.zig");
 const Grammars = @import("Grammars.zig");
-const Service = @import("service.zig").Service(Grammars);
 const View = @import("View.zig");
+
 const Request = core.highlight.Request;
 const Response = core.highlight.Response;
+
+const Service = @import("service.zig").Service(Grammars);
 
 var grammars: Grammars = .{};
 var service: ?Service = null;
 
-// Also a worker's own functions, for `through`.
+/// Also a worker's own functions, for `through`.
 pub fn highlight(arena: std.mem.Allocator, request: Request) error{ NoGrammar, HighlightFailed }!Response {
     if (service == null) service = .init(zx.allocator, &grammars);
     return service.?.highlight(arena, request) catch |err| switch (err) {
@@ -34,8 +37,8 @@ fn closeHere(id: u32) anyerror!void {
     close(id);
 }
 
-// Off the page's main thread. `worker` is `zx.client.Worker.of(@import("worker.zig"))`, where that file has
-// `highlight` and `close` from here.
+/// Off the page's main thread. `worker` is `zx.client.Worker.of(@import("worker.zig"))`, where that file has
+/// `highlight` and `close` from here.
 pub fn through(comptime worker: anytype) View.Highlighter {
     return with(worker);
 }
@@ -43,7 +46,7 @@ pub fn through(comptime worker: anytype) View.Highlighter {
 fn with(comptime source: anytype) View.Highlighter {
     const Highlighter = struct {
         var is_used = false;
-        // In browsers where nothing can wait. The lexer does for the rest of the visit.
+        /// In browsers where nothing can wait. The lexer does for the rest of the visit.
         var is_broken = false;
 
         fn highlight(_: ?*anyopaque, arena: std.mem.Allocator, request: Request) anyerror!Response {

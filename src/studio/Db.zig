@@ -5,19 +5,20 @@ const Db = @This();
 const std = @import("std");
 const zx = @import("zx");
 
+const storage = zx.util.devtool.storage;
+
 pub const lexer = @import("lexer.zig");
 pub const origin = @import("origin.zig");
 pub const statement = @import("statement.zig");
 pub const format = @import("format.zig");
-pub const plan = @import("plan.zig");
-pub const diagram = @import("diagram.zig");
-const storage = zx.util.devtool.storage;
+pub const plan = @import("query_plan.zig");
+pub const diagram = @import("schema_layout.zig");
 
 engine: Engine,
 
 pub const Engine = storage.Engine;
 
-// Only when the name needs it: keywords, spaces, capitals.
+/// Only when the name needs it: keywords, spaces, capitals.
 pub fn quote(gpa: std.mem.Allocator, engine: Engine, name: []const u8) ![]const u8 {
     const plain = for (name, 0..) |c, i| {
         if (!isIdent(c) or std.ascii.isUpper(c) or (i == 0 and std.ascii.isDigit(c))) break false;
@@ -42,7 +43,7 @@ pub fn schema(self: Db, database: *zx.Db, arena: std.mem.Allocator, io: std.Io) 
 
 pub const schema_limit = 100_000;
 
-// Columns, then foreign keys: a database that can't list the second still gets its tables.
+/// Columns, then foreign keys: a database that can't list the second still gets its tables.
 pub fn schemaQueries(engine: Engine) [2]storage.Query {
     return .{ .{ .sql = schemaSql(engine) }, .{ .sql = foreignKeySql(engine) } };
 }
@@ -111,7 +112,7 @@ fn foreignKeySql(engine: Engine) []const u8 {
     };
 }
 
-// What defines a table besides its columns: rows of a name and its SQL.
+/// What defines a table besides its columns: rows of a name and its SQL.
 pub fn definitionQuery(arena: std.mem.Allocator, engine: Engine, table: Table) !storage.Query {
     const params = try arena.dupe(storage.Cell, &.{.{ .text = table.name }});
     return switch (engine) {
@@ -124,7 +125,7 @@ pub fn definitionQuery(arena: std.mem.Allocator, engine: Engine, table: Table) !
     };
 }
 
-// Postgres doesn't keep a table's SQL, so this rebuilds the parts the studio knows.
+/// Postgres doesn't keep a table's SQL, so this rebuilds the parts the studio knows.
 pub fn createTable(arena: std.mem.Allocator, engine: Engine, table: Table) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(arena);
     const w = &out.writer;
@@ -156,7 +157,7 @@ pub const Column = struct {
     pk: bool,
 };
 
-// One column of a key; a composite key has several.
+/// One column of a key; a composite key has several.
 pub const ForeignKey = struct { column: []const u8, table: []const u8, target: []const u8 };
 
 pub const Table = struct {
@@ -195,7 +196,6 @@ pub const Suggestion = struct {
 
 pub const Span = struct { start: u32, end: u32 };
 
-// From the results of `schemaQueries`.
 pub fn tablesFrom(arena: std.mem.Allocator, results: []const storage.Statement) ![]const Table {
     if (results.len == 0) return error.NoSchema;
     if (results[0].err != null) return error.SchemaFailed;
@@ -255,7 +255,7 @@ fn truthy(cell: storage.Cell) bool {
     };
 }
 
-// Where the database points at, falling back to the name it quotes and then the whole statement.
+/// Where the database points at, falling back to the name it quotes and then the whole statement.
 pub fn describe(src: []const u8, span: Span, err: storage.Statement.Err) Diagnostic {
     const stmt = src[span.start..span.end];
     var range = span;
@@ -273,15 +273,15 @@ fn word(src: []const u8, at: u32) Span {
     return .{ .start = at, .end = @max(end, @min(at + 1, @as(u32, @intCast(src.len)))) };
 }
 
-// First '…' or "…" in a message, e.g. MySQL's `near 'FORM customers'` or `Unknown column 'age'`.
+/// First '…' or "…" in a message, e.g. MySQL's `near 'FORM customers'` or `Unknown column 'age'`.
 fn quoted(message: []const u8) ?[]const u8 {
     const open = std.mem.findAny(u8, message, "'\"") orelse return null;
     const close = std.mem.findScalarPos(u8, message, open + 1, message[open]) orelse return null;
     return if (close > open + 1) message[open + 1 .. close] else null;
 }
 
-// Statement ranges in `src`, split on `;` outside strings, comments and dollar quotes; trimmed,
-// and skipping ones that hold only comments.
+/// Statement ranges in `src`, split on `;` outside strings, comments and dollar quotes; trimmed,
+/// and skipping ones that hold only comments.
 pub fn split(gpa: std.mem.Allocator, src: []const u8) ![]const Span {
     var out: std.ArrayList(Span) = .empty;
     var code: ?Span = null;
@@ -316,7 +316,7 @@ pub fn split(gpa: std.mem.Allocator, src: []const u8) ![]const Span {
     return out.toOwnedSlice(gpa);
 }
 
-// `$tag$ … $tag$` (Postgres); `$1` placeholders aren't quotes.
+/// `$tag$ … $tag$` (Postgres); `$1` placeholders aren't quotes.
 fn dollarQuoteEnd(src: []const u8, i: usize) ?usize {
     const close = std.mem.findScalarPos(u8, src, i + 1, '$') orelse return null;
     const tag_name = src[i + 1 .. close];
@@ -335,7 +335,7 @@ pub fn findTable(tables: []const Table, name: []const u8) ?Table {
     return null;
 }
 
-// Names for the word at `caret`: after `tbl.` that table's columns, else every table and column.
+/// Names for the word at `caret`: after `tbl.` that table's columns, else every table and column.
 pub fn complete(arena: std.mem.Allocator, tables: []const Table, text: []const u8, caret: usize) ![]const Suggestion {
     var out: std.ArrayList(Suggestion) = .empty;
     const start = identStart(text, @min(caret, text.len));
@@ -355,7 +355,6 @@ pub fn complete(arena: std.mem.Allocator, tables: []const Table, text: []const u
     return out.items;
 }
 
-// The name that ends at `end`, without its quotes.
 fn nameBefore(text: []const u8, end: usize) []const u8 {
     if (end > 1 and (text[end - 1] == '"' or text[end - 1] == '`')) {
         const open = std.mem.findScalarLast(u8, text[0 .. end - 1], text[end - 1]) orelse return "";

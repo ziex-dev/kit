@@ -6,11 +6,11 @@ const unicode = @import("unicode.zig");
 
 arena: std.heap.ArenaAllocator,
 code: []const Inst,
-// Capture groups, the whole match included.
+/// Capture groups, the whole match included.
 groups: u32,
 marks: u32,
 fold: bool,
-// Set when every match starts with it.
+/// Set when every match starts with it.
 first: ?u21,
 
 pub const Options = struct { ignore_case: bool = false };
@@ -20,7 +20,7 @@ pub const Error = error{ InvalidRegex, OutOfMemory };
 pub const Span = struct { from: u32, to: u32 };
 
 pub const Match = struct {
-    // Groups that took no part are null; the first is the whole match.
+    /// Groups that took no part are null; the first is the whole match.
     groups: [max_groups]?Span = @splat(null),
 
     pub fn span(self: Match) Span {
@@ -34,7 +34,7 @@ const max_steps = 2_000_000;
 
 const Set = struct { ranges: []const [2]u21, negated: bool };
 
-// Jumps are relative, so a repeated piece can be copied.
+/// Jumps are relative, so a repeated piece can be copied.
 const Inst = union(enum) {
     char: u21,
     any,
@@ -43,13 +43,12 @@ const Inst = union(enum) {
     line_end,
     word_boundary: bool,
     save: u32,
-    // Tries the first, then the second.
     split: [2]i32,
     jump: i32,
     backref: u32,
-    // The length of the piece that follows, which ends in `match`.
+    /// The length of the piece that follows, which ends in `match`.
     look: struct { len: u32, negated: bool, behind: bool },
-    // Stops a loop whose body matched nothing.
+    /// Stops a loop whose body matched nothing.
     mark: u32,
     progress: u32,
     match,
@@ -168,7 +167,7 @@ const Parser = struct {
         }
     }
 
-    // `{2}`, `{2,}`, `{2,5}`; anything else is a literal brace.
+    /// `{2}`, `{2,}`, `{2,5}`; anything else is a literal brace.
     fn counts(self: *Parser) Error!?[2]?u32 {
         const close = std.mem.findScalarPos(u8, self.src, self.at, '}') orelse return null;
         const inner = self.src[self.at + 1 .. close];
@@ -180,7 +179,7 @@ const Parser = struct {
         return .{ min, max };
     }
 
-    // False for what can't be repeated.
+    /// False for what can't be repeated.
     fn piece(self: *Parser, out: *Code, depth: u32) Error!bool {
         const c = try self.next();
         switch (c) {
@@ -283,7 +282,6 @@ const Parser = struct {
         return true;
     }
 
-    // The character an escape stands for.
     fn literal(self: *Parser, c: u21) Error!u21 {
         return switch (c) {
             'n' => '\n',
@@ -392,7 +390,6 @@ const Machine = struct {
         return if (self.re.fold) unicode.lower(d.cp) else d.cp;
     }
 
-    // Where the match that starts at `start` ends.
     fn run(self: *Machine, start_pc: u32, start: u32) error{ OutOfMemory, TooComplex }!?u32 {
         const base = self.stack.items.len;
         var pc = start_pc;
@@ -498,7 +495,6 @@ fn inSet(s: Set, c: u21) bool {
 
 pub const FindError = error{ OutOfMemory, TooComplex };
 
-// The first match at or after `from`.
 pub fn find(self: *const Regex, gpa: std.mem.Allocator, text: []const u8, from: u32) FindError!?Match {
     var buf: [64]u32 = undefined;
     const marks = if (self.marks <= buf.len) buf[0..self.marks] else try gpa.alloc(u32, self.marks);

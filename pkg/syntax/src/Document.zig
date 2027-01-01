@@ -1,4 +1,3 @@
-/// A text and its syntax tree, kept up with edits.
 const Document = @This();
 
 const std = @import("std");
@@ -11,15 +10,15 @@ gpa: std.mem.Allocator,
 grammar: *const Grammar,
 text: std.ArrayList(u8),
 tree: ?*c.Tree = null,
-// The parts in this language, or none if all of it is.
+/// The parts in this language, or none if all of it is.
 ranges: []const c.Range = &.{},
-// What the last `pieces` read from the text.
+/// What the last `pieces` read from the text.
 names: std.ArrayList([:0]const u8) = .empty,
 is_stale: bool = true,
 
 pub const Fold = struct { first: u32, last: u32 };
 
-// Code in another language. A piece without a name goes on with the one before it.
+/// Code in another language. A piece without a name goes on with the one before it.
 pub const Piece = struct { start: u32, end: u32, language: []const u8 };
 
 pub fn init(gpa: std.mem.Allocator, grammar: *const Grammar, source: []const u8) !Document {
@@ -52,7 +51,7 @@ pub fn edit(document: *Document, from: u32, to: u32, insert: []const u8) !void {
     });
 }
 
-// Only these parts, each from and to a byte, are in this language.
+/// Only these parts, each from and to a byte, are in this language.
 pub fn include(document: *Document, parts: []const [2]u32) !void {
     const ranges = try document.gpa.alloc(c.Range, parts.len);
     for (ranges, parts) |*range, part| range.* = .{
@@ -90,7 +89,7 @@ fn parse(document: *Document) !*const c.Tree {
     return tree;
 }
 
-// Writes the kind of each byte from `from` on, the later over the earlier.
+/// Writes the kind of each byte from `from` on, the later over the earlier.
 pub fn paint(document: *Document, from: u32, kinds: []Kind) !void {
     const tree = try document.parse();
     const source = document.text.items;
@@ -130,7 +129,7 @@ pub fn paint(document: *Document, from: u32, kinds: []Kind) !void {
     }
 }
 
-// Where the `\\` of each line of a multiline string is.
+/// Where the `\\` of each line of a multiline string is.
 const Prefixes = struct {
     document: *const Document,
     at: u32,
@@ -170,7 +169,7 @@ fn languageOf(document: *Document, query: *const Query, match: c.Match) ![]const
     return "";
 }
 
-// The languages' names are good until the next call.
+/// The languages' names are good until the next call.
 pub fn pieces(document: *Document, gpa: std.mem.Allocator, out: *std.ArrayList(Piece)) !void {
     const tree = try document.parse();
     const query = &(document.grammar.injections orelse return);
@@ -208,7 +207,7 @@ fn isType(node: c.Node, name: []const u8) bool {
     return std.mem.eql(u8, std.mem.span(c.ts_node_type(node)), name);
 }
 
-// From each line that opens a bracket or element to the one before its end, and runs of comments.
+/// From each line that opens a bracket or element to the one before its end, and runs of comments.
 pub fn folds(document: *Document, gpa: std.mem.Allocator, out: *std.ArrayList(Fold)) !void {
     const tree = try document.parse();
     const Open = struct { closer: u8, line: u32 };

@@ -1,3 +1,13 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../components.zx");
+const header = @import("../../header.zx");
+
+const Header = header.Header;
+const Section = header.Section;
+const Footer = header.Footer;
+
 pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
     const path = page.request.pathname;
     const in_components = kit.fmt.isUnder(path, "/docs/components");
@@ -64,18 +74,10 @@ const guides: []const struct { href: []const u8, label: []const u8 } = &.{
     .{ .href = "/docs/helpers", .label = "Helpers" },
 };
 
-pub const NavToggle = kit.shell.NavToggle;
+pub const NavToggle = kit.Shell.NavToggle;
 
 pub const options: zx.Layout.Options = .{
     .navigation = .segment,
 };
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const components = @import("../../components.zx");
-const header = @import("../../header.zx");
-const Header = header.Header;
-const Section = header.Section;
-const Footer = header.Footer;
 const css = zx.style.css(@import("../../style.zig"));

@@ -3,10 +3,11 @@
 const Patch = @This();
 
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 const File = @import("File.zig");
 
-// One without a subject for a patch that is only a diff.
+const Allocator = std.mem.Allocator;
+
+/// One without a subject for a patch that is only a diff.
 commits: []const Commit,
 
 pub const Commit = struct {
@@ -14,7 +15,6 @@ pub const Commit = struct {
     subject: []const u8 = "",
     author: []const u8 = "",
     date: []const u8 = "",
-    // After the subject.
     message: []const u8 = "",
     files: []const File = &.{},
 
@@ -23,7 +23,7 @@ pub const Commit = struct {
     }
 };
 
-// Its lines point into `text`.
+/// Its lines point into `text`.
 pub fn parse(arena: Allocator, text: []const u8) Allocator.Error!Patch {
     var commits: std.ArrayList(Commit) = .empty;
     var commit: Commit = .{};
@@ -66,19 +66,18 @@ pub fn parse(arena: Allocator, text: []const u8) Allocator.Error!Patch {
     return .{ .commits = commits.items };
 }
 
-// The files of all commits.
 pub fn filesOf(patch: Patch, arena: Allocator) Allocator.Error![]const File {
     var out: std.ArrayList(File) = .empty;
     for (patch.commits) |commit| try out.appendSlice(arena, commit.files);
     return out.items;
 }
 
-// `From <hash> Mon Sep 17 00:00:00 2001`
+/// `From <hash> Mon Sep 17 00:00:00 2001`
 fn isMail(line: []const u8) bool {
     return hashOf(cut(line, "From ") orelse return false) != null;
 }
 
-// `commit <hash> (main)`
+/// `commit <hash> (main)`
 fn isLog(line: []const u8) bool {
     return hashOf(cut(line, "commit ") orelse return false) != null;
 }
@@ -124,7 +123,7 @@ fn readMail(arena: Allocator, lines: *Lines) Allocator.Error!Commit {
     return commit;
 }
 
-// Without `[PATCH 1/2]`, which is about the mail.
+/// Without `[PATCH 1/2]`, which is about the mail.
 fn subjectOf(text: []const u8) []const u8 {
     if (cut(text, "[") == null) return text;
     const tag, const rest = std.mem.cut(u8, text, "]") orelse return text;
@@ -152,7 +151,7 @@ fn readLog(arena: Allocator, lines: *Lines) Allocator.Error!Commit {
     return commit;
 }
 
-// Mail headers hold only ASCII, so other names come as `=?UTF-8?q?J=C3=B6rg?=`.
+/// Mail headers hold only ASCII, so other names come as `=?UTF-8?q?J=C3=B6rg?=`.
 fn decodeHeader(arena: Allocator, text: []const u8) Allocator.Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var rest = text;
@@ -260,7 +259,7 @@ fn readGit(arena: Allocator, lines: *Lines, names: []const u8) Allocator.Error!F
     return file;
 }
 
-// `diff -r` says this and nothing else.
+/// `diff -r` says this and nothing else.
 fn readBinary(arena: Allocator, names: []const u8) Allocator.Error!?File {
     const both = std.mem.cutSuffix(u8, names, " differ") orelse return null;
     const old, const new = std.mem.cut(u8, both, " and ") orelse return null;
@@ -269,7 +268,7 @@ fn readBinary(arena: Allocator, names: []const u8) Allocator.Error!?File {
     return file;
 }
 
-// `has_sides` is whether names start with `a/` and `b/`, when that is known.
+/// `has_sides` is whether names start with `a/` and `b/`, when that is known.
 fn setNames(arena: Allocator, file: *File, old_field: []const u8, new_field: []const u8, has_sides: ?bool) Allocator.Error!void {
     var old = try pathOf(arena, old_field);
     var new = try pathOf(arena, new_field);
@@ -283,7 +282,7 @@ fn setNames(arena: Allocator, file: *File, old_field: []const u8, new_field: []c
     if (new_is_none) file.status = .deleted;
 }
 
-// Not with `--no-prefix`. The two sides differ, so a folder called `a` isn't taken for one.
+/// Not with `--no-prefix`. The two sides differ, so a folder called `a` isn't taken for one.
 fn headerHasSides(names: []const u8) bool {
     const old = std.mem.trimStart(u8, names, "\"");
     if (!hasSide(old)) return false;
@@ -296,18 +295,18 @@ fn headerHasSides(names: []const u8) bool {
     return false;
 }
 
-// `a/` and `b/`, or git's `i/`, `w/`, `c/` and `o/`.
+/// `a/` and `b/`, or git's `i/`, `w/`, `c/` and `o/`.
 fn hasSide(path: []const u8) bool {
     return path.len > 2 and path[1] == '/' and std.mem.findScalar(u8, "abciow", path[0]) != null;
 }
 
-// `diff -u` and paths with a space put a tab after the name.
+/// `diff -u` and paths with a space put a tab after the name.
 fn pathOf(arena: Allocator, field: []const u8) Allocator.Error![]const u8 {
     if (cut(field, "\"") != null) return unquote(arena, field);
     return field[0 .. std.mem.findScalar(u8, field, '\t') orelse field.len];
 }
 
-// Git quotes names with unusual characters as C strings.
+/// Git quotes names with unusual characters as C strings.
 fn unquote(arena: Allocator, text: []const u8) Allocator.Error![]const u8 {
     if (cut(text, "\"") == null) return text;
     var out: std.ArrayList(u8) = .empty;
@@ -389,7 +388,6 @@ fn readHunks(arena: Allocator, lines: *Lines, file: *File) Allocator.Error!void 
     file.hunks = hunks.items;
 }
 
-// Of another file or commit.
 fn isStart(line: []const u8) bool {
     return cut(line, "diff ") != null or cut(line, "--- ") != null or isMail(line) or isLog(line);
 }
@@ -405,7 +403,7 @@ const Range = struct {
     new_len: usize,
     heading: []const u8,
 
-    // `@@ -1,3 +1,4 @@ fn main() void {`
+    /// `@@ -1,3 +1,4 @@ fn main() void {`
     fn parse(line: []const u8) ?Range {
         const ranges, const rest = std.mem.cut(u8, line["@@ -".len..], " @@") orelse return null;
         const old, const new = std.mem.cut(u8, ranges, " +") orelse return null;
@@ -435,7 +433,6 @@ const Lines = struct {
         return std.mem.cutSuffix(u8, line, "\r") orelse line;
     }
 
-    // The one after the next.
     fn after(lines: *const Lines) ?[]const u8 {
         var further = lines.*;
         _ = further.next();
@@ -474,7 +471,7 @@ fn expectFiles(wanted: []const Wanted, files: []const File) !void {
     }
 }
 
-// The same changes in each format, as git and diff printed them.
+/// The same changes in each format, as git and diff printed them.
 const changed = [_]Wanted{
     .{ "a file.txt", .modified, .text, 1, 1, 1 },
     .{ "binary.dat", .modified, .binary, 0, 0, 0 },
@@ -504,7 +501,6 @@ test parse {
         try std.testing.expectEqualStrings("old name.txt", files[8].old_name);
         try std.testing.expectEqual(.none, files[6].hunks[0].lines[1].ending);
         try std.testing.expectEqual(.crlf, files[3].hunks[0].lines[1].ending);
-        // What looks like the names of a file is a line here.
         try std.testing.expectEqualStrings("-- a comment", files[12].hunks[0].lines[1].text);
     }
 }
@@ -517,7 +513,6 @@ test "commits in mails and a log" {
         for ([_][]const u8{ text, try std.mem.replaceOwned(u8, arena.allocator(), text, "\n", "\r\n") }) |patch_text| {
             const patch = try parse(arena.allocator(), patch_text);
             try std.testing.expectEqual(2, patch.commits.len);
-            // `git log` starts with the last one.
             const first, const second = if (i == 0) .{ patch.commits[0], patch.commits[1] } else .{ patch.commits[1], patch.commits[0] };
             try std.testing.expectEqualStrings("Change a bit of everything, with a subject so long that git has to put it on two lines", first.subject);
             try std.testing.expectEqualStrings("Jörg Müller <jorg@example.com>", first.author);
@@ -556,12 +551,10 @@ test "damaged patches" {
     defer arena.deinit();
     const a = arena.allocator();
     const cases = [_]struct { []const u8, usize }{
-        // Ends in a hunk, in the header, at its names.
         .{ "--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n a\n-b\n", 2 },
         .{ "diff --git a/x b/x\nindex 1..2 100644\n", 0 },
         .{ "diff --git a/x b/x\n--- a/x\n", 0 },
         .{ "diff --git a/x b/x\n--- a/x\n+++ b/x\n", 0 },
-        // Too many lines, words among them, numbers that aren't. The hunk after it is still there.
         .{ "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n+c\n@@ -9 +9 @@\n-d\n+e\n", 4 },
         .{ "--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-a\noops\n+b\n@@ -9 +9 @@\n-d\n+e\n", 3 },
         .{ "--- a/x\n+++ b/x\n@@ -1,99999999999999999999 +1 @@\n-a\n@@ -9 +9 @@\n-d\n+e\n", 2 },

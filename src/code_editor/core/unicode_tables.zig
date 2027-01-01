@@ -1,4 +1,4 @@
-// Generated from Unicode 13.0.0 by tools in Python's unicodedata: sorted, inclusive ranges.
+/// Generated from Unicode 13.0.0 by tools in Python's unicodedata: sorted, inclusive ranges.
 pub const extend = [_][2]u21{
     .{ 0x300, 0x36f },     .{ 0x483, 0x489 },     .{ 0x591, 0x5bd },     .{ 0x5bf, 0x5bf },     .{ 0x5c1, 0x5c2 },
     .{ 0x5c4, 0x5c5 },     .{ 0x5c7, 0x5c7 },     .{ 0x610, 0x61a },     .{ 0x64b, 0x65f },     .{ 0x670, 0x670 },

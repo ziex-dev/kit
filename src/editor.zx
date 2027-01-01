@@ -1,41 +1,51 @@
-// Rich text whose value is Markdown. Needs `@client`; before that, and without a script, it is a textarea.
+const std = @import("std");
+const zx = @import("zx");
+const blocks = @import("editor/blocks.zig");
+const commands = @import("editor/commands.zig");
+const css = @import("css.zig");
+const edit = @import("editor/edit.zig");
+const image = @import("editor/image.zig");
+const model = @import("editor/model.zig");
+const view = @import("editor/view.zig");
+const Icon = @import("ui/icon.zx").Icon;
+const Shown = @import("editor/Shown.zig");
+
+/// Rich text whose value is Markdown. Needs `@client`; before that, and without a script, it is a textarea.
 pub const Editor = With(.{});
 
-// What an app decides in code. Everything else is a prop.
+/// What an app decides in code. Everything else is a prop.
 pub const Config = struct {
-    // After every change, in the browser. `markdown()` is the text.
+    /// After every change, in the browser. `markdown()` is the text.
     onchange: ?*const fn (editor: *Surface) void = null,
-    // Stores a picture and returns its address, or null when it couldn't. The `upload` prop posts it instead.
+    /// Stores a picture and returns its address, or null when it couldn't. The `upload` prop posts it instead.
     upload: ?*const fn (image: Image) ?[]const u8 = null,
-    // From a picture's address in the text to one the browser can load.
+    /// From a picture's address in the text to one the browser can load.
     resolve: Resolve = view.identity,
     image: ImageOptions = .{},
-    // For code blocks.
     languages: []const []const u8 = &.{
-        "bash", "c",      "cpp",  "css", "diff", "go",         "html", "java", "javascript", "json", "markdown",
-        "php",  "python", "ruby", "rust", "sql", "swift", "toml", "tsx",  "typescript", "xml",  "yaml",     "zig",
+        "bash", "c",      "cpp",  "css",  "diff", "go",    "html", "java", "javascript", "json", "markdown",
+        "php",  "python", "ruby", "rust", "sql",  "swift", "toml", "tsx",  "typescript", "xml",  "yaml",
+        "zig",
     },
     callouts: []const []const u8 = &.{ "NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION" },
 };
 
 pub const Props = struct {
-    // Of the field in a form.
     name: []const u8 = "body",
-    // The Markdown to begin with. Another value later replaces the text.
+    /// The Markdown to begin with. Another value later replaces the text.
     value: []const u8 = "",
-    // Each editor of a page needs its own. The name without one.
+    /// Each editor of a page needs its own. The name without one.
     id: []const u8 = "",
     label: []const u8 = "Text",
     placeholder: []const u8 = "Write, or press / for commands…",
-    // Without the toolbar, buttons appear over selected text.
+    /// Without the toolbar, buttons appear over selected text.
     toolbar: bool = true,
-    // A button to edit the Markdown itself.
     source: bool = true,
     tools: Tools = .{},
-    // A route pictures are posted to, as the `file` of a form. It answers with the address.
+    /// A route pictures are posted to, as the `file` of a form. It answers with the address.
     upload: []const u8 = "",
     readonly: bool = false,
-    // How tall it is at least, in lines.
+    /// How tall it is at least, in lines.
     rows: u8 = 8,
 };
 
@@ -49,19 +59,18 @@ pub const Resolve = view.Resolve;
 pub const Sizes = image.Sizes;
 pub const Document = @import("editor/Document.zig");
 
-// In the browser only. Elsewhere there is nothing in them.
+/// In the browser only. Elsewhere there is nothing in them.
 pub const Surface = if (is_client) @import("editor/Surface.zig") else struct {};
 pub const ImageTools = if (is_client) @import("editor/ImageTools.zig") else struct {};
 pub const images = if (is_client) @import("editor/images.zig") else struct {};
 const is_client = zx.platform.role == .client;
 
-// The editor on the page with this `id`, once it is there. In the browser only.
+/// The editor on the page with this `id`, once it is there. In the browser only.
 pub fn find(id: []const u8) ?*Surface {
     if (comptime !is_client) return null;
     return Surface.find(id);
 }
 
-// The words of a Markdown text, as a reader sees them.
 pub fn wordCount(gpa: std.mem.Allocator, markdown: []const u8) !usize {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -143,7 +152,7 @@ fn onUnmount() void {
     Surface.sweep();
 }
 
-// The next render still compares with these texts, so they are its own.
+/// The next render still compares with these texts, so they are its own.
 fn shownBy(allocator: zx.Allocator, surface: ?*Surface) !Shown {
     if (comptime !is_client) return .{};
     return if (surface) |s| s.shown.dupe(allocator) else .{};
@@ -175,13 +184,15 @@ fn Toolbar(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?
                 </select>
             )}
             {for (commands.bar, 0..) |group, g| (
-                <>{if (hasAny(props.tools, group)) (
-                    <span role="group">
-                        {for (group, 0..) |command, i| (
-                            <>{if (props.tools.has(command)) (<Tool surface={props.surface} {command} index={3 + g * 8 + i} {shown} disabled={shown.is_source} />)}</>
-                        )}
-                    </span>
-                )}</>
+                <>
+                    {if (hasAny(props.tools, group)) (
+                        <span role="group">
+                            {for (group, 0..) |command, i| (
+                                <>{if (props.tools.has(command)) (<Tool surface={props.surface} {command} index={3 + g * 8 + i} {shown} disabled={shown.is_source} />)}</>
+                            )}
+                        </span>
+                    )}
+                </>
             )}
             {if (props.source) (<Tool surface={props.surface} command={.source} index={63} {shown} disabled={false} />)}
         </div>
@@ -296,7 +307,6 @@ fn placed(allocator: zx.Allocator, at: Shown.Place) ![]const u8 {
     return allocator.print("left:{d}px;top:{d}px", .{ at.left, at.top });
 }
 
-// The language of a code block, or what a callout is.
 fn Names(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { surface: ?*Surface, at: Shown.Place, names: []const []const u8, name: []const u8, plain: bool }) !zx.Component {
     const is_known = for (props.names) |name| {
         if (std.ascii.eqlIgnoreCase(name, props.name)) break true;
@@ -400,7 +410,7 @@ fn canEdit(surface: ?*Surface) bool {
     return if (surface) |s| s.canEditPicked() else false;
 }
 
-// The text keeps its selection while a button is pressed.
+/// The text keeps its selection while a button is pressed.
 fn onKeepFocus(e: *zx.client.Event) void {
     e.preventDefault();
 }
@@ -411,7 +421,7 @@ fn onTool(_: *zx.client.Event, surface: ?*Surface, command: Command, disabled: b
     if (!disabled) s.run(command);
 }
 
-// One stop for Tab, and arrows from button to button.
+/// One stop for Tab, and arrows from button to button.
 fn onToolKey(e: zx.client.Event.Keyboard, surface: ?*Surface) void {
     if (comptime !is_client) return;
     const s = surface orelse return;
@@ -519,7 +529,6 @@ test Editor {
     defer arena.deinit();
     var out: std.Io.Writer.Allocating = .init(arena.allocator());
     try (<Editor @allocator={arena.allocator()} name="post" value="# Hi <b>" tools={Tools{ .image = false }} />).render(&out.writer, .{});
-    // A field that works without a script.
     try std.testing.expect(std.mem.find(u8, out.written(), "name=\"post\"") != null);
     try std.testing.expect(std.mem.find(u8, out.written(), "># Hi &lt;b&gt;</textarea>") != null);
     try std.testing.expect(std.mem.find(u8, out.written(), "aria-label=\"Bold\"") != null);
@@ -538,15 +547,3 @@ test {
     _ = image;
     _ = view;
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const css = @import("css.zig");
-const blocks = @import("editor/blocks.zig");
-const commands = @import("editor/commands.zig");
-const edit = @import("editor/edit.zig");
-const image = @import("editor/image.zig");
-const model = @import("editor/model.zig");
-const view = @import("editor/view.zig");
-const Shown = @import("editor/Shown.zig");
-const Icon = @import("icon.zx").Icon;

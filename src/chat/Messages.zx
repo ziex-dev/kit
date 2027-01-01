@@ -1,0 +1,83 @@
+/// The newest message stays in view until you scroll up.
+const Messages = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const dom = @import("dom.zig");
+const CopyButton = @import("../ui/CopyButton.zx");
+const Files = @import("Files.zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const Markdown = @import("../ui/Markdown.zx");
+const Message = @import("types.zig").Message;
+const Sources = @import("Sources.zx");
+
+const js = zx.client.js;
+
+items: []const Message,
+pending: bool = false,
+/// Copy buttons, for use inside an island.
+copy: bool = false,
+/// A button back to the newest message once you scroll up, also for use inside an island.
+latest: bool = false,
+label: []const u8 = "Messages",
+
+pub fn render(self: Messages, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("messages")} role="log" tabindex="0" aria-label={self.label} aria-busy={if (self.pending) "true" else "false"}>
+            {if (self.latest) (<button type="button" class={css.class("btn btn-icon messages-latest")} aria-label="Go to the newest message" title="Newest message" onclick={onLatest}><Icon name={.arrow_down} /></button>)}
+            <div class={css.class("messages-list")}>
+                {for (self.items, 1..) |message, i| (<Entry {message} pending={self.pending and i == self.items.len} copy={self.copy} />)}
+            </div>
+        </div>
+    );
+}
+
+fn Entry(allocator: zx.Allocator, props: struct { message: Message, pending: bool, copy: bool }) zx.Component {
+    const message = props.message;
+    if (message.role == .user) return (
+        <article @{allocator} class={css.class("message is-user")}>
+            <span class={css.class("sr-only")}>You said:</span>
+            <Files files={message.files} />
+            {if (message.text.len > 0) (<p>{message.text}</p>)}
+        </article>
+    );
+    return (
+        <article @{allocator} class={css.class("message")}>
+            <span class={css.class("sr-only")}>The assistant said:</span>
+            {if (props.pending and message.text.len == 0) (<Typing />)}
+            {if (message.text.len > 0) (<Markdown text={message.text} streaming={props.pending} heading={3} copy={props.copy} />)}
+            <Files files={message.files} />
+            {if (message.sources.len > 0) (<Sources items={message.sources} />)}
+            {if (props.copy and !props.pending and message.text.len > 0) (<div class={css.class("message-actions")}><CopyButton value={message.text} /></div>)}
+        </article>
+    );
+}
+
+fn Typing() zx.Component {
+    return (<span class={css.class("typing")} role="status" aria-label="Writing a reply"><i></i><i></i><i></i></span>);
+}
+
+fn onLatest(e: *zx.client.Event) void {
+    const button = e.currentTarget() orelse return;
+    defer button.deinit();
+    const list = button.get(js.Object, "parentElement") catch return;
+    defer list.deinit();
+    // The button is about to hide, so the focus goes to the messages.
+    list.call(void, "focus", .{.{ .preventScroll = true }}) catch {};
+    list.call(void, "scrollTo", .{.{ .top = 0, .behavior = js.string(if (isCalm()) "auto" else "smooth") }}) catch {};
+}
+
+fn isCalm() bool {
+    return dom.mediaMatches("(prefers-reduced-motion: reduce)");
+}
+
+test Messages {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const items: []const Message = &.{ .{ .role = .user, .text = "**Hi**" }, .{ .text = "**Hello" } };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Messages @allocator={arena.allocator()} {items} pending={true} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<p>**Hi**</p>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<strong>Hello</strong>") != null);
+}

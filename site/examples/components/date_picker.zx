@@ -10,7 +10,7 @@ pub fn Example(page: zx.Page) !zx.Component {
 pub const Due = kit.DatePicker;
 pub const Period = kit.DateRangePicker;
 
-const presets: []const kit.date_picker.Preset = &.{
+const presets: []const kit.DateRangePicker.Preset = &.{
     .{ .label = "January", .from = "2027-01-01", .to = "2027-01-31" },
     .{ .label = "First quarter", .from = "2027-01-01", .to = "2027-03-31" },
     .{ .label = "All of 2027", .from = "2027-01-01", .to = "2027-12-31" },

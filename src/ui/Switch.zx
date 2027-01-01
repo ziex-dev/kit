@@ -1,0 +1,23 @@
+const Switch = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const ChoiceText = @import("ChoiceText.zx");
+
+label: []const u8,
+hint: []const u8 = "",
+name: []const u8,
+value: []const u8 = "on",
+checked: bool = false,
+disabled: bool = false,
+required: bool = false,
+onchange: ?zx.EventHandler = null,
+
+pub fn render(self: Switch, allocator: zx.Allocator) zx.Component {
+    return (
+        <label @{allocator} class={css.class("check")}>
+            <input class={css.class("switch")} type="checkbox" role="switch" name={self.name} value={self.value} checked={self.checked} disabled={self.disabled} required={self.required} onchange={self.onchange} />
+            <ChoiceText label={self.label} hint={self.hint} />
+        </label>
+    );
+}

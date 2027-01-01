@@ -1,3 +1,10 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const projects = @import("../../../../projects.zig");
+
+const Project = projects.Project;
+
 pub fn Page(page: zx.Page) !zx.Component {
     const a = page.arena;
     const project = projects.find(page.request.params.get("slug") orelse "") orelse {
@@ -5,7 +12,7 @@ pub fn Page(page: zx.Page) !zx.Component {
         return (<Missing @allocator={a} />);
     };
     const tab = std.meta.stringToEnum(Tab, page.request.query.get("tab") orelse "") orelse .overview;
-    const crumbs: []const kit.shell.Crumb = &.{ .{ .label = "Projects", .href = "/demo/projects" }, .{ .label = project.name } };
+    const crumbs: []const kit.Breadcrumbs.Crumb = &.{ .{ .label = "Projects", .href = "/demo/projects" }, .{ .label = project.name } };
     return (
         <fragment @allocator={a}>
             <kit.PageHeader title={project.name} description=`Owned by {project.owner}` {crumbs}>
@@ -31,9 +38,9 @@ fn Missing(allocator: zx.Allocator) zx.Component {
 
 const Tab = enum { overview, deployments, settings };
 
-fn tabsOf(arena: zx.Allocator, project: Project, active: Tab) ![]const kit.tabs.Tab {
+fn tabsOf(arena: zx.Allocator, project: Project, active: Tab) ![]const kit.Tabs.Tab {
     const base = try arena.print("/demo/projects/{s}", .{project.slug});
-    return arena.dupe(kit.tabs.Tab, &.{
+    return arena.dupe(kit.Tabs.Tab, &.{
         .{ .label = "Overview", .href = base, .active = active == .overview },
         .{ .label = "Deployments", .href = try arena.print("{s}?tab=deployments", .{base}), .active = active == .deployments, .count = project.deploys },
         .{ .label = "Settings", .href = try arena.print("{s}?tab=settings", .{base}), .active = active == .settings },
@@ -46,7 +53,7 @@ fn Overview(allocator: zx.Allocator, props: struct { project: Project }) zx.Comp
         <fragment @{allocator}>
             <div class={css.demo}>
                 <kit.Metric label="Deploys" value={kit.fmt.compact(allocator, project.deploys)} />
-                <kit.Metric label="This week" value={kit.fmt.compact(allocator, sum(&project.week))} chart={kit.chart.bars(allocator, &project.week, &.{})} />
+                <kit.Metric label="This week" value={kit.fmt.compact(allocator, sum(&project.week))} chart={kit.spark.bars(allocator, &project.week, &.{})} />
                 <kit.Metric label="Quota used" value=`{project.quota_percent}%` />
             </div>
             <kit.Card title="Monthly quota" description=`{project.quota_percent}% of the build minutes are used.`>
@@ -96,9 +103,4 @@ fn sum(values: []const i64) i64 {
     return total;
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const projects = @import("../../../../projects.zig");
-const Project = projects.Project;
 const css = zx.style.css(@import("../../../../style.zig"));

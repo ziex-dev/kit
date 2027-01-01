@@ -1,0 +1,19 @@
+const TimelineItem = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Flash = @import("../Flash.zig");
+
+title: []const u8,
+time: []const u8 = "",
+kind: Flash.Kind = .info,
+
+pub fn render(self: TimelineItem, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <li @{allocator} class=`is-{@tagName(self.kind)}`>
+            <strong>{self.title}</strong>
+            {if (self.time.len > 0) (<time class={css.class("hint")}>{self.time}</time>)}
+            <div>{children}</div>
+        </li>
+    );
+}

@@ -1,8 +1,8 @@
 pub fn Example(page: zx.Page) zx.Component {
-    return (<kit.shell.Breadcrumbs @allocator={page.arena} items={crumbs} />);
+    return (<kit.Breadcrumbs @allocator={page.arena} items={crumbs} />);
 }
 
-const crumbs: []const kit.shell.Crumb = &.{
+const crumbs: []const kit.Breadcrumbs.Crumb = &.{
     .{ .label = "Projects", .href = "#projects" },
     .{ .label = "Ziex Kit" },
 };
@@ -10,7 +10,7 @@ const crumbs: []const kit.shell.Crumb = &.{
 pub const meta = .{
     .summary = "Links to the pages above this one.",
     .group = .pages,
-    .parts = .{.{ "shell.Breadcrumbs", kit.shell.Breadcrumbs, .{ .props = .{ .items = crumbs } } }},
+    .parts = .{.{ "Breadcrumbs", kit.Breadcrumbs, .{ .props = .{ .items = crumbs } } }},
 };
 
 const zx = @import("zx");

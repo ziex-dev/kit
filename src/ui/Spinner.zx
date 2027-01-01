@@ -1,0 +1,15 @@
+/// Turns, or fills up when there is a `percent`.
+const Spinner = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+label: []const u8 = "Loading",
+percent: ?i64 = null,
+
+pub fn render(self: Spinner, allocator: zx.Allocator) zx.Component {
+    const given = self.percent orelse return (<span @{allocator} class={css.class("spinner")} role="status" aria-label={self.label}></span>);
+    const percent = std.math.clamp(given, 0, 100);
+    return (<span @{allocator} class={css.class("spinner is-filling")} style=`--percent:{percent}` role="progressbar" aria-label={self.label} aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"></span>);
+}

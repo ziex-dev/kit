@@ -1,0 +1,22 @@
+const PageHeader = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Breadcrumbs = @import("Breadcrumbs.zx");
+
+title: []const u8,
+description: []const u8 = "",
+crumbs: []const Breadcrumbs.Crumb = &.{},
+
+pub fn render(self: PageHeader, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <header @{allocator} class={css.class("page-head")}>
+            <div>
+                {if (self.crumbs.len > 0) (<Breadcrumbs items={self.crumbs} />)}
+                <h1 class={css.class("page-title")}>{self.title}</h1>
+                {if (self.description.len > 0) (<p class={css.class("page-sub")}>{self.description}</p>)}
+            </div>
+            <div class={css.class("actions")}>{children}</div>
+        </header>
+    );
+}

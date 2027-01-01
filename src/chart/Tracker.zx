@@ -1,0 +1,31 @@
+/// A block for each check, such as a day of uptime.
+const Tracker = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+title: []const u8,
+note: []const u8 = "",
+checks: []const Check,
+
+pub const Check = struct { label: []const u8, kind: enum { ok, warn, err, none } = .ok };
+
+pub fn render(self: Tracker, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("tracker")}>
+            <header><strong>{self.title}</strong>{if (self.note.len > 0) (<span>{self.note}</span>)}</header>
+            <ol>
+                {for (self.checks) |check| (<li class=`{css.class("chart-cell")} is-{@tagName(check.kind)}` data-tip={check.label} aria-label=`{check.label}: {words(check.kind)}`></li>)}
+            </ol>
+        </div>
+    );
+}
+
+fn words(kind: @FieldType(Check, "kind")) []const u8 {
+    return switch (kind) {
+        .ok => "working",
+        .warn => "degraded",
+        .err => "down",
+        .none => "no data",
+    };
+}

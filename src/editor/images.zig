@@ -1,6 +1,17 @@
-// Images on their way to an upload: scaled, encoded, and without what a camera wrote in them.
+//! Images on their way to an upload: scaled, encoded, and without what a camera wrote in them.
 
-// GIFs keep their frames and SVGs their bytes.
+const std = @import("std");
+const zx = @import("zx");
+const image = @import("image.zig");
+
+const web = zx.client.web;
+const js = zx.client.js;
+const Allocator = std.mem.Allocator;
+const Image = image.Image;
+const Options = image.Options;
+const Pixels = image.Pixels;
+
+/// GIFs keep their frames and SVGs their bytes.
 pub fn encodeFile(a: Allocator, file: web.File, o: Options) !Image {
     const mime = try file.type(a);
     if (!std.mem.startsWith(u8, mime, "image/")) return error.NotAnImage;
@@ -20,7 +31,6 @@ pub fn encodeFile(a: Allocator, file: web.File, o: Options) !Image {
     };
 }
 
-// Encodes `bitmap`, scaled to `max_width`, as `o.mime` (and `o.alternate`).
 pub fn encodeBitmap(a: Allocator, bitmap: web.ImageBitmap, name: []const u8, o: Options) !Image {
     const size = image.outputSize(bitmap.width(), bitmap.height(), .full, o.max_width);
     const w, const h = size;
@@ -58,14 +68,13 @@ pub fn encodeBitmap(a: Allocator, bitmap: web.ImageBitmap, name: []const u8, o: 
 
 pub const Measured = struct { width: u32, height: u32, placeholder: []const u8 };
 
-// Size and placeholder of an image `blob` already uploaded.
 pub fn measure(a: Allocator, blob: anytype, o: Options) !Measured {
     const bitmap: web.ImageBitmap = .{ .h = try js.awaitValue(web.window().createImageBitmap(blob, null).h) };
     defer bitmap.deinit();
     return .{ .width = bitmap.width(), .height = bitmap.height(), .placeholder = try placeholder(a, bitmap, bitmap.width(), bitmap.height(), o) };
 }
 
-// `source` at `o.placeholder_size` as a `data:` URL; empty when it has transparency.
+/// `source` at `o.placeholder_size` as a `data:` URL; empty when it has transparency.
 fn placeholder(a: Allocator, source: anytype, w: u32, h: u32, o: Options) ![]const u8 {
     if (o.placeholder_size == 0) return "";
     const tw, const th = image.fitWithin(w, h, o.placeholder_size);
@@ -96,7 +105,7 @@ fn pixelsOf(a: Allocator, ctx: web.OffscreenCanvasRenderingContext2d, w: u32, h:
     return rgba.bytesAlloc(a);
 }
 
-// The canvas encoded by the browser, with the type it actually wrote.
+/// The canvas encoded by the browser, with the type it actually wrote.
 fn canvasBytes(a: Allocator, canvas: web.OffscreenCanvas, mime: []const u8, quality: f64) !struct { []const u8, []const u8 } {
     const blob: web.Blob = .{ .h = try js.awaitValue(canvas.convertToBlob(.{ .type = mime, .quality = quality }).h) };
     defer blob.deinit();
@@ -109,7 +118,6 @@ fn bytesOf(a: Allocator, promise: web.Promise) ![]u8 {
     return buf.bytesAlloc(a);
 }
 
-// What `bitmap` would take at `quality`, for the image tools.
 pub fn estimate(gpa: Allocator, bitmap: web.ImageBitmap, quality: f64, o: Options) ?image.Sizes {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -123,13 +131,3 @@ pub fn estimate(gpa: Allocator, bitmap: web.ImageBitmap, quality: f64, o: Option
         .alternate_label = if (o.alternate) |alternate| image.labelOf(alternate.mime) else "",
     };
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const image = @import("image.zig");
-const web = zx.client.web;
-const js = zx.client.js;
-const Allocator = std.mem.Allocator;
-const Image = image.Image;
-const Options = image.Options;
-const Pixels = image.Pixels;

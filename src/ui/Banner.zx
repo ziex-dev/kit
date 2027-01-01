@@ -1,0 +1,17 @@
+const Banner = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Flash = @import("../Flash.zig");
+
+kind: Flash.Kind = .info,
+actions: ?zx.Component = null,
+
+pub fn render(self: Banner, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class=`{css.class("banner")} is-{@tagName(self.kind)}` role="status">
+            <div>{children}</div>
+            {self.actions}
+        </div>
+    );
+}

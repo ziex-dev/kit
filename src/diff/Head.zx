@@ -1,0 +1,31 @@
+const Head = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const Badge = @import("../ui/Badge.zx");
+const Counts = @import("Counts.zx");
+const File = @import("File.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+
+file: File,
+
+pub fn render(self: Head, allocator: zx.Allocator) zx.Component {
+    const file = self.file;
+    const moved = file.old_name.len > 0 and !std.mem.eql(u8, file.old_name, file.name);
+    return (
+        <summary @{allocator}>
+            <Icon name={.chevron_right} />
+            <span>{if (moved) (<><s>{file.old_name}</s> → </>)}{file.name}</span>
+            {if (file.status != .modified) (<Badge variant={badgeOf(file.status)}>{@tagName(file.status)}</Badge>)}
+            <Counts added={file.added} removed={file.removed} />
+        </summary>
+    );
+}
+
+fn badgeOf(status: File.Status) Badge.Variant {
+    return switch (status) {
+        .added => .ok,
+        .deleted => .err,
+        else => .neutral,
+    };
+}

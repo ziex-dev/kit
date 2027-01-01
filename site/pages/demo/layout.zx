@@ -1,15 +1,34 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const header = @import("../../header.zx");
+
 pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
     return (
         <kit.Shell
             @allocator={page.arena}
-            collapsed={kit.shell.isCollapsed(page.request)}
+            collapsed={kit.Shell.isCollapsed(page.request)}
             brand={(<a href="/"><kit.Icon name={.blocks} /><span>Ziex Kit</span></a>)}
             nav={(<Navigation path={page.request.pathname} />)}
-            foot={(<kit.shell.NavLink href="/docs" label="Back to the docs" icon={(<kit.Icon name={.arrow_left} />)} />)}
-            topbar={(<div class="topbar-end"><ThemePicker @client /></div>)}
+            foot={(<kit.NavLink href="/docs" label="Back to the docs" icon={(<kit.Icon name={.arrow_left} />)} />)}
+            topbar={(<Tools />)}
         >
             {children}
         </kit.Shell>
+    );
+}
+
+fn Tools(allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class="topbar-end">
+            <Search @client {items} />
+            <ThemePicker @client />
+            <kit.Notifications items={news} all_href="/demo/inbox" />
+            <kit.UserMenu name="Ada Lovelace" email="ada@example.com">
+                <kit.MenuItem href="/demo/settings"><kit.Icon name={.settings} />Settings</kit.MenuItem>
+                <kit.MenuItem href="/login"><kit.Icon name={.log_out} />Sign out</kit.MenuItem>
+            </kit.UserMenu>
+        </div>
     );
 }
 
@@ -17,27 +36,50 @@ fn Navigation(allocator: zx.Allocator, props: struct { path: []const u8 }) zx.Co
     const path = props.path;
     return (
         <fragment @{allocator}>
-            <kit.shell.NavSection label="Workspace" />
-            <kit.shell.NavLink href="/demo" label="Overview" icon={(<kit.Icon name={.layout_grid} />)} active={std.mem.eql(u8, path, "/demo")} />
-            <kit.shell.NavLink href="/demo/projects" label="Projects" icon={(<kit.Icon name={.folder} />)} active={kit.fmt.isUnder(path, "/demo/projects")} />
-            <kit.shell.NavLink href="/demo/inbox" label="Inbox" icon={(<kit.Icon name={.inbox} />)} active={kit.fmt.isUnder(path, "/demo/inbox")} />
-            <kit.shell.NavLink href="/demo/files" label="Files" icon={(<kit.Icon name={.folder_tree} />)} active={kit.fmt.isUnder(path, "/demo/files")} />
-            <kit.shell.NavLink href="/demo/write" label="Write" icon={(<kit.Icon name={.pencil} />)} active={kit.fmt.isUnder(path, "/demo/write")} />
-            <kit.shell.NavLink href="/demo/settings" label="Settings" icon={(<kit.Icon name={.settings} />)} active={kit.fmt.isUnder(path, "/demo/settings")} />
-            <kit.shell.NavSection label="Outside the shell" />
-            <kit.shell.NavLink href="/login" label="Sign in page" icon={(<kit.Icon name={.key} />)} />
+            <kit.NavSection label="Workspace" />
+            <kit.NavLink href="/demo" label="Overview" icon={(<kit.Icon name={.layout_grid} />)} active={std.mem.eql(u8, path, "/demo")} />
+            <kit.NavLink href="/demo/analytics" label="Analytics" icon={(<kit.Icon name={.chart_line} />)} active={kit.fmt.isUnder(path, "/demo/analytics")} />
+            <kit.NavLink href="/demo/projects" label="Projects" icon={(<kit.Icon name={.folder} />)} active={kit.fmt.isUnder(path, "/demo/projects")} />
+            <kit.NavLink href="/demo/inbox" label="Inbox" icon={(<kit.Icon name={.inbox} />)} active={kit.fmt.isUnder(path, "/demo/inbox")} />
+            <kit.NavLink href="/demo/calendar" label="Calendar" icon={(<kit.Icon name={.calendar_days} />)} active={kit.fmt.isUnder(path, "/demo/calendar")} />
+            <kit.NavLink href="/demo/files" label="Files" icon={(<kit.Icon name={.folder_tree} />)} active={kit.fmt.isUnder(path, "/demo/files")} />
+            <kit.NavLink href="/demo/write" label="Write" icon={(<kit.Icon name={.pencil} />)} active={kit.fmt.isUnder(path, "/demo/write")} />
+            <kit.NavSection label="AI" />
+            <kit.NavLink href="/demo/assistant" label="Assistant" icon={(<kit.Icon name={.message_circle} />)} active={kit.fmt.isUnder(path, "/demo/assistant")} />
+            <kit.NavLink href="/demo/agent" label="Agent" icon={(<kit.Icon name={.bot} />)} active={kit.fmt.isUnder(path, "/demo/agent")} />
+            <kit.NavSection label="System" />
+            <kit.NavLink href="/demo/status" label="Status" icon={(<kit.Icon name={.activity} />)} active={kit.fmt.isUnder(path, "/demo/status")} />
+            <kit.NavLink href="/demo/settings" label="Settings" icon={(<kit.Icon name={.settings} />)} active={kit.fmt.isUnder(path, "/demo/settings")} />
+            <kit.NavSection label="Outside the shell" />
+            <kit.NavLink href="/login" label="Sign in page" icon={(<kit.Icon name={.key} />)} />
         </fragment>
     );
 }
 
 pub const ThemePicker = header.ThemePicker;
+pub const Search = kit.Command;
+
+const items: []const kit.Command.Item = &.{
+    .{ .label = "Overview", .href = "/demo", .group = "Workspace" },
+    .{ .label = "Analytics", .href = "/demo/analytics", .group = "Workspace", .keywords = "charts visitors traffic" },
+    .{ .label = "Projects", .href = "/demo/projects", .group = "Workspace", .keywords = "deploys builds" },
+    .{ .label = "Inbox", .href = "/demo/inbox", .group = "Workspace", .keywords = "messages conversations" },
+    .{ .label = "Calendar", .href = "/demo/calendar", .group = "Workspace", .keywords = "events days month" },
+    .{ .label = "Files", .href = "/demo/files", .group = "Workspace", .keywords = "folders explorer" },
+    .{ .label = "Write", .href = "/demo/write", .group = "Workspace", .keywords = "editor text" },
+    .{ .label = "Assistant", .href = "/demo/assistant", .group = "AI", .keywords = "chat" },
+    .{ .label = "Agent", .href = "/demo/agent", .group = "AI", .keywords = "tools plan diff review" },
+    .{ .label = "Status", .href = "/demo/status", .group = "System", .keywords = "uptime incidents" },
+    .{ .label = "Settings", .href = "/demo/settings", .group = "System" },
+};
+
+const news: []const kit.Notifications.Item = &.{
+    .{ .from = "Grace Hopper", .title = "Grace wrote to you", .text = "Could you add our tax number?", .time = "1h ago", .href = "/demo/inbox?c=grace", .unread = true },
+    .{ .title = "The agent waits for you", .text = "Deploy the new cart total?", .time = "2h ago", .href = "/demo/agent", .unread = true },
+    .{ .title = "Builds were slow", .text = "More machines fixed it.", .time = "4d ago", .href = "/demo/status" },
+};
 
 pub const options: zx.Layout.Options = .{
     .navigation = .segment,
     .rendering = .request,
 };
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const header = @import("../../header.zx");

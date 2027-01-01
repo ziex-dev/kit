@@ -1,0 +1,29 @@
+const RadioGroup = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const ChoiceText = @import("ChoiceText.zx");
+const Option = @import("../Option.zig");
+
+label: []const u8,
+name: []const u8,
+options: []const Option,
+value: []const u8 = "",
+disabled: bool = false,
+required: bool = false,
+onchange: ?zx.EventHandler = null,
+
+pub fn render(self: RadioGroup, allocator: zx.Allocator) zx.Component {
+    return (
+        <fieldset @{allocator} class={css.class("choices")} disabled={self.disabled}>
+            <legend>{self.label}</legend>
+            {for (self.options) |option| (
+                <label class={css.class("check")}>
+                    <input class={css.class("radio")} type="radio" name={self.name} value={option.value} checked={std.mem.eql(u8, option.value, self.value)} disabled={option.disabled} required={self.required} onchange={self.onchange} />
+                    <ChoiceText label={option.label} hint={option.hint} />
+                </label>
+            )}
+        </fieldset>
+    );
+}

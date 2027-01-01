@@ -28,7 +28,7 @@ const steps: []const kit.ai.Step = &.{
     .{ .label = "Deploy" },
 };
 
-const suites: []const kit.ai.Suite = &.{
+const suites: []const kit.TestResults.Suite = &.{
     .{ .name = "cart_test.zig", .tests = &.{ .{ .name = "adds up", .ms = 2 }, .{ .name = "takes a code", .ms = 3 } } },
 };
 

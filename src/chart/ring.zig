@@ -1,8 +1,9 @@
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 const Point = @import("curve.zig").Point;
 
-// Angles are in turns, clockwise from the top. The box is 100 by 100.
+const Allocator = std.mem.Allocator;
+
+/// Angles are in turns, clockwise from the top. The box is 100 by 100.
 pub fn point(turn: f64, radius: f64) Point {
     const angle = turn * std.math.tau;
     return .{ .x = 50 + radius * @sin(angle), .y = 50 - radius * @cos(angle) };
@@ -24,7 +25,7 @@ pub fn slice(arena: Allocator, from: f64, to: f64, outer: f64, inner: f64) ![]co
     });
 }
 
-// An arc can't end where it starts, so a full turn stops just before.
+/// An arc can't end where it starts, so a full turn stops just before.
 fn closed(from: f64, to: f64) f64 {
     return @min(to, from + 0.9999);
 }

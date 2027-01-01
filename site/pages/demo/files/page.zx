@@ -1,3 +1,9 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const components = @import("../../../components.zx");
+const snippet = @import("../../../snippet.zig");
+
 pub fn Page(page: zx.Page) !zx.Component {
     const arena = page.arena;
     const path = try kit.files.opened(arena, page.request.search);
@@ -46,9 +52,3 @@ const readme =
     \\- **Find a file** looks in the open folder and everything below it.
     \\- The address keeps what is open, so you can share it.
 ;
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const components = @import("../../../components.zx");
-const snippet = @import("../../../snippet.zig");

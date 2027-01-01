@@ -1,6 +1,6 @@
 pub fn InboxPage(page: zx.Page) !zx.Component {
     const search = page.request.query.get("q") orelse "";
-    const look: kit.inbox.Search = .{ .action = "/inbox", .value = search };
+    const look: kit.Inbox.Search = .{ .action = "/inbox", .value = search };
     return (
         <kit.Inbox @allocator={page.arena} {items} is_open={true} search={look} height="calc(100dvh - 120px)">
             <kit.Thread title="Ada Lovelace" description="Order 1042" back="/inbox" {messages}>
@@ -14,12 +14,23 @@ pub fn Reply(allocator: zx.Allocator, props: struct { url: []const u8 }) zx.Comp
     return (<kit.PromptBox @{allocator} url={props.url} placeholder="Write a reply…" />);
 }
 
-const items: []const kit.inbox.Conversation = &.{
+// In an island, as scrolling runs code in the browser.
+pub fn History(allocator: zx.Allocator, hooks: *zx.Hooks, props: struct { messages: []const kit.Thread.Message }) zx.Component {
+    const shown = hooks.state(usize, 50);
+    const start = props.messages.len -| shown.get();
+    return (<kit.Thread @{allocator} title="Ada Lovelace" messages={props.messages[start..]} onolder={if (start > 0) hooks.bind(onOlder, .{shown}) else null} />);
+}
+
+fn onOlder(_: *zx.client.Event, shown: *zx.State(usize)) void {
+    shown.set(shown.get() + 50);
+}
+
+const items: []const kit.Inbox.Conversation = &.{
     .{ .name = "Ada Lovelace", .href = "/inbox?c=ada", .preview = "That works, thank you!", .when = "2m ago", .active = true },
     .{ .name = "Grace Hopper", .href = "/inbox?c=grace", .preview = "Could you add our tax number?", .when = "1h ago", .unread = 2 },
 };
 
-const messages: []const kit.inbox.Message = &.{
+const messages: []const kit.Thread.Message = &.{
     .{ .from = "Ada Lovelace", .text = "My order arrived without the cable.", .at = 1_798_362_000 },
     .{ .from = "Sam", .mine = true, .text = "Sorry! It ships today.", .at = 1_798_363_200, .status = .read },
 };

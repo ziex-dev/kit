@@ -1,0 +1,21 @@
+const zx = @import("zx");
+const kit = @import("kit");
+
+pub fn Page(page: zx.Page) zx.Component {
+    return (
+        <Assistant
+            @allocator={page.arena}
+            @client
+            id="demo-chat"
+            url="/demo/chat"
+            {suggestions}
+            accept=".txt,.md,.csv"
+            hint="A scripted demo. No model reads this."
+            height="calc(100dvh - 130px)"
+        />
+    );
+}
+
+pub const Assistant = kit.Chat;
+
+const suggestions: []const []const u8 = &.{ "Show me some code", "Compare the plans", "Plan a launch" };

@@ -1,12 +1,11 @@
-/// One file of a diff: its names, what happened to it, and its lines.
 const File = @This();
 
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 const myers = @import("myers.zig");
 
+const Allocator = std.mem.Allocator;
+
 name: []const u8,
-// Before a rename or copy.
 old_name: []const u8 = "",
 status: Status = .modified,
 body: Body = .text,
@@ -15,37 +14,37 @@ new_mode: []const u8 = "",
 hunks: []const Hunk = &.{},
 added: usize = 0,
 removed: usize = 0,
-// Part of its patch is missing or can't be read.
+/// Part of its patch is missing or can't be read.
 is_damaged: bool = false,
 
 pub const Status = enum { modified, added, deleted, renamed, copied };
 
-// Merges have more than two sides, so only their name is known.
+/// Merges have more than two sides, so only their name is known.
 pub const Body = enum { text, binary, merge };
 
 pub const Hunk = struct {
-    // From 1.
+    /// From 1.
     old_start: usize = 1,
     new_start: usize = 1,
-    // The function around it, as git found it.
+    /// The function around it, as git found it.
     heading: []const u8 = "",
     lines: []const Line,
 };
 
 pub const Line = struct {
     kind: Kind = .same,
-    // Without its line ending.
+    /// Without its line ending.
     text: []const u8,
     ending: Ending = .lf,
 
     pub const Kind = enum { same, added, removed };
-    // None for the last line of a file that doesn't end in a newline.
+    /// None for the last line of a file that doesn't end in a newline.
     pub const Ending = enum { lf, crlf, none };
 };
 
 pub const Texts = struct { name: []const u8, old_name: []const u8 = "", old: []const u8, new: []const u8 };
 
-// The diff of two texts. Its lines point into them.
+/// The diff of two texts. Its lines point into them.
 pub fn compare(arena: Allocator, texts: Texts) Allocator.Error!File {
     var file: File = .{ .name = texts.name, .old_name = texts.old_name };
     if (texts.old_name.len > 0 and !std.mem.eql(u8, texts.old_name, texts.name)) file.status = .renamed;
@@ -93,7 +92,7 @@ fn isBinary(text: []const u8) bool {
     return std.mem.findScalar(u8, text[0..@min(text.len, 8000)], 0) != null;
 }
 
-// Each with its ending, as a missing newline is a change too.
+/// Each with its ending, as a missing newline is a change too.
 fn split(arena: Allocator, text: []const u8) Allocator.Error![]const []const u8 {
     var out: std.ArrayList([]const u8) = try .initCapacity(arena, std.mem.countScalar(u8, text, '\n') + 1);
     var start: usize = 0;
@@ -123,8 +122,8 @@ fn lineOf(kind: Line.Kind, line: []const u8) Line {
 
 const most_slide = 100;
 
-// Lines added between equal ones can be marked in several places. A block after a blank
-// line, or one that starts further left, reads best.
+/// Lines added between equal ones can be marked in several places. A block after a blank
+/// line, or one that starts further left, reads best.
 fn slide(lines: []const []const u8, ids: []const u32, changed: []bool) void {
     var start: usize = 0;
     while (start < lines.len) {
@@ -182,7 +181,7 @@ pub fn isEmpty(file: File) bool {
     return file.hunks.len == 0;
 }
 
-// Without the unchanged lines further than `context` from a change, for a smaller page.
+/// Without the unchanged lines further than `context` from a change, for a smaller page.
 pub fn trimmed(file: File, arena: Allocator, context: usize) Allocator.Error!File {
     var hunks: std.ArrayList(Hunk) = .empty;
     for (file.hunks) |hunk| {
@@ -211,7 +210,7 @@ pub fn trimmed(file: File, arena: Allocator, context: usize) Allocator.Error!Fil
     return out;
 }
 
-// Changes with the contents, so a file viewed before can show again.
+/// Changes with the contents, so a file viewed before can show again.
 pub fn hash(file: File) u64 {
     var hasher: std.hash.Wyhash = .init(0);
     hasher.update(file.name);
@@ -226,7 +225,7 @@ pub fn hash(file: File) u64 {
     return hasher.final();
 }
 
-// The language for syntax colors, by the file's name. Empty when it isn't known.
+/// The language for syntax colors, by the file's name. Empty when it isn't known.
 pub fn language(file: File) []const u8 {
     return languageOf(file.name);
 }

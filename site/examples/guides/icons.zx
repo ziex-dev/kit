@@ -8,7 +8,7 @@ pub fn CopyLabel(allocator: zx.Allocator, props: struct { copied: bool }) zx.Com
 }
 
 pub fn Navigation(allocator: zx.Allocator) zx.Component {
-    return (<kit.shell.NavLink @{allocator} href="/" label="Home" icon={(<kit.Icon name={.house} />)} />);
+    return (<kit.NavLink @{allocator} href="/" label="Home" icon={(<kit.Icon name={.house} />)} />);
 }
 
 const zx = @import("zx");

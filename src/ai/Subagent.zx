@@ -1,0 +1,33 @@
+/// What an agent handed to another one: its steps as children, and what it answered in Markdown.
+const Subagent = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+const Markdown = @import("../ui/Markdown.zx");
+const State = @import("state.zig").State;
+const Trace = @import("Trace.zx");
+
+name: []const u8,
+task: []const u8 = "",
+result: []const u8 = "",
+state: State = .done,
+note: []const u8 = "",
+open: ?bool = null,
+
+pub fn render(self: Subagent, allocator: zx.Allocator, children: zx.Component) !zx.Component {
+    const title = switch (self.state) {
+        .waiting => try allocator.print("{s} is waiting to start", .{self.name}),
+        .running => try allocator.print("{s} is working", .{self.name}),
+        .done => try allocator.print("{s} finished", .{self.name}),
+        .failed => try allocator.print("{s} failed", .{self.name}),
+        .skipped => try allocator.print("{s} was not run", .{self.name}),
+    };
+    return (
+        <Trace @{allocator} {title} icon={(<Icon @{allocator} name={.bot} />)} state={self.state} note={self.note} open={self.open orelse (self.state == .running)}>
+            {if (self.task.len > 0) (<p class={css.class("muted")}>{self.task}</p>)}
+            {children}
+            {if (self.result.len > 0) (<Markdown text={self.result} heading={4} />)}
+        </Trace>
+    );
+}

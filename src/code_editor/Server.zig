@@ -4,12 +4,13 @@ const Server = @This();
 
 const std = @import("std");
 const core = @import("core.zig");
-const lsp = @import("../lsp.zig");
 const dom = @import("dom.zig");
 const features = @import("features.zig");
+const lsp = @import("../lsp.zig");
+const Buffer = @import("Buffer.zig");
 const Calls = @import("Calls.zig");
 const View = @import("View.zig");
-const Buffer = @import("Buffer.zig");
+
 const types = lsp.types;
 const results = lsp.results;
 const Change = core.Model.Change;
@@ -19,16 +20,16 @@ const gpa = dom.gpa;
 
 pub const Options = struct {
     ctx: ?*anyopaque = null,
-    // One message for the server, only valid during the call. Must not suspend.
+    /// One message for the server, only valid during the call. Must not suspend.
     send: ?*const fn (?*anyopaque, *Server, message: []const u8) anyerror!void = null,
-    // Instead of `send`, for a server in a worker: gives what it says to a message, and may suspend.
-    // One message at a time. After an error the next one has to reach a new server.
+    /// Instead of `send`, for a server in a worker: gives what it says to a message, and may suspend.
+    /// One message at a time. After an error the next one has to reach a new server.
     call: ?Calls.Call = null,
     root_uri: ?[]const u8 = null,
     initialization_options: ?std.json.Value = null,
-    // For edits to files that aren't attached: attaches and returns it, if it can be changed.
+    /// For edits to files that aren't attached: attaches and returns it, if it can be changed.
     load: ?*const fn (?*anyopaque, *Server, uri: []const u8) ?*Buffer = null,
-    // Which problems to show; all of them by default.
+    /// Which problems to show; all of them by default.
     keep: ?*const fn (?*anyopaque, *const Buffer, message: []const u8) bool = null,
 };
 
@@ -37,7 +38,7 @@ const File = struct {
     buffer: *Buffer,
     doc: *lsp.Document,
     timer: dom.Timer(File, sync) = .{},
-    // Semantic tokens as last sent, which the server may only send changes to.
+    /// Semantic tokens as last sent, which the server may only send changes to.
     data: []u32 = &.{},
     result_id: ?[]const u8 = null,
     stale: bool = true,
@@ -59,10 +60,10 @@ client: lsp.Client,
 options: Options,
 calls: ?*Calls = null,
 files: std.ArrayList(*File) = .empty,
-// The actions last offered, as the server sent them.
+/// The actions last offered, as the server sent them.
 actions: std.ArrayList([]const u8) = .empty,
 actions_for: u32 = 0,
-// The completions that can be asked more about, the same way.
+/// The completions that can be asked more about, the same way.
 items: std.ArrayList([]const u8) = .empty,
 
 const quiet_ms = 300;
@@ -82,7 +83,7 @@ pub fn create(options: Options) !*Server {
     return self;
 }
 
-// Buffers are detached, and theirs to destroy.
+/// Buffers are detached, and theirs to destroy.
 pub fn destroy(self: *Server) void {
     if (self.calls) |calls| calls.destroy();
     self.calls = null;
@@ -162,7 +163,7 @@ pub fn start(self: *Server) !void {
     try self.client.start();
 }
 
-// After it crashed or a message was lost.
+/// After it crashed or a message was lost.
 pub fn restart(self: *Server) !void {
     self.client.disconnected();
     for (self.files.items) |f| {
@@ -173,7 +174,6 @@ pub fn restart(self: *Server) !void {
     try self.client.start();
 }
 
-// What the server sent.
 pub fn receive(self: *Server, text: []const u8) void {
     self.client.receive(text) catch |err| log(err);
 }
@@ -183,7 +183,7 @@ fn fileOf(self: *const Server, buffer: *const Buffer) ?*File {
     return null;
 }
 
-// Opens it with the server. Detach it before it's destroyed.
+/// Opens it with the server. Detach it before it's destroyed.
 pub fn attach(self: *Server, buffer: *Buffer, language: []const u8) !void {
     if (self.fileOf(buffer) != null) return;
     try self.files.ensureUnusedCapacity(gpa, 1);
@@ -243,7 +243,7 @@ fn ready(ctx: ?*anyopaque, _: *lsp.Client) void {
     for (of(ctx).files.items) |f| f.timer.start(f, 0);
 }
 
-// Once typing pauses: the text for new problems, then its highlighting.
+/// Once typing pauses: the text for new problems, then its highlighting.
 fn refresh(self: *Server, f: *File) void {
     if (self.client.state != .ready) return;
     self.client.flush(f.doc) catch |err| return log(err);
@@ -258,7 +258,7 @@ fn refreshed(ctx: ?*anyopaque, what: lsp.Client.Refresh) void {
     }
 }
 
-// For a buffer that is shown again.
+/// For a buffer that is shown again.
 pub fn shown(self: *Server, buffer: *Buffer) void {
     const f = self.fileOf(buffer) orelse return;
     if (f.stale) f.timer.start(f, 0);
@@ -270,8 +270,6 @@ fn message(_: ?*anyopaque, severity: lsp.Client.Severity, text: []const u8, _: b
         else => std.log.debug("language server: {s}", .{text}),
     }
 }
-
-// --- Problems --- //
 
 fn diagnostics(ctx: ?*anyopaque, doc: *const lsp.Document, list: []const types.Diagnostic) void {
     const self = of(ctx);
@@ -305,9 +303,7 @@ fn showProblems(self: *Server, f: *File, list: []const types.Diagnostic) !void {
     try f.buffer.setProblems(out.items);
 }
 
-// --- Highlighting --- //
-
-// A question that may be answered after the file is gone.
+/// A question that may be answered after the file is gone.
 const Ask = struct { server: *Server, buffer: u32, version: u32 = 0, view: ?*View = null, ticket: features.Ticket = undefined, feature: Feature = .hover };
 
 fn newAsk(a: Ask) !*Ask {
@@ -377,7 +373,7 @@ fn gotDelta(ask: *Ask, reply: lsp.Client.Reply("textDocument/semanticTokens/full
     }
 }
 
-// Keeps `data`.
+/// Keeps `data`.
 fn showTokens(self: *Server, f: *File, ask: *const Ask, data: []u32, id: ?[]const u8) !void {
     f.forget();
     f.data = data;
@@ -449,8 +445,6 @@ fn kindOf(name: []const u8) core.tokens.Kind {
     return map.get(name) orelse .none;
 }
 
-// --- Answering views --- //
-
 fn supports(ctx: *anyopaque, buffer: *const Buffer, feature: Feature) bool {
     const self = of(ctx);
     if (self.client.state != .ready or self.fileOf(buffer) == null) return false;
@@ -491,7 +485,7 @@ fn asked(self: *Server, view: *View, t: features.Ticket, pos: u32) !Asked {
     };
 }
 
-// Gives up the question if it couldn't be sent.
+/// Gives up the question if it couldn't be sent.
 fn sent(ask: *Ask, result: anyerror!i64) void {
     _ = result catch |err| {
         gpa.destroy(ask);
@@ -790,8 +784,6 @@ fn toChanges(arena: Allocator, f: *const File, list: []const types.TextEdit) ![]
     return out;
 }
 
-// --- Edits of several files --- //
-
 fn rename(ctx: *anyopaque, view: *View, t: features.Ticket, pos: u32, name: []const u8) void {
     const self = of(ctx);
     const q = self.asked(view, t, pos) catch |err| return log(err);
@@ -816,7 +808,7 @@ fn applyEdit(ctx: ?*anyopaque, _: *lsp.Client, e: types.WorkspaceEdit) bool {
     return of(ctx).make(e);
 }
 
-// Whether all of it could be made. Files that can't be changed stop it before anything is.
+/// Whether all of it could be made. Files that can't be changed stop it before anything is.
 fn make(self: *Server, e: types.WorkspaceEdit) bool {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();

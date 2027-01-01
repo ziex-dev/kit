@@ -1,0 +1,12 @@
+const FlashAlert = @This();
+
+const zx = @import("zx");
+const Alert = @import("Alert.zx");
+const Flash = @import("../Flash.zig");
+
+flash: ?Flash,
+
+pub fn render(self: FlashAlert, allocator: zx.Allocator) ?zx.Component {
+    const flash = self.flash orelse return null;
+    return (<Alert @{allocator} kind={flash.kind}>{flash.text}</Alert>);
+}

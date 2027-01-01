@@ -1,0 +1,35 @@
+/// What changed in one file: two texts in `old` and `new`, or a `file` from `kit.diff`.
+const Diff = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const html = @import("html.zig");
+const Body = @import("Body.zx");
+const File = @import("File.zig");
+const Head = @import("Head.zx");
+
+/// Shown above the lines, and says what language they are in.
+name: []const u8 = "",
+old: []const u8 = "",
+new: []const u8 = "",
+file: ?File = null,
+view: View = .unified,
+wrap: bool = true,
+/// Unchanged lines around each change. The rest is folded.
+context: usize = 3,
+open: bool = true,
+
+pub const View = enum { unified, split };
+
+pub fn render(self: Diff, allocator: zx.Allocator) !zx.Component {
+    const file = self.file orelse try File.compare(allocator, .{ .name = self.name, .old = self.old, .new = self.new });
+    const body = (<Body @{allocator} {file} options={html.Options{ .context = self.context, .split = self.view == .split }} />);
+    const class = try std.mem.concat(allocator, u8, &.{
+        css.class("diff"),
+        if (self.view == .split) " is-split" else "",
+        if (self.wrap) " is-wrapped" else "",
+    });
+    if (file.name.len == 0) return (<div @{allocator} {class}>{body}</div>);
+    return (<div @{allocator} {class}><details open={self.open}><Head {file} />{body}</details></div>);
+}

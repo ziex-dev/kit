@@ -1,0 +1,12 @@
+const Text = @This();
+
+const zx = @import("zx");
+const Theme = @import("../Theme.zig");
+
+small: bool = false,
+theme: Theme = .neutral,
+
+pub fn render(self: Text, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const size: u8 = if (self.small) 13 else 15;
+    return (<p @{allocator} style=`margin:14px 0 0;font-size:{size}px;line-height:1.6;color:{self.theme.light.muted_foreground};`>{children}</p>);
+}

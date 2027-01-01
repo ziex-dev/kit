@@ -1,3 +1,10 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const projects = @import("../../../projects.zig");
+
+const Project = projects.Project;
+
 pub fn Page(page: zx.Page) !zx.Component {
     return (
         <fragment @allocator={page.arena}>
@@ -80,9 +87,3 @@ fn Actions(allocator: zx.Allocator, project: Project) zx.Component {
 }
 
 const regions = kit.Option.of(enum { europe, north_america, asia });
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const projects = @import("../../../projects.zig");
-const Project = projects.Project;

@@ -1,3 +1,6 @@
+const zx = @import("zx");
+const kit = @import("kit");
+
 pub fn NotFound(page: zx.Page) zx.Component {
     return (
         <kit.ErrorPage @allocator={page.arena} description="Nothing lives at this address.">
@@ -5,6 +8,3 @@ pub fn NotFound(page: zx.Page) zx.Component {
         </kit.ErrorPage>
     );
 }
-
-const zx = @import("zx");
-const kit = @import("kit");

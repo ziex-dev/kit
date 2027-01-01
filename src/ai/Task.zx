@@ -1,0 +1,14 @@
+const Task = @This();
+
+const zx = @import("zx");
+const State = @import("state.zig").State;
+const Trace = @import("Trace.zx");
+
+title: []const u8,
+state: State = .done,
+note: []const u8 = "",
+open: ?bool = null,
+
+pub fn render(self: Task, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<Trace @{allocator} title={self.title} state={self.state} note={self.note} open={self.open orelse (self.state != .done)}>{children}</Trace>);
+}

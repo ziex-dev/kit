@@ -1,4 +1,4 @@
-pub const core = @import("core.zig");
+const std = @import("std");
 
 const Request = core.highlight.Request;
 const Response = core.highlight.Response;
@@ -7,11 +7,13 @@ const Kind = core.tokens.Kind;
 const Change = core.change.Change;
 const FoldRange = core.Model.FoldRange;
 
-// Code in another language, and where: each range from and to a byte.
+pub const core = @import("core.zig");
+
+/// Code in another language, and where: each range from and to a byte.
 pub const Piece = struct { language: []const u8, ranges: []const [2]u32 };
 
-// Highlights any number of texts, each known by an id, and the languages inside them. `Languages` has
-// the grammars: `grammars.zig` in a browser, and `pkg/syntax/src/test.zig` in tests.
+/// Highlights any number of texts, each known by an id, and the languages inside them. `Languages` has
+/// the grammars: `grammars.zig` in a browser, and `pkg/syntax/src/test.zig` in tests.
 pub fn Service(comptime Languages: type) type {
     return struct {
         const Self = @This();
@@ -44,7 +46,7 @@ pub fn Service(comptime Languages: type) type {
             service.documents.deinit(service.gpa);
         }
 
-        // Waits for the languages it needs, during which the text may be closed.
+        /// Waits for the languages it needs, during which the text may be closed.
         pub fn highlight(service: *Self, arena: std.mem.Allocator, request: Request) !Response {
             const root = service.languages.find(request.language) orelse return error.NoGrammar;
             if (request.text) |text| try service.add(request.id, root, text);
@@ -101,7 +103,7 @@ pub fn Service(comptime Languages: type) type {
             }
         }
 
-        // Returns the language to load before it can go on, and otherwise null.
+        /// Returns the language to load before it can go on, and otherwise null.
         fn update(service: *Self, arena: std.mem.Allocator, id: u32, document: *Document, skipped: []const Language) !?Language {
             if (!document.is_stale) return null;
             const languages = service.languages;
@@ -202,7 +204,6 @@ fn runs(arena: std.mem.Allocator, from: u32, kinds: []const Kind) ![]const Token
     return out.items;
 }
 
-// The longest of those that start on a line, in order.
 fn outermost(folds: []FoldRange) []const FoldRange {
     std.mem.sort(FoldRange, folds, {}, struct {
         fn less(_: void, a: FoldRange, b: FoldRange) bool {
@@ -217,5 +218,3 @@ fn outermost(folds: []FoldRange) []const FoldRange {
     }
     return folds[0..n];
 }
-
-const std = @import("std");

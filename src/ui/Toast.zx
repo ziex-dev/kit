@@ -1,0 +1,18 @@
+const Toast = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Flash = @import("../Flash.zig");
+const Icon = @import("icon.zx").Icon;
+
+flash: ?Flash,
+
+pub fn render(self: Toast, allocator: zx.Allocator) ?zx.Component {
+    const flash = self.flash orelse return null;
+    return (
+        <div @{allocator} class=`{css.class("toast")} is-{@tagName(flash.kind)}` role={if (flash.kind == .err) "alert" else "status"}>
+            {if (flash.kind == .ok) (<Icon name={.check} />) else (<Icon name={.circle_alert} />)}
+            {flash.text}
+        </div>
+    );
+}

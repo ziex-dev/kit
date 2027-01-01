@@ -1,0 +1,23 @@
+/// A point in the conversation to go back to. The form posts `checkpoint`.
+const Checkpoint = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("../ui/Button.zx");
+const Icon = @import("../ui/icon.zx").Icon;
+
+id: []const u8,
+label: []const u8 = "Checkpoint",
+url: []const u8 = "",
+restore: []const u8 = "Restore",
+/// Inside an island, in place of the form. The id is the event's `value()`.
+onrestore: ?zx.EventHandler = null,
+
+pub fn render(self: Checkpoint, allocator: zx.Allocator) zx.Component {
+    return (
+        <form @{allocator} class={css.class("checkpoint")} method="post" action={self.url}>
+            <span><Icon name={.bookmark} />{self.label}</span>
+            <Button size={.sm} variant={.ghost} name="checkpoint" value={self.id} type={if (self.onrestore == null) .submit else @as(Button.Type, .button)} onclick={self.onrestore}>{self.restore}</Button>
+        </form>
+    );
+}

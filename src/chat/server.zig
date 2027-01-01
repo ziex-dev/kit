@@ -1,5 +1,9 @@
-// Streams a model's reply to `kit.Chat`, and takes ownership of the stream. `to` is the
-// `zx.Route.Socket`, or a `zx.Route` with `.rendering = .streamed` for `transport={.fetch}`.
+const std = @import("std");
+const zx = @import("zx");
+const Part = @import("Parts.zig").Part;
+
+/// Streams a model's reply to `kit.Chat`, and takes ownership of the stream. `to` is the
+/// `zx.Route.Socket`, or a `zx.Route` with `.rendering = .streamed` for `transport={.fetch}`.
 pub fn respond(to: anytype, opened: anyerror!*zx.Ai.Stream) !void {
     const stream = opened catch |err| return send(to, .{ .failed = @errorName(err) });
     defer stream.deinit();
@@ -14,7 +18,7 @@ pub fn respond(to: anytype, opened: anyerror!*zx.Ai.Stream) !void {
     try send(to, .done);
 }
 
-// One piece of a reply. End it with `.done`, or with `.failed`.
+/// One piece of a reply. End it with `.done`, or with `.failed`.
 pub fn send(to: anytype, part: Part) !void {
     var out: std.Io.Writer.Allocating = .init(to.allocator);
     defer out.deinit();
@@ -23,7 +27,3 @@ pub fn send(to: anytype, part: Part) !void {
     for (zx.Ai.ui.headers) |header| to.response.headers.set(header.name, header.value);
     try to.response.write(out.written());
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const Part = @import("Parts.zig").Part;

@@ -1,0 +1,35 @@
+/// One photo or video over the whole page. Its buttons are links, and an empty one doesn't show.
+const Lightbox = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Gallery = @import("Gallery.zx");
+const Icon = @import("icon.zx").Icon;
+
+src: []const u8,
+kind: Gallery.Kind = .photo,
+title: []const u8 = "",
+description: []const u8 = "",
+close: []const u8,
+previous: []const u8 = "",
+next: []const u8 = "",
+
+pub fn render(self: Lightbox, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class={css.class("lightbox")} role="dialog" aria-modal="true" aria-label={if (self.title.len > 0) self.title else @tagName(self.kind)}>
+            <header>
+                <div>
+                    <strong>{self.title}</strong>
+                    {if (self.description.len > 0) (<small>{self.description}</small>)}
+                </div>
+                <div class={css.class("actions")}>{children}</div>
+                <a class={css.class("btn btn-ghost btn-icon")} href={self.close} data-lightbox="close" aria-label="Close"><Icon name={.x} /></a>
+            </header>
+            <figure>
+                {if (self.kind == .photo) (<img src={self.src} alt={self.title} />) else (<video src={self.src} controls autoplay></video>)}
+            </figure>
+            {if (self.previous.len > 0) (<a class={css.class("btn btn-ghost btn-icon")} href={self.previous} rel="prev" aria-label="Previous"><Icon name={.chevron_left} /></a>)}
+            {if (self.next.len > 0) (<a class={css.class("btn btn-ghost btn-icon")} href={self.next} rel="next" aria-label="Next"><Icon name={.chevron_right} /></a>)}
+        </div>
+    );
+}

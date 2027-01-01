@@ -1,4 +1,3 @@
-// Keys to commands, with VS Code's defaults.
 const std = @import("std");
 const Command = @import("commands.zig").Command;
 
@@ -11,7 +10,7 @@ pub const Mods = packed struct(u4) {
 
 pub const Stroke = struct {
     mods: Mods = .{},
-    // A KeyboardEvent `key`, lowercase; the US key for punctuation, so `Mod-Shift-\`.
+    /// A KeyboardEvent `key`, lowercase; the US key for punctuation, so `Mod-Shift-\`.
     key: []const u8,
 
     pub fn eql(a: Stroke, b: Stroke) bool {
@@ -21,12 +20,12 @@ pub const Stroke = struct {
 
 pub const Binding = struct {
     first: Stroke,
-    // For keys pressed one after the other, like `Mod-k Mod-c`.
+    /// For keys pressed one after the other, like `Mod-k Mod-c`.
     second: ?Stroke = null,
     command: Command,
 };
 
-// `Mod-Shift-k`, `Mod-k Mod-c`; `Mod` is Cmd on a Mac and Ctrl elsewhere.
+/// `Mod-Shift-k`, `Mod-k Mod-c`; `Mod` is Cmd on a Mac and Ctrl elsewhere.
 pub fn parse(comptime keys: []const u8, comptime mac: bool, comptime command: Command) Binding {
     comptime {
         const space = std.mem.findScalar(u8, keys, ' ');
@@ -244,7 +243,7 @@ pub const defaults = struct {
 
 pub const Result = union(enum) { none, wait, command: Command };
 
-// `pending` is the first of two strokes, kept by the caller between them.
+/// `pending` is the first of two strokes, kept by the caller between them.
 pub fn find(bindings: []const Binding, pending: ?Stroke, s: Stroke) Result {
     // Later ones win, so an app's own can follow the defaults.
     var i = bindings.len;
@@ -259,7 +258,7 @@ pub fn find(bindings: []const Binding, pending: ?Stroke, s: Stroke) Result {
     return .none;
 }
 
-// The name of a pressed key for `Stroke`, from the event's `key` and `code`.
+/// The name of a pressed key for `Stroke`, from the event's `key` and `code`.
 pub fn keyName(buf: *[32]u8, key: []const u8, code: []const u8) []const u8 {
     if (key.len == 1 and (std.ascii.isAlphanumeric(key[0]) or key[0] == ' ')) return std.ascii.lowerString(buf, key);
     if (key.len > 1 and std.ascii.isAlphabetic(key[0]) and !std.mem.eql(u8, key, "Dead") and !std.mem.eql(u8, key, "Process")) {
@@ -276,7 +275,7 @@ pub fn keyName(buf: *[32]u8, key: []const u8, code: []const u8) []const u8 {
     return map.get(code) orelse key;
 }
 
-// `⌘⇧K` on a Mac, `Ctrl+Shift+K` elsewhere; what menus show.
+/// `⌘⇧K` on a Mac, `Ctrl+Shift+K` elsewhere; what menus show.
 pub fn write(w: *std.Io.Writer, b: Binding, mac: bool) std.Io.Writer.Error!void {
     try writeStroke(w, b.first, mac);
     if (b.second) |s| {

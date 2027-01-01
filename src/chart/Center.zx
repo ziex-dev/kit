@@ -1,0 +1,11 @@
+const Center = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+text: []const u8,
+note: []const u8 = "",
+
+pub fn render(self: Center, allocator: zx.Allocator) zx.Component {
+    return (<div @{allocator} class={css.class("chart-center")}><strong>{self.text}</strong>{if (self.note.len > 0) (<small>{self.note}</small>)}</div>);
+}

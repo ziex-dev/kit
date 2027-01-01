@@ -1,0 +1,65 @@
+const Shell = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+brand: zx.Component,
+nav: zx.Component,
+foot: ?zx.Component = null,
+topbar: ?zx.Component = null,
+collapsed: bool = false,
+
+pub const NavToggle = @import("NavToggle.zx");
+pub const RailToggle = @import("RailToggle.zx");
+
+pub fn render(self: Shell, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <Frame
+            @{allocator}
+            brand={self.brand}
+            nav={self.nav}
+            foot={if (self.foot) |foot| (<div class={css.class("sidebar-foot")}>{foot}</div>) else zx.Component.none}
+            open={(<NavToggle @client id={css.prefix ++ "shell-open"} class={css.class("shell-open")} label="Show navigation" />)}
+            toggle={(<RailToggle @client collapsed={self.collapsed} />)}
+            topbar={self.topbar orelse zx.Component.none}
+        >
+            {children}
+        </Frame>
+    );
+}
+
+fn Frame(props: struct {
+    brand: zx.Component.Slot,
+    nav: zx.Component.Slot,
+    foot: zx.Component.Slot,
+    open: zx.Component.Slot,
+    toggle: zx.Component.Slot,
+    topbar: zx.Component.Slot,
+    children: zx.Component.Slot,
+}) zx.Component {
+    return (
+        <div class={css.class("shell")}>
+            {props.open}
+            <aside class={css.class("sidebar")}>
+                <div class={css.class("sidebar-brand")}>{props.brand}</div>
+                <nav class={css.class("nav")} aria-label="Main">{props.nav}</nav>
+                {props.foot}
+            </aside>
+            <label class={css.class("shell-scrim")} for={css.prefix ++ "shell-open"} aria-hidden="true"></label>
+            <div class={css.class("main")}>
+                <header class={css.class("topbar")}>
+                    <label class={css.class("shell-menu")} for={css.prefix ++ "shell-open"} aria-hidden="true"><Icon name={.menu} /></label>
+                    {props.toggle}
+                    {props.topbar}
+                </header>
+                <main class={css.class("content")}>{props.children}</main>
+            </div>
+        </div>
+    );
+}
+
+pub fn isCollapsed(request: zx.server.Request) bool {
+    return std.mem.eql(u8, request.cookies.get(RailToggle.cookie) orelse "", "1");
+}

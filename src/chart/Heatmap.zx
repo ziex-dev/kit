@@ -1,0 +1,57 @@
+/// A color for each pair of row and column: the darker, the higher.
+const Heatmap = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Ramp = @import("Ramp.zx");
+
+title: []const u8,
+description: []const u8 = "",
+columns: []const []const u8,
+rows: []const []const u8,
+/// A list for each row, with a value for each column.
+cells: []const []const f64,
+values: bool = false,
+before: []const u8 = "",
+unit: []const u8 = "",
+
+pub fn render(self: Heatmap, allocator: zx.Allocator) !zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    var highest: f64 = 0;
+    for (self.cells) |row| for (row) |value| {
+        if (std.math.isFinite(value)) highest = @max(highest, value);
+    };
+    return (
+        <Frame @{allocator} title={self.title} description={self.description}>
+            <div class={css.class("chart-heat")} style=`grid-template-columns:auto repeat({self.columns.len},minmax(0,1fr))`>
+                <span></span>
+                {for (self.columns) |column| (<small class="is-column">{column}</small>)}
+                {for (self.rows, 0..) |row, r| (
+                    <>
+                        <small>{row}</small>
+                        {for (self.columns, 0..) |column, c| (
+                            <Cell label=`{row}, {column}` value={format.text(allocator, cellAt(self.cells, r, c))} level={Ramp.level(cellAt(self.cells, r, c), highest)} shown={self.values} />
+                        )}
+                    </>
+                )}
+            </div>
+            <Ramp low={format.text(allocator, 0)} high={format.text(allocator, highest)} />
+        </Frame>
+    );
+}
+
+fn Cell(allocator: zx.Allocator, props: struct { label: []const u8, value: []const u8, level: f64, shown: bool }) zx.Component {
+    return (
+        <span @{allocator} class={if (props.level > 55) css.class("chart-cell is-strong") else css.class("chart-cell")} role="img" tabindex="0" aria-label=`{props.label}: {props.value}` data-tip=`{props.label}: {props.value}` style=`--level:{props.level}%`>
+            {if (props.shown) props.value else ""}
+        </span>
+    );
+}
+
+fn cellAt(cells: []const []const f64, row: usize, column: usize) f64 {
+    if (row >= cells.len or column >= cells[row].len) return std.math.nan(f64);
+    return cells[row][column];
+}

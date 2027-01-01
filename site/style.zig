@@ -1,4 +1,5 @@
 const zx = @import("zx");
+
 const Style = zx.Style;
 const Nested = zx.style.Nested;
 
@@ -216,7 +217,7 @@ pub const table: Style = .{
 
 pub const playground: Style = .{ .margin_bottom = .px(32) };
 
-// Stays in view while you go down a long table.
+/// Stays in view while you go down a long table.
 pub const stage: Style = .{
     .margin_bottom = .px(12),
     .border = line,
@@ -383,6 +384,29 @@ pub const demo: Style = .{
     .nest = &.{
         .{ narrow, .{ .grid_template_columns = .raw("minmax(0, 1fr)") } },
     },
+};
+
+pub const stack: Style = .{
+    .display = .grid,
+    .grid_template_columns = .raw("minmax(0, 1fr)"),
+    .gap = .px(16),
+};
+
+pub const halves: Style = .{
+    .display = .grid,
+    .grid_template_columns = .raw("repeat(2, minmax(0, 1fr))"),
+    .gap = .px(16),
+    .nest = &.{
+        .{ narrow, .{ .grid_template_columns = .raw("minmax(0, 1fr)") } },
+    },
+};
+
+/// What an agent did, one below the other.
+pub const run: Style = .{
+    .display = .grid,
+    .grid_template_columns = .raw("minmax(0, 1fr)"),
+    .gap = .px(12),
+    .max_width = .px(760),
 };
 
 pub const people: Style = .{

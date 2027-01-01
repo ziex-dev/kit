@@ -1,14 +1,16 @@
-// Browser helpers for the studio; every one is a no-op on the server.
+//! Browser helpers for the studio; every one is a no-op on the server.
+
 const std = @import("std");
 const zx = @import("zx");
 
 const js = zx.client.js;
 const web = zx.client.web;
 const gpa = zx.allocator;
+
 const is_client = zx.platform.isClient();
 
-// Runs jobs one at a time, after the current event and its render: some suspend the page (JSPI),
-// others need what the render put on it.
+/// Runs jobs one at a time, after the current event and its render: some suspend the page (JSPI),
+/// others need what the render put on it.
 pub const queue = struct {
     var jobs: [16]*const fn () void = undefined;
     var len: usize = 0;
@@ -36,7 +38,7 @@ pub const queue = struct {
     }
 };
 
-// `name` of the closest element to the event that has it. Caller frees.
+/// `name` of the closest element to the event that has it. Caller frees.
 pub fn attribute(e: zx.client.Event, comptime name: []const u8) ?[]const u8 {
     if (comptime !is_client) return null;
     const event: js.Object = .{ .value = @fromBackingInt(e.source.ref) };
@@ -55,7 +57,7 @@ pub fn byId(comptime T: type, id: []const u8) ?T {
     return (doc.getElementById(id) orelse return null).as(T);
 }
 
-// A number property of the element whose handler runs, e.g. `scrollTop`.
+/// A number property of the element whose handler runs, e.g. `scrollTop`.
 pub fn property(e: zx.client.Event, name: []const u8) f64 {
     if (comptime !is_client) return 0;
     const el = e.currentTarget() orelse return 0;
@@ -63,7 +65,7 @@ pub fn property(e: zx.client.Event, name: []const u8) f64 {
     return el.get(f64, name) catch 0;
 }
 
-// Not `navigator.clipboard`, which devtools panels aren't allowed to use.
+/// Not `navigator.clipboard`, which devtools panels aren't allowed to use.
 pub fn copy(text: []const u8) bool {
     if (comptime !is_client) return false;
     const doc = web.document();

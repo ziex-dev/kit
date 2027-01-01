@@ -1,5 +1,6 @@
 const std = @import("std");
 const kit = @import("kit");
+
 const Theme = kit.Theme;
 
 pub const default = "zsf";
@@ -26,5 +27,5 @@ pub const css: []const u8 = css: {
 
 pub const storage_key = "theme";
 
-// Runs before the first paint, so a saved theme doesn't flash.
+/// Runs before the first paint, so a saved theme doesn't flash.
 pub const restore = "document.documentElement.dataset.theme = localStorage.getItem(\"" ++ storage_key ++ "\") ?? \"\"";

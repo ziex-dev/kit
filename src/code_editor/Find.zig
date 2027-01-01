@@ -1,12 +1,12 @@
-/// Finding and replacing, in a panel at the top.
 const Find = @This();
 
 const std = @import("std");
 const core = @import("core.zig");
 const dom = @import("dom.zig");
-const input = @import("input.zig");
 const features = @import("features.zig");
+const input = @import("input.zig");
 const View = @import("View.zig");
+
 const Search = core.Search;
 const Span = Search.Span;
 const Element = dom.Element;
@@ -23,12 +23,12 @@ replacement: std.ArrayList(u8) = .empty,
 match_case: bool = false,
 whole_word: bool = false,
 regex: bool = false,
-// Only looks inside these.
+/// Only looks inside these.
 within: ?features.Span = null,
 search: ?Search = null,
 invalid: bool = false,
 matches: []Span = &.{},
-// Where looking began, so that more letters find the same place again.
+/// Where looking began, so that more letters find the same place again.
 origin: u32 = 0,
 timer: dom.Timer(Find, refresh) = .{},
 
@@ -49,7 +49,7 @@ pub fn isOpen(self: *const Find) bool {
     return self.shown;
 }
 
-// Matches that touch `[from, to]`, while the panel is open.
+/// Matches that touch `[from, to]`, while the panel is open.
 pub fn inside(self: *const Find, from: u32, to: u32) []const Span {
     if (!self.shown) return &.{};
     var a: usize = 0;
@@ -138,7 +138,6 @@ pub fn close(self: *Find) bool {
     return true;
 }
 
-// Looks for what's selected, or the word at the cursor.
 pub fn take(self: *Find) void {
     const b = self.view.buffer orelse return;
     const r = b.model.primary();
@@ -192,7 +191,6 @@ fn lookup(self: *Find) !void {
     self.matches = try self.search.?.all(gpa, text, .{ .from = w.from, .to = @min(w.to, @as(u32, @intCast(text.len))) });
 }
 
-// The match that is selected, by its index.
 fn current(self: *const Find) ?usize {
     const r = (self.view.buffer orelse return null).model.primary();
     for (self.matches, 0..) |s, i| if (s.from == r.from() and s.to == r.to()) return i;
@@ -226,7 +224,6 @@ fn update(self: *Find) void {
         std.mem.print(&buf, "{d}{s} found", .{ self.matches.len, more }) catch "");
 }
 
-// To the next match or the one before, around the ends.
 pub fn step(self: *Find, forward: bool) bool {
     const b = self.view.buffer orelse return false;
     if (self.query.items.len == 0) {
@@ -264,7 +261,6 @@ pub fn step(self: *Find, forward: bool) bool {
     return true;
 }
 
-// The first match from where looking began.
 fn first(self: *Find) void {
     if (self.matches.len == 0) return;
     const found = for (self.matches) |s| {
@@ -315,8 +311,6 @@ fn replaceEach(self: *Find) !void {
     var buf: [48]u8 = undefined;
     self.view.announce(std.mem.print(&buf, "{d} replaced", .{changes.len}) catch return);
 }
-
-// --- The panel --- //
 
 fn onInput(self: *Find, e: dom.Event) void {
     const target = e.target() orelse return;

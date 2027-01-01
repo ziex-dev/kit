@@ -1,4 +1,4 @@
-// Editing without a screen: everything here runs anywhere Zig does.
+/// Editing without a screen: everything here runs anywhere Zig does.
 pub const Model = @import("core/Model.zig");
 pub const Text = @import("core/Text.zig");
 pub const Selection = @import("core/Selection.zig");

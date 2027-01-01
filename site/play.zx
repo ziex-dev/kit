@@ -1,4 +1,13 @@
-// What was typed for each prop, in the order of the props struct.
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const literal = @import("literal.zig");
+const props = @import("props.zx");
+
+const Allocator = std.mem.Allocator;
+const Component = zx.Component;
+
+/// What was typed for each prop, in the order of the props struct.
 pub const Edits = [max_props]?[]const u8;
 pub const max_props = 32;
 
@@ -18,14 +27,14 @@ pub const Control = struct {
     kind: Kind,
     value: []const u8 = "",
     options: []const kit.Option = &.{},
-    // The text typed isn't a value of this type, so the last good one is shown.
+    /// The text typed isn't a value of this type, so the last good one is shown.
     invalid: bool = false,
 
     pub const Kind = enum { none, text, number, toggle, choice, literal };
 };
 
-// How a part is tried out: `.props` to begin with, `.children` as text or markup,
-// and `.opens` for the button prop that opens it.
+/// How a part is tried out: `.props` to begin with, `.children` as text or markup,
+/// and `.opens` for the button prop that opens it.
 pub fn of(comptime name: []const u8, comptime component: anytype, comptime given: anytype) Play {
     const Props = PropsOf(component);
     const Given = @TypeOf(given);
@@ -34,7 +43,7 @@ pub fn of(comptime name: []const u8, comptime component: anytype, comptime given
 
     const Impl = struct {
         const Part = component;
-        const rows = props.rowsOf(Props);
+        const rows = props.fieldsOf(Props);
 
         fn view(arena: Allocator, edits: *const Edits) anyerror!View {
             const controls = try arena.alloc(Control, rows.len);
@@ -59,7 +68,7 @@ pub fn of(comptime name: []const u8, comptime component: anytype, comptime given
             const children: Component = comptime if (!@hasField(Given, "children"))
                 .none
             else if (@TypeOf(given.children) == Component) given.children else .{ .text = given.children };
-            const main = if (comptime takesChildren(component))
+            const main = if (comptime props.takesChildren(component))
                 (<Part @allocator={arena} {..values}>{children}</Part>)
             else
                 (<Part @allocator={arena} {..values} />);
@@ -110,12 +119,8 @@ pub fn of(comptime name: []const u8, comptime component: anytype, comptime given
     return .{ .name = name, .view = Impl.view };
 }
 
-fn takesChildren(comptime component: anytype) bool {
-    for (@typeInfo(@TypeOf(component)).@"fn".param_types) |param| if (param.? == Component) return true;
-    return false;
-}
-
 pub fn PropsOf(comptime component: anytype) type {
+    if (@TypeOf(component) == type) return component;
     for (@typeInfo(@TypeOf(component)).@"fn".param_types) |param| {
         const T = param.?;
         if (T != Allocator and T != *zx.Hooks and T != Component) return T;
@@ -218,10 +223,10 @@ test of {
     try std.testing.expectEqualStrings("<kit.Try\n    label=\"Hi\"\n    size={.sm}\n    tags={&.{ \"a\" }}\n/>", after.code);
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const literal = @import("literal.zig");
-const props = @import("props.zx");
-const Allocator = std.mem.Allocator;
-const Component = zx.Component;
+test "a file component with children has a control for each field" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const play = comptime of("Button", kit.Button, .{ .props = .{}, .children = "Save" });
+    const view = try play.view(arena.allocator(), &@as(Edits, @splat(null)));
+    try std.testing.expectEqual(@typeInfo(kit.Button).@"struct".field_names.len, view.controls.len);
+}

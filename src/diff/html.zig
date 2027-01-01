@@ -1,15 +1,24 @@
-// The lines of a file as HTML. Written as text, since a component for each line would take
-// far longer. A line is one row with its numbers as attributes, so they aren't copied.
+const std = @import("std");
+const css = @import("../css.zig");
+const words = @import("words.zig");
+const File = @import("File.zig");
+
+const Allocator = std.mem.Allocator;
+const Writer = std.Io.Writer;
+const Line = File.Line;
+
+/// The lines of a file as HTML. Written as text, since a component for each line would take
+/// far longer. A line is one row with its numbers as attributes, so they aren't copied.
 pub const Options = struct {
-    // Unchanged lines around each change. The rest is folded.
+    /// Unchanged lines around each change. The rest is folded.
     context: usize = 3,
-    // With both sides of unchanged lines, for the split view.
+    /// With both sides of unchanged lines, for the split view.
     split: bool = false,
 };
 
-// Rows drawn together. The browser skips groups that aren't in view.
+/// Rows drawn together. The browser skips groups that aren't in view.
 const group_size = 100;
-// Fewer lines aren't worth a fold.
+/// Fewer lines aren't worth a fold.
 const least_fold = 4;
 
 pub fn write(arena: Allocator, w: *Writer, file: File, options: Options) !void {
@@ -88,7 +97,7 @@ const Rows = struct {
         }
     }
 
-    // Removed lines, then added ones. Those at the same place in each are compared word by word.
+    /// Removed lines, then added ones. Those at the same place in each are compared word by word.
     fn change(rows: *Rows, lines: []const Line) !void {
         var sides: [2]std.ArrayList(Line) = @splat(.empty);
         for (lines) |line| try sides[@intFromBool(line.kind == .added)].append(rows.arena, line);
@@ -151,12 +160,11 @@ const Rows = struct {
     }
 };
 
-// Two lines that look the same.
 fn endsOtherwise(line: Line, other: Line) bool {
     return line.ending != other.ending and line.ending != .none and other.ending != .none and std.mem.eql(u8, line.text, other.text);
 }
 
-// Drawn from an attribute, so it isn't copied.
+/// Drawn from an attribute, so it isn't copied.
 fn ending(w: *Writer, line: Line) !void {
     try w.print("<i data-end={s}></i>", .{if (line.ending == .crlf) "CRLF" else "LF"});
 }
@@ -196,7 +204,7 @@ fn escape(w: *Writer, text: []const u8) !void {
 
 pub const Size = struct { digits: usize, columns: usize };
 
-// How wide the numbers and the longest line are, so the width stays as groups come into view.
+/// How wide the numbers and the longest line are, so the width stays as groups come into view.
 pub fn sizeOf(file: File) Size {
     var last: usize = 1;
     var columns: usize = 1;
@@ -211,7 +219,6 @@ fn columnsOf(text: []const u8) usize {
     var columns: usize = 0;
     for (text) |c| columns += switch (c) {
         '\t' => 4 - columns % 4,
-        // Later bytes of a character.
         0x80...0xbf => 0,
         // From U+1000 on, most are twice as wide.
         0xe1...0xff => 2,
@@ -249,7 +256,6 @@ test "line endings" {
     try std.testing.expectEqual(2, std.mem.count(u8, html, "<i "));
 }
 
-// Every line is there once, whatever is folded or grouped.
 test "long files" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
@@ -284,11 +290,3 @@ test "long files" {
         _ = arena.reset(.retain_capacity);
     }
 }
-
-const std = @import("std");
-const Allocator = std.mem.Allocator;
-const Writer = std.Io.Writer;
-const css = @import("../css.zig");
-const File = @import("File.zig");
-const Line = File.Line;
-const words = @import("words.zig");

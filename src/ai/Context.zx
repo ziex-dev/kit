@@ -1,0 +1,49 @@
+const Context = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const HoverCard = @import("../ui/HoverCard.zx");
+const Progress = @import("../ui/Progress.zx");
+
+used: u64,
+max: u64,
+usage: []const Usage = &.{},
+cost: []const u8 = "",
+
+pub const Usage = struct { label: []const u8, tokens: u64 };
+
+pub fn render(self: Context, allocator: zx.Allocator) !zx.Component {
+    const share: i64 = if (self.max == 0) 0 else @intCast(@min(100, self.used *| 100 / self.max));
+    const trigger = (
+        <button @{allocator} type="button" class={css.class("context-use")} style=`--{css.prefix}used:{share}%`>
+            <i></i>{share}% context
+        </button>
+    );
+    return (
+        <HoverCard @{allocator} {trigger}>
+            <span class={css.class("context-panel")}>
+                <span><strong>{share}%</strong><span>{try tokens(allocator, self.used)} of {try tokens(allocator, self.max)} tokens</span></span>
+                <Progress percent={share} label="Context used" />
+                {for (self.usage) |part| (<span><span>{part.label}</span><span>{try tokens(allocator, part.tokens)}</span></span>)}
+                {if (self.cost.len > 0) (<span><span>Cost</span><strong>{self.cost}</strong></span>)}
+            </span>
+        </HoverCard>
+    );
+}
+
+fn tokens(arena: zx.Allocator, count: u64) ![]const u8 {
+    if (count < 1000) return arena.print("{d}", .{count});
+    const unit: u64, const letter: u8 = if (count < 999_950) .{ 1000, 'K' } else .{ 1_000_000, 'M' };
+    const tenths = (count * 10 + unit / 2) / unit;
+    if (tenths % 10 == 0) return arena.print("{d}{c}", .{ tenths / 10, letter });
+    return arena.print("{d}.{d}{c}", .{ tenths / 10, tenths % 10, letter });
+}
+
+test tokens {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    for ([_]struct { u64, []const u8 }{ .{ 999, "999" }, .{ 1000, "1K" }, .{ 15_649, "15.6K" }, .{ 999_949, "999.9K" }, .{ 999_950, "1M" }, .{ 1_250_000, "1.3M" } }) |case| {
+        try std.testing.expectEqualStrings(case[1], try tokens(arena.allocator(), case[0]));
+    }
+}

@@ -1,0 +1,28 @@
+const Form = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("Button.zx");
+const Reply = @import("../Reply.zig");
+const ReplyAlert = @import("ReplyAlert.zx");
+
+action: zx.ActionHandle,
+reply: Reply,
+submit: []const u8 = "Save",
+pending: []const u8 = "Saving…",
+cancel_href: []const u8 = "",
+danger: bool = false,
+
+pub fn render(self: Form, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const busy = self.action.pending or self.reply.isLeaving();
+    return (
+        <form @{allocator} class={css.class("form")} action={self.action}>
+            <ReplyAlert reply={self.reply} />
+            {children}
+            <div class={css.class("actions")}>
+                <Button variant={.primary} type={.submit} danger={self.danger} pending={busy}>{if (busy) self.pending else self.submit}</Button>
+                {if (self.cancel_href.len > 0) (<Button variant={.ghost} href={self.cancel_href}>Cancel</Button>)}
+            </div>
+        </form>
+    );
+}

@@ -1,4 +1,5 @@
-// Builds the studio's own statements. Values are always bound, never pasted into the SQL.
+//! Builds the studio's own statements. Values are always bound, never pasted into the SQL.
+
 const std = @import("std");
 const zx = @import("zx");
 const Db = @import("Db.zig");
@@ -51,7 +52,7 @@ const Builder = struct {
     }
 };
 
-// Also matches the old values, so it can't overwrite somebody else's change unseen.
+/// Also matches the old values, so it can't overwrite somebody else's change unseen.
 pub fn update(arena: Allocator, engine: Db.Engine, table: []const u8, keys: []const Key, changes: []const Change) !Query {
     var b: Builder = .init(arena, engine);
     try b.raw("UPDATE ");
@@ -76,7 +77,7 @@ pub fn update(arena: Allocator, engine: Db.Engine, table: []const u8, keys: []co
     return b.query(1);
 }
 
-// Types whose values don't compare equal to what was read from them, or don't compare at all.
+/// Types whose values don't compare equal to what was read from them, or don't compare at all.
 fn comparable(engine: Db.Engine, column_type: []const u8) bool {
     const odd: []const []const u8 = switch (engine) {
         .sqlite, .d1 => &.{},
@@ -98,7 +99,7 @@ pub fn delete(arena: Allocator, engine: Db.Engine, table: []const u8, keys: []co
     return b.query(1);
 }
 
-// Columns left out get their defaults.
+/// Columns left out get their defaults.
 pub fn insert(arena: Allocator, engine: Db.Engine, table: []const u8, values: []const Set) !Query {
     var b: Builder = .init(arena, engine);
     try b.raw("INSERT INTO ");
@@ -119,10 +120,10 @@ pub fn insert(arena: Allocator, engine: Db.Engine, table: []const u8, values: []
     return b.query(1);
 }
 
-// D1 takes 100 values per statement.
+/// D1 takes 100 values per statement.
 const max_params = 90;
 
-// As few statements as the parameter limit allows.
+/// As few statements as the parameter limit allows.
 pub fn insertMany(arena: Allocator, engine: Db.Engine, table: []const u8, columns: []const Db.Column, rows: []const []const Cell) ![]const Query {
     var out: std.ArrayList(Query) = .empty;
     if (columns.len == 0) return &.{};
@@ -151,13 +152,11 @@ pub fn insertMany(arena: Allocator, engine: Db.Engine, table: []const u8, column
     return out.items;
 }
 
-// --- Browsing: a table or query, filtered, sorted and paged by the database --- //
-
 pub const Sort = struct { column: []const u8, desc: bool = false };
 pub const Filter = struct { column: []const u8, text: []const u8 };
 
 pub const View = struct {
-    // One SELECT, without its `;`. Unused with `table`.
+    /// One SELECT, without its `;`. Unused with `table`.
     sql: []const u8 = "",
     params: []const Cell = &.{},
     table: ?Db.Table = null,
@@ -193,7 +192,7 @@ pub fn browse(arena: Allocator, engine: Db.Engine, view: View) !Query {
     return b.query(null);
 }
 
-// Stops counting past `count_limit`.
+/// Stops counting past `count_limit`.
 pub fn count(arena: Allocator, engine: Db.Engine, view: View) !Query {
     var b: Builder = .init(arena, engine);
     try b.raw("SELECT count(*) AS n FROM (SELECT 1 AS one FROM ");
@@ -221,7 +220,7 @@ fn source(b: *Builder, view: View) !void {
     }
 }
 
-// `null`, `!null`, `=x`, `!=x`, `>x`, `>=x`, `<x`, `<=x`; anything else is "contains".
+/// `null`, `!null`, `=x`, `!=x`, `>x`, `>=x`, `<x`, `<=x`; anything else is "contains".
 fn condition(b: *Builder, column: []const u8, text: []const u8) !void {
     if (std.ascii.eqlIgnoreCase(text, "null") or std.ascii.eqlIgnoreCase(text, "!null")) {
         try b.name(column);
@@ -268,16 +267,14 @@ fn number(text: []const u8) ?Cell {
     return if (std.math.isFinite(f)) .{ .float = f } else null;
 }
 
-// Whether its rows can be browsed further: only a SELECT fits in a subquery.
+/// Whether its rows can be browsed further: only a SELECT fits in a subquery.
 pub fn browsable(sql: []const u8) bool {
     var it: sql_scan.Scanner = .{ .src = sql };
     const first = it.next() orelse return false;
     return (first.is("select") or first.is("with")) and sql_scan.isRead(sql);
 }
 
-// --- Typed text --- //
-
-// What typing `text` into a cell means: the old value's type first, then the column's.
+/// What typing `text` into a cell means: the old value's type first, then the column's.
 pub fn parseCell(text: []const u8, old: Cell, column_type: []const u8) Cell {
     const as_text: Cell = .{ .text = text };
     return switch (old) {
@@ -318,7 +315,7 @@ pub fn eql(a: Cell, b: Cell) bool {
     };
 }
 
-// The statement with its values written in, to read or to run elsewhere.
+/// The statement with its values written in, to read or to run elsewhere.
 pub fn inlined(arena: Allocator, engine: Db.Engine, query: Query) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(arena);
     var it: sql_scan.Scanner = .{ .src = query.sql };

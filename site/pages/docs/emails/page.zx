@@ -1,3 +1,13 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("../../../code.zx");
+const emails = @import("../../../emails.zx");
+const props = @import("../../../props.zx");
+
+const Code = code.Code;
+const Props = props.Props;
+
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
@@ -32,12 +42,4 @@ fn titleOf(group: emails.Group) []const u8 {
     };
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const code = @import("../../../code.zx");
-const emails = @import("../../../emails.zx");
-const props = @import("../../../props.zx");
-const Code = code.Code;
-const Props = props.Props;
 const css = zx.style.css(@import("../../../style.zig"));

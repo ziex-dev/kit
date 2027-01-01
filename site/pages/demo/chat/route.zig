@@ -1,4 +1,8 @@
-// Plays the assistant of the docs: a scripted reply, sent as `kit.chat.respond` sends a model's.
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
+/// Plays the assistant of the docs: a scripted reply, sent as `kit.chat.respond` sends a model's.
 pub fn GET(route: zx.Route) !void {
     try route.socket.upgrade({});
 }
@@ -96,7 +100,3 @@ const replies: []const Reply = &.{
         ,
     },
 };
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");

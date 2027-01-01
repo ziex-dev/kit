@@ -1,0 +1,124 @@
+/// A list of conversations next to the open one, its children: a `Thread`, or a `kit.Chat`.
+/// Narrow places show one at a time, the open one when `is_open`.
+const Inbox = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Avatar = @import("../ui/Avatar.zx");
+const Badge = @import("../ui/Badge.zx");
+const More = @import("More.zx");
+const Tabs = @import("../ui/Tabs.zx");
+
+items: []const Conversation,
+is_open: bool = false,
+title: []const u8 = "Inbox",
+/// Such as "Unread" and "Closed".
+folders: []const Tabs.Tab = &.{},
+search: ?Search = null,
+actions: ?zx.Component = null,
+/// Loads more of the list, as its end comes near. Null when there is no more. It only runs in an island.
+onmore: ?zx.EventHandler = null,
+/// Below the list, such as a `kit.Pagination`.
+foot: ?zx.Component = null,
+empty: []const u8 = "No conversations here.",
+height: []const u8 = "640px",
+
+pub const Conversation = struct {
+    name: []const u8,
+    href: []const u8,
+    subject: []const u8 = "",
+    preview: []const u8 = "",
+    when: []const u8 = "",
+    avatar: []const u8 = "",
+    unread: u32 = 0,
+    active: bool = false,
+    tags: []const []const u8 = &.{},
+};
+
+pub const Search = struct {
+    action: []const u8,
+    value: []const u8 = "",
+    name: []const u8 = "q",
+    placeholder: []const u8 = "Search conversations…",
+    beside: ?zx.Component = null,
+    /// Sent along, such as the folder that is open.
+    keep: []const Kept = &.{},
+
+    pub const Kept = struct { name: []const u8, value: []const u8 };
+};
+
+pub fn render(self: Inbox, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class={if (self.is_open) css.class("inbox is-open") else css.class("inbox")} style=`height:{self.height}`>
+            <div>
+                <section class={css.class("inbox-side")} aria-label={self.title}>
+                    <header>
+                        <strong>{self.title}</strong>
+                        {if (self.actions) |actions| (<div class={css.class("actions")}>{actions}</div>)}
+                    </header>
+                    {if (self.search) |search| (<SearchForm {search} />)}
+                    {if (self.folders.len > 0) (<Tabs tabs={self.folders} label="Folders" />)}
+                    {if (self.items.len > 0) (
+                        <ul>
+                            {for (self.items) |item| (<li><Row {item} /></li>)}
+                            {if (self.onmore) |onmore| (<li class={css.class("inbox-more")}><More key={self.items.len} label="More conversations" {onmore} /></li>)}
+                        </ul>
+                    ) else (
+                        <p class={css.class("inbox-none")}>{self.empty}</p>
+                    )}
+                    {self.foot}
+                </section>
+                <div class={css.class("inbox-main")}>{children}</div>
+            </div>
+        </div>
+    );
+}
+
+fn SearchForm(allocator: zx.Allocator, props: struct { search: Search }) zx.Component {
+    const search = props.search;
+    return (
+        <form @{allocator} method="get" action={search.action} role="search">
+            <input class={css.class("input")} type="search" name={search.name} value={search.value} placeholder={search.placeholder} aria-label="Search" />
+            {search.beside}
+            {for (search.keep) |pair| (<input type="hidden" name={pair.name} value={pair.value} />)}
+        </form>
+    );
+}
+
+fn Row(allocator: zx.Allocator, props: struct { item: Conversation }) zx.Component {
+    const item = props.item;
+    return (
+        <a
+            @{allocator}
+            class=`{css.class("inbox-row")}{if (item.active) " is-active" else ""}{if (item.unread > 0) " is-unread" else ""}`
+            href={item.href}
+            aria-current={if (item.active) @as(?[]const u8, "true") else null}
+        >
+            <Avatar name={item.name} src={item.avatar} size={.md} />
+            <span>
+                <span><strong>{item.name}</strong><small>{item.when}</small></span>
+                {if (item.subject.len > 0) (<span>{item.subject}</span>)}
+                <span>
+                    <span>{item.preview}</span>
+                    {if (item.unread > 0) (<b aria-label=`{item.unread} unread`>{if (item.unread > 99) "99+" else allocator.print("{d}", .{item.unread}) catch ""}</b>)}
+                </span>
+                {if (item.tags.len > 0) (<span>{for (item.tags) |tag| (<Badge>{tag}</Badge>)}</span>)}
+            </span>
+        </a>
+    );
+}
+
+fn ignore(_: *zx.client.Event) void {}
+
+test "Inbox loads more" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    const items: []const Conversation = &.{.{ .name = "Ada", .href = "#ada" }};
+    for ([_]?zx.EventHandler{ null, .bind(ignore, allocator, .{}) }, 0..) |onmore, count| {
+        var out: std.Io.Writer.Allocating = .init(allocator);
+        try (<Inbox @{allocator} {items} {onmore}>none</Inbox>).render(&out.writer, .{});
+        try std.testing.expectEqual(count, std.mem.count(u8, out.written(), "More conversations</button>"));
+    }
+}

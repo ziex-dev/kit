@@ -1,0 +1,28 @@
+const Card = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+title: []const u8 = "",
+description: []const u8 = "",
+actions: ?zx.Component = null,
+footer: ?zx.Component = null,
+
+pub fn render(self: Card, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const has_head = self.title.len > 0 or self.actions != null;
+    return (
+        <section @{allocator} class={css.class("card")}>
+            {if (has_head) (
+                <header class={css.class("card-head")}>
+                    <div>
+                        <h2 class={css.class("card-title")}>{self.title}</h2>
+                        {if (self.description.len > 0) (<p class={css.class("muted")}>{self.description}</p>)}
+                    </div>
+                    {self.actions}
+                </header>
+            )}
+            <div class={css.class("card-body")}>{children}</div>
+            {if (self.footer) |footer| (<footer class={css.class("card-foot")}>{footer}</footer>)}
+        </section>
+    );
+}

@@ -1,17 +1,18 @@
-pub const store = @import("auth/store.zig");
-pub const passkeys = @import("auth/passkeys.zx");
+const Flash = @import("Flash.zig");
 
 pub const Methods = @import("auth/Methods.zig");
-pub const CodeForm = code.CodeForm;
-pub const EmailForm = forms.EmailForm;
-pub const NewPasswordForm = forms.NewPasswordForm;
-pub const Page = login.Page;
-pub const Passkey = login.Passkey;
-pub const Passkeys = passkeys.Passkeys;
-pub const PasskeyScript = login.PasskeyScript;
-pub const PasswordForm = forms.PasswordForm;
-pub const SignIn = login.SignIn;
-pub const SignUpForm = forms.SignUpForm;
+pub const store = @import("auth/store.zig");
+
+pub const CodeForm = @import("auth/CodeForm.zx");
+pub const EmailForm = @import("auth/EmailForm.zx");
+pub const NewPasswordForm = @import("auth/NewPasswordForm.zx");
+pub const Page = @import("auth/Page.zx");
+pub const Passkey = @import("auth/Passkey.zx");
+pub const PasskeyScript = @import("auth/PasskeyScript.zx");
+pub const Passkeys = @import("auth/Passkeys.zx");
+pub const PasswordForm = @import("auth/PasswordForm.zx");
+pub const SignIn = @import("auth/SignIn.zx");
+pub const SignUpForm = @import("auth/SignUpForm.zx");
 
 pub const messages: []const Flash.Message = &.{
     .{ "signed_out", "Signed out." },
@@ -27,7 +28,7 @@ pub const messages: []const Flash.Message = &.{
     .{ "failed", "Something went wrong. Try again." },
 };
 
-// For the account page, where `zx.Auth` lands after a passkey is added or removed.
+/// Where `zx.Auth` lands after a passkey is added or removed.
 pub const account_messages: []const Flash.Message = &.{
     .{ "passkey_added", "Passkey added. You can now sign in with it." },
     .{ "passkey_removed", "Passkey removed." },
@@ -39,12 +40,7 @@ pub const account_messages: []const Flash.Message = &.{
     .{ "failed", "Something went wrong. Try again." },
 };
 
-const code = @import("auth/code.zx");
-const forms = @import("auth/forms.zx");
-const login = @import("auth/login.zx");
-const Flash = @import("Flash.zig");
-
 test {
-    _ = code;
+    _ = CodeForm;
     _ = store;
 }

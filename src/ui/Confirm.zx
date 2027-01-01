@@ -1,0 +1,34 @@
+/// Asks before something happens. Submitting posts to `action`, or to `url` without one.
+const Confirm = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("Button.zx");
+const Dialog = @import("Dialog.zx");
+const Reply = @import("../Reply.zig");
+const ReplyAlert = @import("ReplyAlert.zx");
+
+id: []const u8,
+title: []const u8,
+description: []const u8 = "",
+action: ?zx.ActionHandle = null,
+url: []const u8 = "",
+reply: Reply = .{},
+submit: []const u8 = "Confirm",
+cancel: []const u8 = "Cancel",
+danger: bool = false,
+
+pub fn render(self: Confirm, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const buttons = (
+        <footer @{allocator} class={css.class("dialog-foot")}>
+            <Button closes={self.id}>{self.cancel}</Button>
+            <Button variant={.primary} danger={self.danger} type={.submit} pending={if (self.action) |action| action.pending else false}>{self.submit}</Button>
+        </footer>
+    );
+    return (
+        <Dialog @{allocator} id={self.id} title={self.title} description={self.description} modal={true}>
+            <ReplyAlert reply={self.reply} />
+            {if (self.action) |action| (<form class={css.class("form")} {action}>{children}{buttons}</form>) else (<form class={css.class("form")} method="post" action={self.url}>{children}{buttons}</form>)}
+        </Dialog>
+    );
+}

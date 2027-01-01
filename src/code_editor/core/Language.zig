@@ -1,4 +1,3 @@
-/// What editing needs to know about a language: its brackets, comments and indentation.
 const Language = @This();
 
 const std = @import("std");
@@ -6,30 +5,30 @@ const std = @import("std");
 pub const Pair = struct {
     open: []const u8,
     close: []const u8,
-    // Not closed inside strings and comments, where quotes are often apostrophes.
+    /// Not closed inside strings and comments, where quotes are often apostrophes.
     in_text: bool = false,
 };
 
 pub const Block = struct { open: []const u8, close: []const u8 };
 
 name: []const u8,
-// The LSP `languageId`.
+/// The LSP `languageId`.
 id: []const u8,
 extensions: []const []const u8 = &.{},
 line_comment: ?[]const u8 = null,
 block_comment: ?Block = null,
-// Matched, and indented between.
+/// Matched, and indented between.
 brackets: []const Pair = &default_brackets,
-// Closed as they are typed, and put around a selection.
+/// Closed as they are typed, and put around a selection.
 auto_close: []const Pair = &(default_brackets ++ default_quotes),
-// Repeated by Enter when a line starts with one.
+/// Repeated by Enter when a line starts with one.
 continued: []const []const u8 = &.{},
-// Characters besides letters, digits and `_` that are part of a word.
+/// Characters besides letters, digits and `_` that are part of a word.
 word_chars: []const u8 = "",
-// `<a>` gets its `</a>`, and Enter indents between them.
+/// `<a>` gets its `</a>`, and Enter indents between them.
 tags: bool = false,
 tab_size: u8 = 4,
-// How `lexer.zig` colors it when the kit has no language for it.
+/// How `lexer.zig` colors it when the kit has no language for it.
 lexing: Lexing = .none,
 quotes: []const u8 = "\"'`",
 keywords: []const []const u8 = &.{},
@@ -82,7 +81,7 @@ pub const markdown: Language = .{ .name = "Markdown", .id = "markdown", .extensi
 
 pub const mdzx: Language = .{ .name = "MDZX", .id = "mdzx", .extensions = &.{".mdzx"}, .auto_close = &default_brackets, .tags = true, .lexing = .markdown };
 
-// Families, close enough to share what is known of them.
+/// Families, close enough to share what is known of them.
 pub const c_like: Language = .{
     .name = "Code",
     .id = "code",
@@ -175,8 +174,8 @@ pub fn closer(self: *const Language, open: []const u8) ?[]const u8 {
 
 const void_tags = std.StaticStringMap(void).initComptime(.{ .{"area"}, .{"base"}, .{"br"}, .{"col"}, .{"embed"}, .{"hr"}, .{"img"}, .{"input"}, .{"link"}, .{"meta"}, .{"source"}, .{"track"}, .{"wbr"} });
 
-// The name of the element that `before`, ending just before a `>`, opens. Null for comparisons,
-// arrows, and elements without an end.
+/// The name of the element that `before`, ending just before a `>`, opens. Null for comparisons,
+/// arrows, and elements without an end.
 pub fn openedTag(before: []const u8) ?[]const u8 {
     if (before.len == 0) return null;
     const last = before[before.len - 1];

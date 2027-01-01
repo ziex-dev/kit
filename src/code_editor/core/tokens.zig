@@ -1,8 +1,7 @@
-// Highlighted ranges of a text: what the syntax tree and the language server say each piece is.
 const std = @import("std");
 const change = @import("change.zig");
 
-// What a piece of text is. It starts with the kinds in `pkg/syntax/src/Kind.zig`, in their order.
+/// What a piece of text is. It starts with the kinds in `pkg/syntax/src/Kind.zig`, in their order.
 pub const Kind = enum(u8) {
     none,
     comment,
@@ -55,7 +54,7 @@ pub const Token = struct {
     modifiers: Modifiers = .{},
 };
 
-// Sorted tokens that don't overlap.
+/// Sorted tokens that don't overlap.
 pub const Layer = struct {
     list: std.ArrayList(Token) = .empty,
 
@@ -68,7 +67,7 @@ pub const Layer = struct {
         try self.list.appendSlice(gpa, tokens);
     }
 
-    // Puts `tokens`, which are inside `[from, to)`, in place of those there.
+    /// Puts `tokens`, which are inside `[from, to)`, in place of those there.
     pub fn replace(self: *Layer, gpa: std.mem.Allocator, from: u32, to: u32, tokens: []const Token) !void {
         const items = self.list.items;
         const start = firstEndingAfter(items, from);
@@ -100,7 +99,6 @@ pub const Layer = struct {
         self.list.shrinkRetainingCapacity(n);
     }
 
-    // Tokens that touch the range.
     pub fn in(self: *const Layer, from: u32, to: u32) []const Token {
         const items = self.list.items;
         const start = firstEndingAfter(items, from);

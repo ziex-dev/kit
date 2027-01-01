@@ -1,0 +1,72 @@
+/// Keeps what is in view of the element with the id `box` where it is, while its list changes around it.
+/// Put it in there with a key for what the list has.
+const Keep = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const dom = @import("dom.zig");
+
+const js = zx.client.js;
+
+box: []const u8,
+
+pub fn render(self: Keep, allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    if (comptime is_client) {
+        measure(self.box) catch {};
+        hooks.once(restore, .{self.box});
+    }
+    return (<span @{allocator} hidden={true}></span>);
+}
+
+const Place = struct { item: js.Object, top: f64 };
+
+var place: ?Place = null;
+
+fn measure(id: []const u8) !void {
+    forget();
+    const box = try dom.byId(id) orelse return;
+    defer box.deinit();
+    const edge = try sideOf(box, "top");
+    const items = try box.call(js.Object, "querySelectorAll", .{js.string("." ++ css.prefix ++ "thread-message")});
+    defer items.deinit();
+    var low: usize = 0;
+    var high = items.value.len();
+    while (low < high) {
+        const middle = low + (high - low) / 2;
+        const item: js.Object = .{ .value = items.value.at(middle) };
+        defer item.deinit();
+        if (try sideOf(item, "bottom") <= edge) low = middle + 1 else high = middle;
+    }
+    if (low == items.value.len()) return;
+    const item: js.Object = .{ .value = items.value.at(low) };
+    errdefer item.deinit();
+    place = .{ .item = item, .top = try sideOf(item, "top") };
+}
+
+fn restore(id: []const u8) void {
+    if (comptime !is_client) return;
+    defer forget();
+    scrollBack(id) catch {};
+}
+
+fn scrollBack(id: []const u8) !void {
+    const kept = place orelse return;
+    if (!try kept.item.get(bool, "isConnected")) return;
+    const box = try dom.byId(id) orelse return;
+    defer box.deinit();
+    const moved = try sideOf(kept.item, "top") - kept.top;
+    if (moved != 0) try box.set("scrollTop", try box.get(f64, "scrollTop") + moved);
+}
+
+fn forget() void {
+    if (place) |kept| kept.item.deinit();
+    place = null;
+}
+
+fn sideOf(element: js.Object, side: []const u8) !f64 {
+    const rect = try element.call(js.Object, "getBoundingClientRect", .{});
+    defer rect.deinit();
+    return rect.get(f64, side);
+}
+
+const is_client = zx.platform.role == .client;

@@ -1,6 +1,11 @@
-// The part of HTML the browser's `innerHTML` writes, as a tree. Text is compared and moved here rather than in the page.
+const std = @import("std");
+
+const Allocator = std.mem.Allocator;
+const Writer = std.Io.Writer;
+
+/// The part of HTML the browser's `innerHTML` writes, as a tree. Text is compared and moved here rather than in the page.
 pub const Node = struct {
-    // Lowercase. Empty for text.
+    /// Lowercase. Empty for text.
     tag: []const u8 = "",
     text: []const u8 = "",
     attrs: std.ArrayList(Attr) = .empty,
@@ -35,7 +40,7 @@ pub const Node = struct {
     }
 };
 
-// Stand for the ends of the selection inside a tree.
+/// Stand for the ends of the selection inside a tree.
 pub const anchor = "#anchor";
 pub const focus = "#focus";
 
@@ -54,7 +59,6 @@ pub fn textNode(arena: Allocator, text: []const u8) !*Node {
 const void_tags = [_][]const u8{ "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr" };
 const text_tags = [_][]const u8{ "script", "style" };
 
-// The root of the tree, a node without a tag of its own.
 pub fn parse(arena: Allocator, source: []const u8) Allocator.Error!*Node {
     const root = try element(arena, "#root");
     var open: std.ArrayList(*Node) = .empty;
@@ -188,8 +192,8 @@ fn isSpace(c: u8) bool {
     return std.ascii.isWhitespace(c);
 }
 
-// A place in the page: child indexes from the root, where text nodes side by side count as one,
-// then UTF-16 units into a text, or an index into an element's children.
+/// A place in the page: child indexes from the root, where text nodes side by side count as one,
+/// then UTF-16 units into a text, or an index into an element's children.
 pub const Point = struct {
     path: []const u32,
     offset: u32,
@@ -226,7 +230,7 @@ pub const Selection = struct {
     }
 };
 
-// Puts markers where the selection is. A caret gets only a focus.
+/// Puts markers where the selection is. A caret gets only a focus.
 pub fn mark(arena: Allocator, root: *Node, selection: Selection) !void {
     if (selection.isCollapsed()) return insertMarker(arena, root, selection.focus, focus);
     // The later one first, so it doesn't move the other.
@@ -258,7 +262,7 @@ fn insertMarker(arena: Allocator, root: *Node, point: Point, tag: []const u8) !v
     if (rest.len > 0) try parent.children.insert(arena, at + 2, try textNode(arena, rest));
 }
 
-// Where the markers are. They stay out of what `write` prints.
+/// Where the markers are. They stay out of what `write` prints.
 pub fn selectionOf(arena: Allocator, root: *Node) !?Selection {
     const to = try find(arena, root, focus) orelse return null;
     return .{ .anchor = try find(arena, root, anchor) orelse to, .focus = to };
@@ -316,10 +320,6 @@ fn unitsOf(text: []const u8) u32 {
     return n;
 }
 
-const std = @import("std");
-const Allocator = std.mem.Allocator;
-const Writer = std.Io.Writer;
-
 fn expectWritten(arena: Allocator, expected: []const u8, node: *const Node) !void {
     var out: Writer.Allocating = .init(arena);
     try writeAll(&out.writer, node.children.items);
@@ -334,7 +334,6 @@ test parse {
     const root = try parse(a, source);
     try std.testing.expectEqualStrings("a & b", root.children.items[0].children.items[0].text);
     try expectWritten(a, source, root);
-    // Broken markup ends somewhere, without an error.
     for ([_][]const u8{ "<", "</", "<p", "<p a", "<p a=", "<p a=\"", "<p =>", "<!--", "&", "&#xffffffff;", "</p>", "<script>a<b" }) |broken| _ = try parse(a, broken);
 }
 
@@ -356,7 +355,6 @@ test mark {
         try expectWritten(a, source, root);
         try std.testing.expectEqualDeep(place, (try selectionOf(a, root)).?);
     }
-    // A place that isn't there any more.
     const root = try parse(a, source);
     try mark(a, root, .{ .anchor = .{ .path = &.{ 9, 9 }, .offset = 9 }, .focus = .{ .path = &.{ 0, 0 }, .offset = 99 } });
     try std.testing.expect(try selectionOf(a, root) != null);

@@ -1,147 +1,16 @@
-pub const Brand = struct {
-    name: []const u8,
-    url: []const u8,
-    logo: []const u8 = "",
-    // Where people can ask for help, shown in the footer.
-    support: []const u8 = "",
-    // Many countries want a postal address in newsletters.
-    address: []const u8 = "",
-    theme: Theme = .neutral,
-};
-
+pub const Brand = @import("email/Brand.zig");
+pub const Message = @import("email/Message.zx");
+pub const Notice = @import("email/Notice.zx");
 pub const templates = @import("email/templates.zx");
-pub const Message = message.Message;
-pub const Block = message.Block;
-pub const Row = message.Row;
+pub const render = @import("email/document.zig").render;
 
-pub fn Layout(allocator: zx.Allocator, props: struct {
-    brand: Brand,
-    title: []const u8,
-    preheader: []const u8 = "",
-    footer: []const u8 = "",
-    theme: Theme = .neutral,
-}, children: zx.Component) zx.Component {
-    const colors = props.theme.light;
-    return (
-        <html @{allocator} lang="en">
-            <head>
-                <meta charset="UTF-8" />
-                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <meta name="color-scheme" content="light" />
-                <meta name="supported-color-schemes" content="light" />
-                <title>{props.title}</title>
-            </head>
-            <body style=`margin:0;padding:0;background:{colors.muted};font-family:{font};color:{colors.foreground};`>
-                <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">{props.preheader}</div>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style=`background:{colors.muted};padding:36px 16px;`>
-                    <tr>
-                        <td align="center">
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-                                <tr>
-                                    <td style="padding:0 4px 18px;">
-                                        <a href={props.brand.url} style=`text-decoration:none;font-size:16px;font-weight:700;color:{colors.foreground};`>
-                                            {if (props.brand.logo.len > 0) (
-                                                <img src={props.brand.logo} width="28" height="28" alt="" style="display:inline-block;vertical-align:middle;margin-right:10px;border:0;" />
-                                            )}
-                                            <span style="vertical-align:middle;">{props.brand.name}</span>
-                                        </a>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style=`padding:28px 32px 32px;background:{colors.background};border:1px solid {colors.border};border-radius:14px;`>{children}</td>
-                                </tr>
-                                {if (props.footer.len > 0) (
-                                    <tr>
-                                        <td style=`padding:18px 8px 0;font-size:12px;line-height:1.6;color:{colors.muted_foreground};text-align:center;`>{props.footer}</td>
-                                    </tr>
-                                )}
-                            </table>
-                        </td>
-                    </tr>
-                </table>
-            </body>
-        </html>
-    );
-}
-
-pub fn Heading(allocator: zx.Allocator, children: zx.Component) zx.Component {
-    return (<h1 @{allocator} style="margin:0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.015em;">{children}</h1>);
-}
-
-pub fn Text(allocator: zx.Allocator, props: struct { small: bool = false, theme: Theme = .neutral }, children: zx.Component) zx.Component {
-    const size: u8 = if (props.small) 13 else 15;
-    return (<p @{allocator} style=`margin:14px 0 0;font-size:{size}px;line-height:1.6;color:{props.theme.light.muted_foreground};`>{children}</p>);
-}
-
-pub fn Button(allocator: zx.Allocator, props: struct { href: []const u8, label: []const u8, theme: Theme = .neutral }) zx.Component {
-    const colors = props.theme.light;
-    return (
-        <table @{allocator} role="presentation" cellpadding="0" cellspacing="0" style="margin-top:24px;">
-            <tr>
-                <td><a href={props.href} style=`display:inline-block;padding:12px 22px;border-radius:8px;background:{colors.primary};color:{colors.primary_foreground};font-size:14px;font-weight:600;text-decoration:none;`>{props.label}</a></td>
-            </tr>
-        </table>
-    );
-}
-
-pub const Notice = struct {
-    brand: Brand,
-    title: []const u8,
-    lines: []const []const u8,
-    action: ?Action = null,
-    footer: []const u8 = "",
-    theme: Theme = .neutral,
-
-    pub const Action = message.Link;
-
-    pub fn html(notice: Notice, arena: std.mem.Allocator) ![]const u8 {
-        return (try notice.toMessage(arena)).html(arena);
-    }
-
-    pub fn text(notice: Notice, arena: std.mem.Allocator) ![]const u8 {
-        return (try notice.toMessage(arena)).text(arena);
-    }
-
-    fn toMessage(notice: Notice, arena: std.mem.Allocator) !Message {
-        var blocks: std.ArrayList(Block) = .empty;
-        for (notice.lines) |line| try blocks.append(arena, .{ .text = line });
-        if (notice.action) |action| try blocks.append(arena, .{ .button = action });
-        var brand = notice.brand;
-        brand.theme = notice.theme;
-        return .{ .brand = brand, .subject = notice.title, .blocks = blocks.items, .reason = notice.footer };
-    }
-};
-
-pub fn render(arena: std.mem.Allocator, component: zx.Component) ![]const u8 {
-    var out: std.Io.Writer.Allocating = .init(arena);
-    try out.writer.writeAll("<!doctype html>");
-    try component.render(&out.writer, .{});
-    return out.written();
-}
-
-const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-
-const std = @import("std");
-const zx = @import("zx");
-const Theme = @import("Theme.zig");
-const message = @import("email/message.zx");
+pub const Button = @import("email/Button.zx");
+pub const Heading = @import("email/Heading.zx");
+pub const Layout = @import("email/Layout.zx");
+pub const Text = @import("email/Text.zx");
 
 test {
-    _ = message;
+    _ = Message;
+    _ = Notice;
     _ = templates;
-}
-
-test Notice {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const notice: Notice = .{
-        .brand = .{ .name = "Kit", .url = "https://ziex.dev" },
-        .title = "Confirm your email",
-        .lines = &.{"1 < 2"},
-        .action = .{ .label = "Confirm", .url = "https://ziex.dev/?a=1&b=2" },
-    };
-    const html = try notice.html(arena.allocator());
-    try std.testing.expect(std.mem.find(u8, html, "1 &lt; 2") != null);
-    try std.testing.expect(std.mem.find(u8, html, "href=\"https://ziex.dev/?a=1&amp;b=2\"") != null);
-    try std.testing.expectEqualStrings("1 < 2\n\nConfirm: https://ziex.dev/?a=1&b=2\n\n-- \nKit\n", try notice.text(arena.allocator()));
 }

@@ -1,0 +1,16 @@
+const KindIcon = @This();
+
+const zx = @import("zx");
+const File = @import("File.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+
+kind: File.Kind,
+
+pub fn render(self: KindIcon, allocator: zx.Allocator) zx.Component {
+    return switch (self.kind) {
+        .folder => (<Icon @{allocator} name={.folder} />),
+        .image => (<Icon @{allocator} name={.image} />),
+        .text => (<Icon @{allocator} name={.file_text} />),
+        .other => (<Icon @{allocator} name={.file} />),
+    };
+}

@@ -1,20 +1,20 @@
 const std = @import("std");
 const lsp = @import("lsp");
+const results = @import("results.zig");
 const Client = @import("Client.zig");
 const Document = @import("Document.zig");
-const results = @import("results.zig");
+
 const types = lsp.types;
 const t = std.testing;
 const Value = std.json.Value;
 
-// A server that keeps its documents as it's told to, and answers with what a test gives it.
+/// A server that keeps its documents as it's told to, and answers with what a test gives it.
 const Server = struct {
     arena: std.heap.ArenaAllocator = .init(t.allocator),
     client: Client = undefined,
     capabilities: []const u8 = "{\"textDocumentSync\":2,\"hoverProvider\":true}",
     encoding: lsp.offsets.Encoding = .@"utf-16",
     texts: std.array_hash_map.String(struct { text: []const u8, version: i64 }) = .empty,
-    // Everything it got, oldest first.
     log: std.ArrayList([]const u8) = .empty,
     replies: std.array_hash_map.String([]const u8) = .empty,
     last_id: i64 = 0,
@@ -138,7 +138,6 @@ test "client > starts and stops in the protocol's order" {
     defer s.deinit();
     s.answers = false;
     try s.start();
-    // Opened early, so it's told once the server is ready.
     const d = try s.client.open("file:///a.zig", "zig", "abc");
     try s.client.edit(d, &.{.{ .from = 0, .to = 1, .insert = "X" }});
     try t.expectEqual(1, s.log.items.len);
@@ -158,7 +157,6 @@ test "client > starts and stops in the protocol's order" {
     try s.client.stop();
     try s.expectLog(&.{ "\"shutdown\"", "\"exit\"" });
     try t.expectEqual(.stopped, s.client.state);
-    // Again, with what is still open.
     s.texts.clearRetainingCapacity();
     try s.client.start();
     try t.expectEqualStrings("Xbc", s.texts.get("file:///a.zig").?.text);
@@ -229,7 +227,6 @@ test "client > requests" {
     const d = try s.client.open("file:///a", "zig", "abc");
     try s.replies.put(s.arena.allocator(), "textDocument/hover", "{\"contents\":{\"kind\":\"markdown\",\"value\":\"hi\"}}");
     var got: Got = .{};
-    // Unsent edits go ahead of it.
     try s.client.edit(d, &.{.{ .from = 3, .to = 3, .insert = "d" }});
     _ = try got.ask(&s.client);
     try got.expect("hi", 1);
@@ -243,7 +240,6 @@ test "client > requests" {
     s.client.cancel(id);
     try got.expect("cancelled", 3);
     try s.expectLog(&.{"$/cancelRequest"});
-    // A late answer.
     try s.client.receive("{\"jsonrpc\":\"2.0\",\"id\":" ++ "4" ++ ",\"error\":{\"code\":-32800,\"message\":\"x\"}}");
     try s.reply(id, "null");
     try t.expectEqual(3, got.calls);
@@ -251,7 +247,6 @@ test "client > requests" {
     const failing = try got.ask(&s.client);
     try s.client.receive(try s.arena.allocator().print("{{\"jsonrpc\":\"2.0\",\"id\":{d},\"error\":{{\"code\":-32801,\"message\":\"modified\"}}}}", .{failing}));
     try got.expect("modified", 4);
-    // An answer of the wrong shape.
     const odd = try got.ask(&s.client);
     try s.reply(odd, "{\"contents\":7}");
     try t.expectEqual(5, got.calls);

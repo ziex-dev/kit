@@ -1,0 +1,66 @@
+/// One line of what an agent did. With children, it opens to show them.
+const Trace = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+const Mark = @import("Mark.zx");
+const State = @import("state.zig").State;
+const Tool = @import("Tool.zx");
+
+title: []const u8,
+icon: ?zx.Component = null,
+state: State = .done,
+note: []const u8 = "",
+href: []const u8 = "",
+open: bool = false,
+
+pub fn render(self: Trace, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const class = classOf(self.state);
+    if (children == .none) return (<div @{allocator} {class}><Head {..self} /></div>);
+    return (
+        <details @{allocator} {class} open={self.open}>
+            <summary><Head {..self} /><Icon name={.chevron_right} /></summary>
+            <div class={css.class("trace-body")}>{children}</div>
+        </details>
+    );
+}
+
+fn Head(allocator: zx.Allocator, props: Trace) zx.Component {
+    return (
+        <fragment @{allocator}>
+            <span class={css.class("trace-icon")}>{props.icon orelse (<Mark @{allocator} state={props.state} />)}</span>
+            {if (props.href.len > 0) (
+                <a class={css.class("trace-title")} href={props.href} title={props.title}>{props.title}</a>
+            ) else (
+                <span class={if (props.state == .running) css.class("trace-title shimmer") else css.class("trace-title")} title={props.title}>{props.title}</span>
+            )}
+            {if (props.state == .failed) (<span class={css.class("sr-only")}>Failed.</span>)}
+            {if (props.note.len > 0) (<small>{props.note}</small>)}
+        </fragment>
+    );
+}
+
+fn classOf(state: State) []const u8 {
+    return switch (state) {
+        inline else => |tag| comptime css.class("trace is-" ++ @tagName(tag)),
+    };
+}
+
+fn html(arena: std.mem.Allocator, component: zx.Component) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try component.render(&out.writer, .{});
+    return out.written();
+}
+
+test Trace {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const line = try html(arena.allocator(), (<Tool @allocator={arena.allocator()} name="search" />));
+    try std.testing.expect(std.mem.find(u8, line, "<details") == null);
+    const failed = try html(arena.allocator(), (<Tool @allocator={arena.allocator()} name="search" state={.failed} output="Timed out" />));
+    try std.testing.expect(std.mem.find(u8, failed, "<details") != null);
+    try std.testing.expect(std.mem.find(u8, failed, "Failed to run search") != null);
+    try std.testing.expect(std.mem.find(u8, failed, "Timed out") != null);
+}

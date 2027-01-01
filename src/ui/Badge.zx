@@ -1,0 +1,18 @@
+const Badge = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+variant: Variant = .neutral,
+dot: bool = false,
+
+pub const Variant = enum { neutral, primary, ok, warn, err };
+
+pub fn render(self: Badge, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <span @{allocator} class=`{css.class("badge")} is-{@tagName(self.variant)}`>
+            {if (self.dot) (<i class={css.class("badge-dot")}></i>)}
+            {children}
+        </span>
+    );
+}

@@ -1,6 +1,8 @@
-// The little of the DOM the editor uses. On a server nothing happens and nothing is found.
+//! The little of the DOM the editor uses. On a server nothing happens and nothing is found.
+
 const std = @import("std");
 const zx = @import("zx");
+
 pub const js = zx.client.js;
 pub const gpa = zx.allocator;
 
@@ -19,7 +21,7 @@ pub const Rect = struct {
     }
 };
 
-// A handle to a node; released with `deinit`, which leaves it on the page.
+/// A handle to a node; released with `deinit`, which leaves it on the page.
 pub const Element = struct {
     h: js.Value,
 
@@ -36,7 +38,6 @@ pub const Element = struct {
         return el;
     }
 
-    // Made and put at the end of `self`.
     pub fn add(self: Element, tag: []const u8, class: []const u8) Element {
         const el = create(tag, class);
         self.append(el);
@@ -75,7 +76,6 @@ pub const Element = struct {
         self.call("removeAttribute", .{name});
     }
 
-    // An attribute of the nearest element around it that has one.
     pub fn closestAttr(self: Element, a: std.mem.Allocator, comptime name: []const u8) ?[]const u8 {
         const el = self.closest("[" ++ name ++ "]") orelse return null;
         defer el.deinit();
@@ -133,7 +133,6 @@ pub const Element = struct {
     }
 };
 
-// Of an element or a range.
 pub fn rectOf(o: js.Object) Rect {
     const r = o.call(js.Object, "getBoundingClientRect", .{}) catch return .{};
     defer r.deinit();
@@ -189,7 +188,7 @@ pub const Event = struct {
         self.object().call(void, "stopPropagation", .{}) catch {};
     }
 
-    // Released by the caller; a text's element if it's on one.
+    /// Released by the caller; a text's element if it's on one.
     pub fn target(self: Event) ?Element {
         const o = (self.object().get(?js.Object, "target") catch null) orelse return null;
         if ((o.get(f64, "nodeType") catch 1) == 1) return .{ .h = o.value };
@@ -199,7 +198,6 @@ pub const Event = struct {
     }
 };
 
-// Event listeners to take off together.
 pub const Listeners = struct {
     const Entry = struct { target: js.Value, type: []const u8, callback: js.Callback, capture: bool };
 
@@ -207,7 +205,7 @@ pub const Listeners = struct {
 
     pub const Options = struct { capture: bool = false, passive: bool = false };
 
-    // `event` is a literal, as it's kept.
+    /// `event` is a literal, as it's kept.
     pub fn on(self: *Listeners, target: Element, event: []const u8, ctx: anytype, comptime f: fn (@TypeOf(ctx), Event) void, o: Options) void {
         const callback: js.Callback = .bind(ctx, struct {
             fn call(c: @TypeOf(ctx), args: []const js.Value) void {
@@ -229,7 +227,7 @@ pub const Listeners = struct {
     }
 };
 
-// Calls `f` once, some time after it was last asked to. Has to stay where it is while running.
+/// Calls `f` once, some time after it was last asked to. Has to stay where it is while running.
 pub fn Timer(comptime Owner: type, comptime f: fn (*Owner) void) type {
     return struct {
         const Self = @This();

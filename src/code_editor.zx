@@ -1,36 +1,39 @@
-// An editor for code, or a viewer with `readonly`. Needs `@client`; before that, and without a script, it is a textarea.
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const languages = @import("syntax/languages.zig");
+
+/// An editor for code, or a viewer with `readonly`. Needs `@client`; before that, and without a script, it is a textarea.
 pub const CodeEditor = With(.{});
 
-// What an app decides in code. Everything else is a prop.
+/// What an app decides in code. Everything else is a prop.
 pub const Config = Field.Options;
 
 pub const Props = struct {
-    // Of the field in a form.
     name: []const u8 = "code",
-    // The code to begin with. Another value later replaces the text.
+    /// The code to begin with. Another value later replaces the text.
     value: []const u8 = "",
-    // Each editor of a page needs its own. The name without one.
+    /// Each editor of a page needs its own. The name without one.
     id: []const u8 = "",
-    // Such as `src/main.zig`, which says the language.
+    /// Such as `src/main.zig`, which says the language.
     path: []const u8 = "",
-    // When there is no path.
     language: ?languages.Language = null,
     label: []const u8 = "Code",
     placeholder: []const u8 = "",
     readonly: bool = false,
     line_numbers: bool = true,
-    // Breaks long lines instead of scrolling.
+    /// Breaks long lines instead of scrolling.
     wrap: bool = false,
-    // How tall it is at least, in lines.
+    /// How tall it is at least, in lines.
     rows: u8 = 8,
-    // A CSS height, past which it scrolls.
+    /// A CSS height, past which it scrolls.
     max_height: []const u8 = "",
 };
 
 pub const Field = @import("code_editor/Field.zig");
 pub const View = @import("code_editor/View.zig");
 pub const Buffer = @import("code_editor/Buffer.zig");
-// Keeps buffers up with a language server. Needs `.lsp = true` in `kit.init`.
+/// Keeps buffers up with a language server. Needs `.lsp = true` in `kit.init`.
 pub const Server = if (@import("kit_options").lsp) @import("code_editor/Server.zig") else struct {};
 pub const Language = core.Language;
 pub const core = @import("code_editor/core.zig");
@@ -42,7 +45,7 @@ pub const rows = @import("code_editor/rows.zig");
 
 const is_client = zx.platform.role == .client;
 
-// The editor on the page with this `id`. In the browser only.
+/// The editor on the page with this `id`. In the browser only.
 pub fn find(id: []const u8) ?*Field {
     if (comptime !is_client) return null;
     return Field.find(id);
@@ -96,8 +99,3 @@ test {
     _ = markdown;
     _ = rows;
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const css = @import("css.zig");
-const languages = @import("syntax/languages.zig");

@@ -1,0 +1,10 @@
+const Note = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+text: []const u8,
+
+pub fn render(self: Note, allocator: zx.Allocator) zx.Component {
+    return (<fragment @{allocator}>{if (self.text.len > 0) (<small class={css.class("file-note")}>{self.text}</small>)}</fragment>);
+}

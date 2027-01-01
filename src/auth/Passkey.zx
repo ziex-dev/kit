@@ -1,0 +1,29 @@
+const Passkey = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+const Methods = @import("Methods.zig");
+const PasskeyScript = @import("PasskeyScript.zx");
+
+passkey: Methods.Passkey,
+label: []const u8 = "Sign in with a passkey",
+
+pub fn render(self: Passkey, allocator: zx.Allocator) zx.Component {
+    return (
+        <fragment @{allocator}>
+            <button
+                type="button"
+                class={css.class("btn btn-lg")}
+                data-passkey="login"
+                data-options={self.passkey.options}
+                data-verify={self.passkey.verify}
+                data-error={self.passkey.failed}
+            >
+                <Icon name={.key} />
+                {self.label}
+            </button>
+            <PasskeyScript />
+        </fragment>
+    );
+}

@@ -2,31 +2,29 @@
 const File = @This();
 
 const std = @import("std");
+
 const Allocator = std.mem.Allocator;
 
 path: []const u8,
 change: Change = .none,
 href: []const u8 = "",
 size: ?u64 = null,
-// When it last changed, in seconds since 1970. 0 if unknown.
+/// When it last changed, in seconds since 1970. 0 if unknown.
 at: i64 = 0,
-// Shown next to its name in a tree.
 note: []const u8 = "",
-// Lines, shown next to `change`.
 added: usize = 0,
 removed: usize = 0,
-// The address of a small picture, for the grid.
+/// The address of a small picture, for the grid.
 thumb: []const u8 = "",
 
 pub const Change = enum { none, added, changed, removed, renamed };
 
 pub const Kind = enum { folder, image, text, other };
 
-// A file, or a folder with the `files` in it.
+/// A file, or a folder with the `files` in it.
 pub const Node = struct {
     name: []const u8,
     path: []const u8,
-    // The folder a found file is in.
     where: []const u8 = "",
     file: ?File = null,
     files: []const File = &.{},
@@ -66,7 +64,7 @@ pub const Node = struct {
     const binaries: []const []const u8 = &.{ ".7z", ".bin", ".gz", ".mov", ".mp3", ".mp4", ".pdf", ".tar", ".wasm", ".zip", ".zst" };
 };
 
-// What `below` and `find` read: without leading slashes, and in order of path.
+/// What `below` and `find` read: without leading slashes, and in order of path.
 pub fn sorted(arena: Allocator, files: []const File) ![]const File {
     if (isSorted(files)) return files;
     const out = try arena.dupe(File, files);
@@ -88,7 +86,7 @@ fn isSorted(files: []const File) bool {
     return true;
 }
 
-// The files and folders right in `folder`, "" for the top. Folders come first.
+/// The files and folders right in `folder`, "" for the top. Folders come first.
 pub fn below(arena: Allocator, files: []const File, folder: []const u8) ![]const Node {
     const skip = if (folder.len == 0) 0 else folder.len + 1;
     var folders: std.ArrayList(Node) = .empty;
@@ -118,7 +116,7 @@ pub fn isBefore(_: void, a: Node, b: Node) bool {
     return std.ascii.orderIgnoreCase(a.name, b.name) == .lt;
 }
 
-// Whether `path` is somewhere in `folder`, and not the folder itself.
+/// Whether `path` is somewhere in `folder`, and not the folder itself.
 pub fn isIn(path: []const u8, folder: []const u8) bool {
     if (folder.len == 0) return true;
     return path.len > folder.len and path[folder.len] == '/' and std.mem.startsWith(u8, path, folder);

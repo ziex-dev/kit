@@ -1,3 +1,6 @@
+const zx = @import("zx");
+const kit = @import("kit");
+
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
@@ -9,7 +12,7 @@ pub fn Page(page: zx.Page) zx.Component {
 
 pub const ArticleEditor = kit.editor.With(.{ .upload = keep });
 
-// A real page would send the picture to its server.
+/// A real page would send the picture to its server.
 fn keep(image: kit.editor.Image) ?[]const u8 {
     if (comptime zx.platform.role != .client) return null;
     const js = zx.client.js;
@@ -39,6 +42,3 @@ const article =
     \\- [x] Fix the total
     \\- [ ] Write about it
 ;
-
-const zx = @import("zx");
-const kit = @import("kit");

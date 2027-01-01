@@ -1,3 +1,10 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const themes = @import("themes.zig");
+
+const web = zx.client.web;
+
 pub const Section = enum { home, docs, components, demo };
 
 pub fn Header(allocator: zx.Allocator, props: struct { section: Section }) zx.Component {
@@ -78,9 +85,4 @@ pub fn current(active: bool) ?[]const u8 {
 
 pub const repository = "https://github.com/ziex-dev/kit";
 
-const std = @import("std");
-const zx = @import("zx");
-const web = zx.client.web;
-const kit = @import("kit");
-const themes = @import("themes.zig");
 const css = zx.style.css(@import("style.zig"));

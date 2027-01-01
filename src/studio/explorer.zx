@@ -1,21 +1,31 @@
-// Storage explorer: every store an app has, on the server and in the browser, in one layout.
-// Databases open in the SQL studio; everything else is a list of entries and a value.
-const Remote = @import("Remote.zig");
+//! Storage explorer: every store an app has, on the server and in the browser, in one layout.
+//! Databases open in the SQL studio; everything else is a list of entries and a value.
+
+const std = @import("std");
+const zx = @import("zx");
+const assist = @import("assist.zig");
 const dom = @import("dom.zig");
-const views = @import("views.zx");
+const editing = @import("../code_editor.zx");
 const editor = @import("editor.zx");
+const fmt = @import("../fmt.zig");
 const Db = @import("Db.zig");
+const Remote = @import("Remote.zig");
 
 const storage = zx.util.devtool.storage;
 const Entry = storage.Entry;
 const Side = storage.Side;
 const Source = storage.Source;
 const gpa = zx.allocator;
+const web = zx.client.web;
+const highlighting = editing.core.highlight;
+const Language = editing.Language;
+const View = editing.View;
+const Buffer = editing.Buffer;
 
-// Conn contract:
-// - `send(Side, id, json) void`: answers through `Explorer(Conn).client.receive`
-// - `unavailable(Side) ?[]const u8`: why a side can't be reached, or null
-// - `highlighter: View.Highlighter`, optional: one in a worker, instead of on the page
+/// Conn contract:
+/// - `send(Side, id, json) void`: answers through `Explorer(Conn).client.receive`
+/// - `unavailable(Side) ?[]const u8`: why a side can't be reached, or null
+/// - `highlighter: View.Highlighter`, optional: one in a worker, instead of on the page
 pub fn Explorer(comptime Conn: type) type {
     return struct {
         const Self = @This();
@@ -37,14 +47,12 @@ pub fn Explorer(comptime Conn: type) type {
         });
         const Studio = db.Studio;
 
-        // --- Queries from other pages --- //
-
         const query_key = "ziex:open-query";
         const Query = struct { sql: []const u8, micros: u64 };
 
         var query: ?Query = null;
 
-        // Opens `sql` in the studio the next time the explorer shows, which may be another page.
+        /// Opens `sql` in the studio the next time the explorer shows, which may be another page.
         pub fn handOff(sql: []const u8, micros: u64) void {
             if (comptime !zx.platform.isClient()) return;
             const json = std.json.Stringify.valueAlloc(gpa, Query{ .sql = sql, .micros = micros }, .{}) catch return;
@@ -76,10 +84,8 @@ pub fn Explorer(comptime Conn: type) type {
         fn takeQuery() ?editor.Handoff {
             const q = query orelse return null;
             query = null;
-            return .{ .sql = q.sql, .note = gpa.print("Took {s} in the request.", .{views.elapsed(gpa, q.micros)}) catch "" };
+            return .{ .sql = q.sql, .note = gpa.print("Took {s} in the request.", .{fmt.micros(gpa, q.micros)}) catch "" };
         }
-
-        // --- State --- //
 
         const Mode = enum { view, create };
 
@@ -89,7 +95,6 @@ pub fn Explorer(comptime Conn: type) type {
         var source_id: []const u8 = "";
 
         var dir: []const u8 = "";
-        // One reply per loaded page.
         var pages: std.ArrayList(*Remote.Reply) = .empty;
         var listing = false;
         var filter: []const u8 = "";
@@ -97,15 +102,14 @@ pub fn Explorer(comptime Conn: type) type {
         var selected: []const u8 = "";
         var value: ?*Remote.Reply = null;
         var draft: ?[]const u8 = null;
-        // Shows `value` when it's a file.
         var view: ?*View = null;
         var buffer: ?*Buffer = null;
         var new_name: []const u8 = "";
         var mode: Mode = .view;
         var confirming = false;
         var message: []const u8 = "";
-        // The requests whose replies still matter, 0 for none: a slow one can answer after the user
-        // has moved on.
+        /// The requests whose replies still matter, 0 for none: a slow one can answer after the user
+        /// has moved on.
         var list_id: u32 = 0;
         var value_id: u32 = 0;
         var change_id: u32 = 0;
@@ -119,9 +123,7 @@ pub fn Explorer(comptime Conn: type) type {
             return null;
         }
 
-        // --- Loading --- //
-
-        // Refetches everything, e.g. for another app or after a rebuild.
+        /// Refetches everything, e.g. for another app or after a rebuild.
         pub fn reload() void {
             if (!started) return;
             for (std.enums.values(Side)) |side| loadSources(side);
@@ -272,7 +274,7 @@ pub fn Explorer(comptime Conn: type) type {
             slot.* = next;
         }
 
-        // Both editors are uncontrolled, so a new value goes in by hand once they're on the page.
+        /// Both editors are uncontrolled, so a new value goes in by hand once they're on the page.
         fn fillEditor() void {
             if (comptime !zx.platform.isClient()) return;
             const shown = if (value) |v| v.response.value orelse return else null;
@@ -292,8 +294,6 @@ pub fn Explorer(comptime Conn: type) type {
             const s = current() orelse return false;
             return s.writable and !v.readonly and !v.truncated and v.encoding == .text;
         }
-
-        // --- Files --- //
 
         fn openFile(host: web.HtmlElement, text: []const u8, read_only: bool) !void {
             closeFile();
@@ -336,8 +336,6 @@ pub fn Explorer(comptime Conn: type) type {
         fn forget(ctx: ?*anyopaque, id: u32) void {
             if (colors.close) |close| close(ctx, id);
         }
-
-        // --- Events --- //
 
         fn onSource(e: zx.client.Event) void {
             // `<side>/<id>`
@@ -428,7 +426,7 @@ pub fn Explorer(comptime Conn: type) type {
             client.request(source_side, .{ .op = .write, .source = source_id, .path = path, .value = text }, onWritten, &change_id);
         }
 
-        // The first click asks, the second deletes; `confirm()` doesn't work in every devtools panel.
+        /// The first click asks, the second deletes; `confirm()` doesn't work in every devtools panel.
         fn onDelete(_: zx.client.Event) void {
             if (change_id != 0) return;
             defer zx.client.rerender();
@@ -443,8 +441,6 @@ pub fn Explorer(comptime Conn: type) type {
             if (confirming) confirming = false else deselect();
             zx.client.rerender();
         }
-
-        // --- View --- //
 
         pub fn Panel(allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
             const loaded = hooks.state(bool, false);
@@ -594,9 +590,7 @@ pub fn Explorer(comptime Conn: type) type {
             );
             if (selected.len == 0) return (<div @{allocator} class="studio-results studio-results-empty"></div>);
             const reply = value orelse return (<div @{allocator} class="storage-empty"><p>Loading…</p></div>);
-            const v = reply.response.value orelse return (
-                <div @{allocator} class="storage-empty"><p class="studio-error">{reply.response.err orelse "Nothing to show"}</p></div>
-            );
+            const v = reply.response.value orelse return (<div @{allocator} class="storage-empty"><p class="studio-error">{reply.response.err orelse "Nothing to show"}</p></div>);
             const shown = editable(v);
             const can_edit = canEdit(v);
             const deletable = s.deletable;
@@ -634,8 +628,8 @@ pub fn Explorer(comptime Conn: type) type {
     };
 }
 
-// `zx.kv.putAs` values start with a line holding their type's hash; it stays out of the editor
-// and goes back in front on save.
+/// `zx.kv.putAs` values start with a line holding their type's hash; it stays out of the editor
+/// and goes back in front on save.
 fn editable(v: storage.Value) struct { prefix: []const u8, text: []const u8 } {
     if (v.encoding != .text) return .{ .prefix = "", .text = "" };
     const typed = zx.Kv.Meta.split(zx.Kv.Meta.Typed, v.data) orelse return .{ .prefix = "", .text = v.data };
@@ -661,7 +655,7 @@ fn hexDump(gpa_: zx.Allocator, base64: []const u8) []const u8 {
     return Db.format.hexDump(gpa_, data);
 }
 
-// Stores there can be several of get a heading.
+/// Stores there can be several of get a heading.
 fn kindTitle(kind: storage.Kind) ?[]const u8 {
     return switch (kind) {
         .kv => "KV",
@@ -683,14 +677,3 @@ fn kindIcon(kind: storage.Kind) []const u8 {
         .cookies => "◌",
     };
 }
-
-const web = zx.client.web;
-const fmt = @import("../fmt.zig");
-const assist = @import("assist.zig");
-const editing = @import("../code_editor.zx");
-const highlighting = editing.core.highlight;
-const Language = editing.Language;
-const View = editing.View;
-const Buffer = editing.Buffer;
-const zx = @import("zx");
-const std = @import("std");

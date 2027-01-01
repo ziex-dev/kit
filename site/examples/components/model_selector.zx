@@ -4,7 +4,7 @@ pub fn Example(page: zx.Page) !zx.Component {
 
 const Effort = enum { low, medium, high };
 
-const models: []const kit.ai.Model = &.{
+const models: []const kit.ModelSelector.Model = &.{
     .{ .value = "swift", .label = "Swift", .provider = "Acme" },
     .{ .value = "deep", .label = "Deep", .provider = "Acme" },
     .{ .value = "local", .label = "Local", .provider = "This computer" },
@@ -14,8 +14,8 @@ pub const meta = .{
     .summary = "Which model answers, and how hard it thinks.",
     .group = .agents,
     .parts = .{
-        .{ "ModelSelector", kit.ModelSelector, .{ .props = .{ .models = &.{ kit.ai.Model{ .value = "swift", .label = "Swift" }, kit.ai.Model{ .value = "deep", .label = "Deep" } }, .value = "swift", .efforts = &.{ kit.Option{ .value = "low", .label = "Low" }, kit.Option{ .value = "high", .label = "High" } } } } },
-        .{ "ai.Model", kit.ai.Model },
+        .{ "ModelSelector", kit.ModelSelector, .{ .props = .{ .models = &.{ kit.ModelSelector.Model{ .value = "swift", .label = "Swift" }, kit.ModelSelector.Model{ .value = "deep", .label = "Deep" } }, .value = "swift", .efforts = &.{ kit.Option{ .value = "low", .label = "Low" }, kit.Option{ .value = "high", .label = "High" } } } } },
+        .{ "ModelSelector.Model", kit.ModelSelector.Model },
     },
 };
 

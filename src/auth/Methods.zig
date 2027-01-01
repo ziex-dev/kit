@@ -1,4 +1,3 @@
-/// The ways a sign-in page offers to sign in.
 const Methods = @This();
 
 const std = @import("std");
@@ -11,7 +10,7 @@ pub const Provider = struct { id: []const u8, name: []const u8, href: []const u8
 pub const Passkey = struct { options: []const u8, verify: []const u8, failed: []const u8 };
 
 pub const Options = struct {
-    // Shows the passkey button. Only the app knows whether anyone has a passkey.
+    /// Shows the passkey button. Only the app knows whether anyone has a passkey.
     passkey: bool = false,
 };
 

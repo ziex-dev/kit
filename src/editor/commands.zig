@@ -1,4 +1,7 @@
-// What the toolbar, the "/" menu and the keyboard can do, by name.
+const std = @import("std");
+const Mark = @import("model.zig").Mark;
+const Style = @import("edit.zig").Style;
+
 pub const Command = enum {
     undo,
     redo,
@@ -76,7 +79,6 @@ pub const Command = enum {
         };
     }
 
-    // What to type for it.
     pub fn typed(command: Command) []const u8 {
         return switch (command) {
             .h1 => "#",
@@ -115,7 +117,7 @@ pub const Command = enum {
     }
 };
 
-// A key held with ⌘ or Ctrl, by its place on the keyboard and by its letter.
+/// A key held with ⌘ or Ctrl, by its place on the keyboard and by its letter.
 pub fn commandOf(code: []const u8, key: []const u8, shift: bool, alt: bool) ?Command {
     if (alt) {
         if (shift) return null;
@@ -140,7 +142,7 @@ pub fn commandOf(code: []const u8, key: []const u8, shift: bool, alt: bool) ?Com
     };
 }
 
-// Which of them an editor has. What the text already has is kept and shown all the same.
+/// Which of them an editor has. What the text already has is kept and shown all the same.
 pub const Tools = struct {
     bold: bool = true,
     italic: bool = true,
@@ -198,7 +200,6 @@ pub const Tools = struct {
     }
 };
 
-// Groups of the toolbar. Headings are a select next to them.
 pub const bar: []const []const Command = &.{
     &.{ .bold, .italic, .strike, .code, .link },
     &.{ .bullet, .ordered, .task, .outdent, .indent },
@@ -213,7 +214,6 @@ const basic: []const Command = &.{ .paragraph, .h1, .h2, .h3, .bullet, .ordered,
 pub const Matches = struct {
     items: [suggested.len + basic.len]Command = undefined,
     len: usize = 0,
-    // How many of them are the suggested ones.
     suggested: usize = 0,
 
     pub fn slice(found: *const Matches) []const Command {
@@ -221,7 +221,7 @@ pub const Matches = struct {
     }
 };
 
-// The entries of the "/" menu for what is typed after it.
+/// The entries of the "/" menu for what is typed after it.
 pub fn find(query: []const u8, tools: Tools) Matches {
     var out: Matches = .{};
     for ([_][]const Command{ suggested, basic }, 0..) |group, g| {
@@ -256,10 +256,6 @@ fn fits(command: Command, query: []const u8) bool {
     }
     return false;
 }
-
-const std = @import("std");
-const Mark = @import("model.zig").Mark;
-const Style = @import("edit.zig").Style;
 
 test find {
     const all = find("", .{});

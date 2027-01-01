@@ -7,14 +7,14 @@ pub fn Example(page: zx.Page) zx.Component {
     );
 }
 
-const slices: []const kit.chart.Slice = &.{
+const slices: []const kit.PieChart.Slice = &.{
     .{ .label = "Chrome", .value = 275 },
     .{ .label = "Safari", .value = 200 },
     .{ .label = "Firefox", .value = 87 },
     .{ .label = "Edge", .value = 73 },
 };
 
-const spending: []const kit.chart.Slice = &.{
+const spending: []const kit.PieChart.Slice = &.{
     .{ .label = "Servers", .value = 1_920 },
     .{ .label = "Email", .value = 640 },
     .{ .label = "Storage", .value = 1_150 },

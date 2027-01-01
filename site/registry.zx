@@ -1,4 +1,4 @@
-// Apart from components.zx, so the playground can use it in the browser.
+/// Apart from components.zx, so the playground can use it in the browser.
 pub const Group = enum { display, forms, data, charts, chat, agents, overlays, pages, sign_in };
 
 pub const examples = .{

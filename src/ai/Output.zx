@@ -1,0 +1,14 @@
+const Output = @This();
+
+const zx = @import("zx");
+const CodeBlock = @import("../ui/CodeBlock.zx");
+const Language = @import("../syntax/languages.zig").Language;
+
+code: []const u8,
+title: []const u8 = "",
+language: ?Language = null,
+failed: bool = false,
+
+pub fn render(self: Output, allocator: zx.Allocator) zx.Component {
+    return (<CodeBlock @{allocator} title={self.title} code={self.code} language={self.language} size={.sm} wrap={true} max_height="240px" tone={if (self.failed) CodeBlock.Tone.failed else .default} />);
+}

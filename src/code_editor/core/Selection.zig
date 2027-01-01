@@ -4,10 +4,10 @@ const Selection = @This();
 const std = @import("std");
 
 pub const Range = struct {
-    // Where it was started and where the cursor is.
+    /// Where it was started and where the cursor is.
     anchor: u32,
     head: u32,
-    // The column up and down aim for, kept across shorter lines.
+    /// The column up and down aim for, kept across shorter lines.
     goal: ?u32 = null,
 
     pub fn at(pos: u32) Range {
@@ -31,9 +31,9 @@ pub const Range = struct {
     }
 };
 
-// Never empty.
+/// Never empty.
 ranges: std.ArrayList(Range) = .empty,
-// The one scrolled to, and that stays when the others are dropped.
+/// The one scrolled to, and that stays when the others are dropped.
 main: u32 = 0,
 
 pub fn init(gpa: std.mem.Allocator, ranges: []const Range, main: u32) !Selection {
@@ -56,7 +56,7 @@ pub fn eql(a: *const Selection, b: []const Range) bool {
     return true;
 }
 
-// `ranges` may be the current ones; they are sorted and merged where they overlap.
+/// `ranges` may be the current ones; they are sorted and merged where they overlap.
 pub fn set(self: *Selection, gpa: std.mem.Allocator, ranges: []const Range, main: u32) !void {
     std.debug.assert(ranges.len > 0);
     if (ranges.ptr != self.ranges.items.ptr) {

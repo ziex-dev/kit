@@ -1,0 +1,28 @@
+const Files = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const File = @import("types.zig").File;
+const Icon = @import("../ui/icon.zx").Icon;
+
+files: []const File,
+
+pub fn render(self: Files, allocator: zx.Allocator) ?zx.Component {
+    if (self.files.len == 0) return null;
+    return (
+        <ul @{allocator} class={css.class("prompt-files")}>
+            {for (self.files) |file| (
+                <li><FileView {file} /></li>
+            )}
+        </ul>
+    );
+}
+
+fn FileView(allocator: zx.Allocator, props: struct { file: File }) zx.Component {
+    const file = props.file;
+    if (file.isImage()) return (<img @{allocator} src={file.url} alt={file.name} loading="lazy" decoding="async" />);
+    if (file.isVideo()) return (<video @{allocator} src={file.url} aria-label={file.name} controls preload="metadata"></video>);
+    if (file.isAudio()) return (<audio @{allocator} src={file.url} aria-label={file.name} controls preload="none"></audio>);
+    if (file.isLink()) return (<a @{allocator} href={file.url} target="_blank" rel="noopener noreferrer"><span><Icon name={.file_text} />{file.name}</span></a>);
+    return (<span @{allocator}><Icon name={.file_text} />{file.name}</span>);
+}

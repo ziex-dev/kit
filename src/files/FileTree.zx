@@ -1,0 +1,125 @@
+/// Files as folders to open and close. Folders come first, and one that only holds another shares its line.
+const FileTree = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+const Leaf = @import("Leaf.zx");
+const Note = @import("Note.zx");
+const Picture = @import("Picture.zx");
+
+files: []const File,
+selected: []const u8 = "",
+label: []const u8 = "Files",
+open: Open = .all,
+/// In place of `open`: only these folders are open, and the page gets nothing of the others. For
+/// trees with thousands of files. `ontoggle` gets the path of the folder pressed as `value()`.
+opened: ?*const Folders = null,
+ontoggle: ?zx.EventHandler = null,
+/// The path picked is the event's `value()`. For files without `href`.
+onpick: ?zx.EventHandler = null,
+/// Links every file and folder without `href` to its path.
+address: ?Address = null,
+icon: ?*const fn (zx.Allocator, Node) zx.Component = null,
+
+pub const Address = @import("Address.zig");
+pub const File = @import("File.zig");
+pub const Folders = std.array_hash_map.String(void);
+pub const Node = File.Node;
+
+/// Which folders of a tree start open: those on the way to the selected path, all, or none.
+pub const Open = enum { selected, all, none };
+
+pub fn render(self: FileTree, allocator: zx.Allocator) !zx.Component {
+    const nodes = try File.below(allocator, try File.sorted(allocator, self.files), "");
+    return (<nav @{allocator} class={css.class("file-tree")} aria-label={self.label}><Nodes {nodes} tree={self} /></nav>);
+}
+
+fn Nodes(allocator: zx.Allocator, props: struct { nodes: []const Node, tree: FileTree }) !zx.Component {
+    return (<ul @{allocator}>{for (props.nodes) |node| (<li><Branch {node} tree={props.tree} /></li>)}</ul>);
+}
+
+fn Branch(allocator: zx.Allocator, props: struct { node: Node, tree: FileTree }) !zx.Component {
+    const tree = props.tree;
+    const node = props.node;
+    const file = node.file orelse {
+        var last = node;
+        var nodes = try File.below(allocator, node.files, node.path);
+        while (nodes.len == 1 and nodes[0].file == null) {
+            last = nodes[0];
+            nodes = try File.below(allocator, last.files, last.path);
+        }
+        const name = last.path[node.path.len - node.name.len ..];
+        if (tree.opened) |opened_folders| {
+            const is_open = opened_folders.contains(last.path);
+            return (
+                <fragment @{allocator}>
+                    <button type="button" class="is-folder" value={last.path} aria-expanded={if (is_open) "true" else "false"} aria-current={currentOf(last.path, tree)} onclick={tree.ontoggle}>
+                        <Icon name={.chevron_right} />
+                        <Picture node={last} icon={tree.icon} />
+                        <span>{name}</span>
+                        <Note text={last.note()} />
+                    </button>
+                    {if (is_open) (<Nodes {nodes} {tree} />)}
+                </fragment>
+            );
+        }
+        const is_open = switch (tree.open) {
+            .all => true,
+            .none => false,
+            .selected => std.mem.eql(u8, tree.selected, last.path) or File.isIn(tree.selected, node.path),
+        };
+        return (
+            <details @{allocator} open={is_open}>
+                <summary aria-current={currentOf(last.path, tree)}>
+                    <Icon name={.chevron_right} />
+                    <Picture node={last} icon={tree.icon} />
+                    {if (tree.address) |address| (<a href={try address.to(allocator, last.path)}>{name}</a>) else (<span>{name}</span>)}
+                    <Note text={last.note()} />
+                </summary>
+                <Nodes {nodes} {tree} />
+            </details>
+        );
+    };
+    const class = switch (file.change) {
+        inline else => |change| "is-" ++ @tagName(change),
+    };
+    const current = currentOf(file.path, tree);
+    const href = if (file.href.len > 0) file.href else if (tree.address) |address| try address.to(allocator, file.path) else "";
+    if (href.len > 0) return (<a @{allocator} {class} {href} aria-current={current}><Leaf {node} change={file.change} icon={tree.icon} has_note={true} /></a>);
+    if (tree.onpick) |onpick| return (<button @{allocator} type="button" {class} value={file.path} aria-current={current} onclick={onpick}><Leaf {node} change={file.change} icon={tree.icon} has_note={true} /></button>);
+    return (<span @{allocator} {class} aria-current={current}><Leaf {node} change={file.change} icon={tree.icon} has_note={true} /></span>);
+}
+
+fn currentOf(path: []const u8, tree: FileTree) ?[]const u8 {
+    return if (std.mem.eql(u8, path, tree.selected)) "true" else null;
+}
+
+test "FileTree > only the folders in `opened`" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var folders: Folders = .empty;
+    try folders.put(arena.allocator(), "src/ui", {});
+    const files: []const File = &.{ .{ .path = "app/page.zx" }, .{ .path = "src/ui/input.zx" }, .{ .path = "src/ui/old/button.zx" } };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<FileTree @allocator={arena.allocator()} {files} opened={&folders} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>input.zx</span>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>old</span>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "page.zx") == null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "button.zx") == null);
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "aria-expanded=\"true\""));
+}
+
+test FileTree {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const files: []const File = &.{ .{ .path = "src/ui/forms/input.zx" }, .{ .path = "src/ui/forms/Button.zx", .change = .added }, .{ .path = "app/", .note = "Pages" }, .{ .path = "app/page.zx", .note = "Home" } };
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<FileTree @allocator={arena.allocator()} {files} selected="app/page.zx" open={.selected} />).render(&out.writer, .{});
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>src/ui/forms</span>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>app</span><small class=\"" ++ css.class("file-note") ++ "\">Pages</small></summary>") != null);
+    try std.testing.expect(std.mem.find(u8, out.written(), "<span>page.zx</span><small class=\"" ++ css.class("file-note") ++ "\">Home</small>") != null);
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "<details open"));
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "aria-current"));
+}

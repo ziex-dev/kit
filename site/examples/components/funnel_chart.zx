@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.FunnelChart @allocator={page.arena} title="Sign-ups" {steps} />);
 }
 
-const steps: []const kit.chart.Slice = &.{
+const steps: []const kit.FunnelChart.Slice = &.{
     .{ .label = "Visited", .value = 12_400 },
     .{ .label = "Signed up", .value = 3_100 },
     .{ .label = "Created a project", .value = 1_860 },

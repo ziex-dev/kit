@@ -1,22 +1,21 @@
-// An in-memory filesystem and a WASI preview1 host, for running programs compiled to WASI in a worker.
-// The host functions are the worker's own exports, so a program's calls go from wasm to wasm.
+//! An in-memory filesystem and a WASI preview1 host, for running programs compiled to WASI in a worker.
+//! The host functions are the worker's own exports, so a program's calls go from wasm to wasm.
+
 const std = @import("std");
 const zx = @import("zx");
+
 const js = zx.client.js;
-
 const gpa = zx.allocator;
-
-// --- Filesystem ---
 
 pub const Node = struct {
     ino: u64,
-    // Owns `data`, `children` and the nodes created under this one.
+    /// Owns `data`, `children` and the nodes created under this one.
     alloc: std.mem.Allocator,
     mtime: u64 = 0,
     kind: Kind,
     data: std.ArrayList(u8) = .empty,
     children: std.array_hash_map.String(*Node) = .empty,
-    // Where `..` leads from a preopened dir, if out of it.
+    /// Where `..` leads from a preopened dir, if out of it.
     parent: ?*Node = null,
 
     pub const Kind = enum { file, dir };
@@ -45,7 +44,7 @@ pub const Node = struct {
         self.mtime = now();
     }
 
-    // Writes `data` at `path` (`a/b/c.zig`), creating directories on the way.
+    /// Writes `data` at `path` (`a/b/c.zig`), creating directories on the way.
     pub fn writePath(self: *Node, path: []const u8, data: []const u8) !void {
         var dir = self;
         var it = std.mem.tokenizeScalar(u8, path, '/');
@@ -81,7 +80,7 @@ fn nextIno() u64 {
     return ino_counter;
 }
 
-// Unpacks the files of a `.tar.gz` into `root`.
+/// Unpacks the files of a `.tar.gz` into `root`.
 pub fn untarGz(root: *Node, tgz: []const u8) !void {
     var in: std.Io.Reader = .fixed(tgz);
     const window = try gpa.alloc(u8, std.compress.flate.max_window_len);
@@ -90,7 +89,7 @@ pub fn untarGz(root: *Node, tgz: []const u8) !void {
     return untar(root, &gz.reader);
 }
 
-// Unpacks the files of a `.tar` into `root`. `Node` has no symlinks.
+/// Unpacks the files of a `.tar` into `root`. `Node` has no symlinks.
 pub fn untar(root: *Node, tar: *std.Io.Reader) !void {
     var name_buf: [4096]u8 = undefined;
     var link_buf: [4096]u8 = undefined;
@@ -109,8 +108,6 @@ pub fn untar(root: *Node, tar: *std.Io.Reader) !void {
         try root.writePath(entry.name, content.items);
     }
 }
-
-// --- Guest process ---
 
 const Errno = enum(u16) {
     success = 0,
@@ -131,16 +128,15 @@ const Errno = enum(u16) {
 const Filetype = enum(u8) { unknown = 0, character_device = 2, directory = 3, regular_file = 4 };
 
 const Fd = union(enum) {
-    // stdin: reads come from `Process.stdin`.
+    /// stdin: reads come from `Process.stdin`.
     stdin,
-    // stdout/stderr: appended to `Process.out[i]`.
+    /// stdout/stderr: appended to `Process.out[i]`.
     out: u1,
     node: struct { node: *Node, offset: u64 = 0, append: bool = false, preopen: ?[]const u8 = null },
 };
 
 pub const Preopen = struct { name: []const u8, dir: *Node };
 
-// One guest run: its argv, fds and output.
 pub const Process = struct {
     args: []const []const u8,
     env: []const []const u8 = &.{},
@@ -148,7 +144,7 @@ pub const Process = struct {
     stdin_pos: usize = 0,
     fds: std.ArrayList(?Fd) = .empty,
     out: [2]std.ArrayList(u8) = .{ .empty, .empty },
-    // stdout and stderr into the same buffer (keeps them interleaved).
+    /// stdout and stderr into the same buffer (keeps them interleaved).
     merge_output: bool = false,
     exit_code: ?u32 = null,
     memory: js.Value = .undefined,
@@ -178,19 +174,19 @@ pub const Process = struct {
     }
 };
 
-// The process whose guest is running; host functions act on it. A guest's host function may run another.
+/// The process whose guest is running; host functions act on it. A guest's host function may run another.
 var current: ?*Process = null;
 
 pub const RunError = error{ InvalidWasm, MissingImport, InstantiateFailed, NoStart } || js.Error || std.mem.Allocator.Error;
 
 pub const Extra = struct {
-    // Extra import modules, e.g. `__zx` for SSR wasm: `{ module, name, export }`.
+    /// Extra import modules, e.g. `__zx` for SSR wasm: `{ module, name, export }`.
     imports: []const Import = &.{},
     pub const Import = struct { module: []const u8, name: []const u8, @"export": []const u8 };
 };
 
-// Instantiates `module` (a `WebAssembly.Module`) against this host and runs `_start`.
-// Returns false when the guest trapped (other than `proc_exit`); `p.exit_code` has its code.
+/// Instantiates `module` (a `WebAssembly.Module`) against this host and runs `_start`.
+/// Returns false when the guest trapped (other than `proc_exit`); `p.exit_code` has its code.
 pub fn run(p: *Process, module: js.Value, extra: Extra) RunError!bool {
     const exports = try instantiate(p, module, extra);
     defer exports.deinit();
@@ -213,7 +209,7 @@ pub fn run(p: *Process, module: js.Value, extra: Extra) RunError!bool {
     }
 }
 
-// A guest kept alive between calls into its exports (e.g. a language server).
+/// A guest kept alive between calls into its exports (e.g. a language server).
 pub const Session = struct {
     process: Process,
     exports: js.Object,
@@ -229,7 +225,7 @@ pub const Session = struct {
         s.process.deinit();
     }
 
-    // Makes the host functions act on this guest until `leave`.
+    /// Makes the host functions act on this guest until `leave`.
     pub fn enter(s: *Session) void {
         current = &s.process;
         refreshView(&s.process);
@@ -239,7 +235,7 @@ pub const Session = struct {
         current = null;
     }
 
-    // Copies `bytes` into the guest at `ptr` (between `enter` and `leave`).
+    /// Copies `bytes` into the guest at `ptr` (between `enter` and `leave`).
     pub fn write(s: *Session, ptr: u32, bytes: []const u8) void {
         writeMem(&s.process, ptr, bytes);
     }
@@ -260,8 +256,8 @@ fn instantiate(p: *Process, module: js.Value, extra: Extra) RunError!js.Object {
     return exports;
 }
 
-// `new WebAssembly.Module(bytes)`, without the start section (it would run before
-// `run` has the guest's memory).
+/// `new WebAssembly.Module(bytes)`, without the start section (it would run before
+/// `run` has the guest's memory).
 pub fn compile(bytes: []const u8) !js.Value {
     const stripped = try stripStart(bytes);
     defer if (stripped.ptr != bytes.ptr) gpa.free(stripped);
@@ -305,9 +301,9 @@ fn stripStart(bytes: []const u8) ![]const u8 {
     return bytes;
 }
 
-// Exports the shadow stack pointer as `__stack_pointer`, for ziex's suspend gate.
-// Zig's own wasm linker can't export it, but makes it the first
-// global, as LLD does. Returns `bytes` when there's nothing to do; else a `gpa` copy.
+/// Exports the shadow stack pointer as `__stack_pointer`, for ziex's suspend gate.
+/// Zig's own wasm linker can't export it, but makes it the first
+/// global, as LLD does. Returns `bytes` when there's nothing to do; else a `gpa` copy.
 pub fn exportStackPointer(bytes: []const u8) ![]const u8 {
     if (bytes.len < 8 or !std.mem.eql(u8, bytes[0..4], "\x00asm")) return error.InvalidWasm;
     var exports: ?struct { start: usize, end: usize, body: []const u8 } = null;
@@ -447,8 +443,6 @@ fn buildImports(module: js.Value, extra: Extra) !js.Object {
     return imports;
 }
 
-// --- Guest memory ---
-
 fn refreshView(p: *Process) void {
     p.view.deinit();
     const memory: js.Object = .{ .value = p.memory };
@@ -516,8 +510,6 @@ fn readIovs(p: *Process, iovs: u32, n: u32) ![]Iovec {
     return out;
 }
 
-// --- Clock ---
-
 fn now() u64 {
     const date = js.global.get(js.Object, "Date") catch return 0;
     defer date.deinit();
@@ -525,7 +517,7 @@ fn now() u64 {
     return @intFromFloat(ms * std.time.ns_per_ms);
 }
 
-// When a clock subscription at `sub` is due, on the monotonic clock.
+/// When a clock subscription at `sub` is due, on the monotonic clock.
 fn clockDue(p: *Process, sub: u32) u64 {
     const ns = readInt(p, u64, sub + 24);
     const t = monotonic();
@@ -541,7 +533,7 @@ fn readByte(p: *Process, addr: u32) u8 {
     return b[0];
 }
 
-// The worker may block: `Atomics.wait` when the page is cross-origin isolated, else a spin.
+/// The worker may block: `Atomics.wait` when the page is cross-origin isolated, else a spin.
 fn sleepUntil(due: u64) void {
     while (true) {
         const t = monotonic();
@@ -580,8 +572,6 @@ fn monotonic() u64 {
 
 var prng: ?std.Random.DefaultPrng = null;
 
-// --- Path resolution ---
-
 fn dirNode(p: *Process, fd: u32) ?*Node {
     if (fd >= p.fds.items.len) return null;
     const f = p.fds.items[fd] orelse return null;
@@ -593,8 +583,8 @@ fn dirNode(p: *Process, fd: u32) ?*Node {
 
 const Resolved = struct { parent: *Node, name: []const u8, node: ?*Node };
 
-// Resolves `path` under `base`. `..` can't leave `base` (WASI capability rules), except to
-// its `parent`.
+/// Resolves `path` under `base`. `..` can't leave `base` (WASI capability rules), except to
+/// its `parent`.
 const ResolveError = error{ NoEnt, NotDir, NotCapable, Inval };
 
 fn errnoOf(e: ResolveError) Errno {
@@ -644,8 +634,6 @@ fn readPath(p: *Process, ptr: u32, len: u32) ![]u8 {
     return readAlloc(p, ptr, len);
 }
 
-// --- Stat ---
-
 fn writeFilestat(p: *Process, ptr: u32, node: ?*Node, filetype: Filetype) void {
     var b: [64]u8 = @splat(0);
     if (node) |n| {
@@ -663,8 +651,6 @@ fn writeFilestat(p: *Process, ptr: u32, node: ?*Node, filetype: Filetype) void {
 fn nodeType(n: *Node) Filetype {
     return if (n.kind == .dir) .directory else .regular_file;
 }
-
-// --- Host functions ---
 
 const all_rights: u64 = std.math.maxInt(u64);
 
@@ -1159,7 +1145,7 @@ fn remove(fd: u32, path: u32, len: u32, kind: Node.Kind) u32 {
     return 0;
 }
 
-// Copies guest memory of the running process (for host imports outside this file).
+/// Copies guest memory of the running process (for host imports outside this file).
 pub fn readGuest(a: std.mem.Allocator, ptr: u32, len: u32) ![]u8 {
     const p = current orelse return error.NoProcess;
     const buf = try a.alloc(u8, len);
@@ -1167,7 +1153,6 @@ pub fn readGuest(a: std.mem.Allocator, ptr: u32, len: u32) ![]u8 {
     return buf;
 }
 
-// Copies `bytes` to `ptr` in the running process.
 pub fn writeGuest(ptr: u32, bytes: []const u8) void {
     if (current) |p| writeMem(p, ptr, bytes);
 }

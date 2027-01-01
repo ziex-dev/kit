@@ -1,3 +1,7 @@
+const zx = @import("zx");
+const kit = @import("kit");
+const themes = @import("../themes.zig");
+
 pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
     return (
         <html @allocator={page.arena} lang="en">
@@ -19,7 +23,3 @@ pub fn Layout(page: zx.Layout, children: zx.Component) zx.Component {
 pub const Syntax = kit.Syntax;
 
 pub const options: zx.Layout.Options = .{ .rendering = .prerendered };
-
-const zx = @import("zx");
-const kit = @import("kit");
-const themes = @import("../themes.zig");

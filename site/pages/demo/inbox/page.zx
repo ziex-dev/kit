@@ -1,3 +1,10 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
+const hour = std.time.s_per_hour;
+const day = std.time.s_per_day;
+
 pub fn Page(page: zx.Page) !zx.Component {
     const arena = page.arena;
     const query = page.request.query;
@@ -11,7 +18,7 @@ pub fn Page(page: zx.Page) !zx.Component {
     }
 
     const now = std.Io.Timestamp.now(page.io, .real).toSeconds();
-    var items: std.ArrayList(kit.inbox.Conversation) = .empty;
+    var items: std.ArrayList(kit.Inbox.Conversation) = .empty;
     var open: ?*const Conversation = null;
     var unread: i64 = 0;
     for (conversations) |*one| {
@@ -32,12 +39,12 @@ pub fn Page(page: zx.Page) !zx.Component {
             .tags = one.tags,
         });
     }
-    const folders = try arena.dupe(kit.tabs.Tab, &.{
+    const folders = try arena.dupe(kit.Tabs.Tab, &.{
         .{ .label = "All", .href = path, .active = !unread_only, .count = conversations.len },
         .{ .label = "Unread", .href = path ++ "?folder=unread", .active = unread_only, .count = unread },
     });
-    const kept: []const kit.inbox.Search.Kept = if (unread_only) &.{.{ .name = "folder", .value = "unread" }} else &.{};
-    const look: kit.inbox.Search = .{ .action = path, .value = search, .keep = kept };
+    const kept: []const kit.Inbox.Search.Kept = if (unread_only) &.{.{ .name = "folder", .value = "unread" }} else &.{};
+    const look: kit.Inbox.Search = .{ .action = path, .value = search, .keep = kept };
     return (
         <fragment @allocator={arena}>
             <kit.Inbox items={items.items} {folders} is_open={open != null} search={look} height="calc(100dvh - 130px)">
@@ -50,7 +57,7 @@ pub fn Page(page: zx.Page) !zx.Component {
 
 fn Open(allocator: zx.Allocator, props: struct { conversation: *const Conversation, now: i64, back: []const u8, reply: []const u8 }) !zx.Component {
     const one = props.conversation;
-    const messages = try allocator.alloc(kit.inbox.Message, one.messages.len);
+    const messages = try allocator.alloc(kit.Thread.Message, one.messages.len);
     for (messages, one.messages) |*message, said| message.* = .{
         .from = if (said.mine) "Sam" else one.name,
         .mine = said.mine,
@@ -66,7 +73,7 @@ fn Open(allocator: zx.Allocator, props: struct { conversation: *const Conversati
     );
 }
 
-// An island of its own, since one with handlers among its props gets none of them.
+/// An island of its own, since one with handlers among its props gets none of them.
 pub fn Reply(allocator: zx.Allocator, props: struct { url: []const u8, placeholder: []const u8 }) zx.Component {
     return (<kit.PromptBox @{allocator} url={props.url} placeholder={props.placeholder} />);
 }
@@ -82,11 +89,8 @@ const Conversation = struct {
     messages: []const Said,
 };
 
-// `ago` in seconds.
+/// `ago` in seconds.
 const Said = struct { text: []const u8, ago: i64, mine: bool = false, note: bool = false };
-
-const hour = std.time.s_per_hour;
-const day = std.time.s_per_day;
 
 const conversations: []const Conversation = &.{
     .{ .id = "ada", .name = "Ada Lovelace", .subject = "Order 1042", .messages = &.{
@@ -110,7 +114,3 @@ const conversations: []const Conversation = &.{
 };
 
 pub const options: zx.Page.Options = .{ .methods = &.{ .GET, .POST } };
-
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");

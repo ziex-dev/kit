@@ -1,3 +1,5 @@
+const std = @import("std");
+
 /// What a piece of code is. `Painter.kinds` and `core.tokens.Kind` in the kit have the same list.
 pub const Kind = enum(u8) {
     plain,
@@ -14,7 +16,7 @@ pub const Kind = enum(u8) {
     punctuation,
     inserted,
     deleted,
-    // Only editors tell these from the ones above.
+    /// Only editors tell these from the ones above.
     boolean,
     bracket,
     builtin,
@@ -32,7 +34,7 @@ pub const Kind = enum(u8) {
     strong,
     emphasis,
 
-    // Null for a capture that colors nothing. `keyword.import` is a `keyword` unless it's listed itself.
+    /// Null for a capture that colors nothing. `keyword.import` is a `keyword` unless it's listed itself.
     pub fn of(capture: []const u8) ?Kind {
         var name = capture;
         while (true) {
@@ -124,5 +126,3 @@ pub const Kind = enum(u8) {
         .{ "none", .plain },
     };
 };
-
-const std = @import("std");

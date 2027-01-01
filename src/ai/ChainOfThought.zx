@@ -1,0 +1,16 @@
+/// The steps behind an answer, folded into one line. Its children are `Trace`s, `Tool`s and the like.
+const ChainOfThought = @This();
+
+const zx = @import("zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const State = @import("state.zig").State;
+const Trace = @import("Trace.zx");
+
+title: []const u8,
+state: State = .done,
+note: []const u8 = "",
+open: ?bool = null,
+
+pub fn render(self: ChainOfThought, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<Trace @{allocator} title={self.title} icon={(<Icon @{allocator} name={.route} />)} state={self.state} note={self.note} open={self.open orelse (self.state == .running)}>{children}</Trace>);
+}

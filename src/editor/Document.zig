@@ -2,19 +2,29 @@
 /// when it was loaded is saved in its own words, so only what you change is rewritten.
 const Document = @This();
 
+const std = @import("std");
+const blocks = @import("blocks.zig");
+const html = @import("html.zig");
+const model = @import("model.zig");
+const view = @import("view.zig");
+
+const max_depth = blocks.max_depth;
+const Allocator = std.mem.Allocator;
+const Block = model.Block;
+const Item = model.Item;
+const Kind = model.Kind;
+
 arena: std.heap.ArenaAllocator,
 sources: std.ArrayList(Source) = .empty,
-// Before the first block and after the last.
 lead: []const u8 = "",
 tail: []const u8 = "\n",
 first: u32 = 0,
 
 const Source = struct {
     text: []const u8,
-    // Up to the next block.
     gap: []const u8,
     tag: model.Tag,
-    // How the editor would write it.
+    /// How the editor would write it.
     tidy: []const u8,
     number: u32,
 };
@@ -27,7 +37,7 @@ pub fn deinit(document: *Document) void {
     document.arena.deinit();
 }
 
-// The blocks of `text`, in `arena`. What was loaded before stays known, for undo.
+/// The blocks of `text`, in `arena`. What was loaded before stays known, for undo.
 pub fn load(document: *Document, arena: Allocator, text: []const u8) !std.ArrayList(Block) {
     const kept = document.arena.allocator();
     const own = try kept.dupe(u8, text);
@@ -58,7 +68,6 @@ pub fn load(document: *Document, arena: Allocator, text: []const u8) !std.ArrayL
             .number = numbers.next(block.kind),
         });
     }
-    // The way through the page and back.
     const root = try view.write(arena, parsed.blocks, .{});
     const back = try view.read(arena, root, .own);
     for (back.items) |*block| if (block.source) |i| {
@@ -83,7 +92,6 @@ fn tidyOf(arena: Allocator, block: *const Block) ![]const u8 {
     return out.items;
 }
 
-// The number of each item in its list.
 const Numbers = struct {
     items: [max_depth]Item = undefined,
     counts: [max_depth]u32 = undefined,
@@ -104,7 +112,7 @@ const Numbers = struct {
     }
 };
 
-// The Markdown for `list`, in `arena`.
+/// The Markdown for `list`, in `arena`.
 pub fn save(document: *const Document, arena: Allocator, list: []const Block) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var numbers: Numbers = .{};
@@ -198,7 +206,7 @@ fn gapBetween(document: *const Document, a: *const Block, b: *const Block, item_
     return item_gap.*;
 }
 
-// Markdown has no empty paragraphs, and a picture on its way has no address yet.
+/// Markdown has no empty paragraphs, and a picture on its way has no address yet.
 fn isNothing(block: *const Block) bool {
     return switch (block.kind) {
         .paragraph, .raw => for (block.spans.items) |span| {
@@ -209,7 +217,6 @@ fn isNothing(block: *const Block) bool {
     };
 }
 
-// Words of prose, without code and pictures.
 pub fn wordCount(list: []const Block) usize {
     var n: usize = 0;
     for (list) |block| {
@@ -231,16 +238,6 @@ pub fn wordCount(list: []const Block) usize {
     return n;
 }
 
-const std = @import("std");
-const blocks = @import("blocks.zig");
-const model = @import("model.zig");
-const view = @import("view.zig");
-const max_depth = blocks.max_depth;
-const Allocator = std.mem.Allocator;
-const Block = model.Block;
-const Item = model.Item;
-const Kind = model.Kind;
-
 fn expectRoundTrip(text: []const u8) !void {
     const gpa = std.testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -249,14 +246,11 @@ fn expectRoundTrip(text: []const u8) !void {
     var document: Document = .init(gpa);
     defer document.deinit();
     const loaded = try document.load(a, text);
-    // Through HTML text, as in the browser.
     var out: std.Io.Writer.Allocating = .init(a);
     try html.writeAll(&out.writer, (try view.write(a, loaded.items, .{})).children.items);
     const back = try view.read(a, try html.parse(a, out.written()), .own);
     try std.testing.expectEqualStrings(text, try document.save(a, back.items));
 }
-
-const html = @import("html.zig");
 
 test "what isn't touched comes back byte for byte" {
     for ([_][]const u8{

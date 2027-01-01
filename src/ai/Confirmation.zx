@@ -1,0 +1,32 @@
+/// Asks before a tool runs. The form posts `answer`, "approve" or "deny", along with `id`.
+const Confirmation = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("../ui/Button.zx");
+
+title: []const u8,
+description: []const u8 = "",
+url: []const u8 = "",
+id: []const u8 = "",
+approve: []const u8 = "Approve",
+deny: []const u8 = "Deny",
+danger: bool = false,
+/// Inside an island, in place of the form.
+onapprove: ?zx.EventHandler = null,
+ondeny: ?zx.EventHandler = null,
+
+pub fn render(self: Confirmation, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <form @{allocator} class={css.class("confirmation")} method="post" action={self.url} aria-label={self.title}>
+            <input type="hidden" name="id" value={self.id} />
+            <strong>{self.title}</strong>
+            {if (self.description.len > 0) (<p class={css.class("muted")}>{self.description}</p>)}
+            {children}
+            <footer>
+                <Button size={.sm} name="answer" value="deny" type={if (self.ondeny == null) .submit else @as(Button.Type, .button)} onclick={self.ondeny}>{self.deny}</Button>
+                <Button size={.sm} name="answer" value="approve" variant={.primary} danger={self.danger} type={if (self.onapprove == null) .submit else @as(Button.Type, .button)} onclick={self.onapprove}>{self.approve}</Button>
+            </footer>
+        </form>
+    );
+}

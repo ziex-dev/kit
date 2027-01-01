@@ -1,0 +1,27 @@
+/// A segment layout stays in place when the page changes, so the menu has to close itself.
+const NavToggle = @This();
+
+const zx = @import("zx");
+
+id: []const u8,
+class: []const u8,
+label: []const u8,
+
+pub fn render(self: NavToggle, allocator: zx.Allocator) zx.Component {
+    return (<input @{allocator} type="checkbox" id={self.id} class={self.class} aria-label={self.label} onchange={onNavToggle} />);
+}
+
+fn onNavToggle(e: *zx.client.Event) void {
+    const input = e.currentTarget() orelse return;
+    if (!(input.get(bool, "checked") catch false)) return input.deinit();
+    const navigation = zx.client.js.global.get(zx.client.js.Object, "navigation") catch return input.deinit();
+    defer navigation.deinit();
+    const close: zx.client.js.Callback = .init(@ptrFromInt(@backingInt(input.value)), onNavigated, .{ .once = true });
+    navigation.call(void, "addEventListener", .{ "navigatesuccess", close, .{ .once = true } }) catch {};
+}
+
+fn onNavigated(handle: ?*anyopaque, _: []const zx.client.js.Value) void {
+    const input: zx.client.js.Object = .{ .value = @fromBackingInt(@as(u32, @intCast(@intFromPtr(handle)))) };
+    defer input.deinit();
+    input.set("checked", false) catch {};
+}

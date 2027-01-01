@@ -7,7 +7,7 @@ pub const Status = enum {
     failed,
     draft,
 
-    pub fn badge(status: Status) kit.badge.Variant {
+    pub fn badge(status: Status) kit.Badge.Variant {
         return switch (status) {
             .live => .ok,
             .building => .warn,

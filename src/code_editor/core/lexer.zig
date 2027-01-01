@@ -1,10 +1,11 @@
-// Basic colors without a grammar: comments, strings, numbers, keywords and keys, one line or
-// block at a time. Fast enough for the page's own thread.
+//! Basic colors without a grammar: comments, strings, numbers, keywords and keys, one line or
+//! block at a time. Fast enough for the page's own thread.
+
 const std = @import("std");
-const Language = @import("Language.zig");
 const highlighting = @import("highlight.zig");
-const Token = @import("tokens.zig").Token;
 const Kind = @import("tokens.zig").Kind;
+const Language = @import("Language.zig");
+const Token = @import("tokens.zig").Token;
 
 pub fn highlight(arena: std.mem.Allocator, request: highlighting.Request) !highlighting.Response {
     const language = Language.byId(request.language) orelse return .{};
@@ -33,7 +34,6 @@ const Lexer = struct {
     at: usize = 0,
     out: std.ArrayList(Token) = .empty,
 
-    // Colors up to `end` and goes on from there.
     fn take(self: *Lexer, end: usize, kind: Kind) !void {
         if (end > self.at and kind != .none) try self.out.append(self.gpa, .{ .from = @intCast(self.at), .to = @intCast(end), .kind = kind });
         self.at = end;
@@ -76,7 +76,7 @@ const Lexer = struct {
         return starts;
     }
 
-    // Where the string that starts here ends, or null for a quote that is just a character.
+    /// Where the string that starts here ends, or null for a quote that is just a character.
     fn stringEnd(self: *const Lexer) ?usize {
         const q = self.text[self.at];
         if (std.mem.findScalar(u8, self.language.quotes, q) == null) return null;
@@ -99,11 +99,9 @@ const Lexer = struct {
             const c = self.text[self.at];
             if (self.stringEnd()) |end| {
                 const after = std.mem.trimStart(u8, self.text[end..], " ");
-                // The keys of JSON and objects.
                 const key = std.mem.startsWith(u8, after, ":") and !std.mem.startsWith(u8, after, "::");
                 try self.take(end, if (key) .property else .string);
             } else if (std.mem.startsWith(u8, self.rest(), "\\\\")) {
-                // Zig's multiline strings.
                 try self.take(self.lineEnd(), .string);
             } else if (std.ascii.isDigit(c)) {
                 try self.take(self.wordEnd("."), .number);
@@ -147,7 +145,7 @@ const Lexer = struct {
         }
     }
 
-    // `key:` and `key =`, first on a line or after a list's dash.
+    /// `key:` and `key =`, first on a line or after a list's dash.
     fn keyEnd(self: *const Lexer) ?usize {
         const from = if (std.mem.findScalarLast(u8, self.text[0..self.at], '\n')) |i| i + 1 else 0;
         if (std.mem.trim(u8, self.text[from..self.at], " \t-").len != 0) return null;
@@ -191,7 +189,7 @@ const Lexer = struct {
     }
 };
 
-// The length of what `mark` is put around, when `line` starts with it.
+/// The length of what `mark` is put around, when `line` starts with it.
 fn closed(line: []const u8, mark: []const u8) ?usize {
     if (!std.mem.startsWith(u8, line, mark)) return null;
     const end = std.mem.findPos(u8, line, mark.len, mark) orelse return null;

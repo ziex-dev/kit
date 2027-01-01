@@ -1,12 +1,14 @@
-// What the studio's editor knows: names to complete and describe, and colors without a grammar.
+//! What the studio's editor knows: names to complete and describe, and colors without a grammar.
+
 const std = @import("std");
 const zx = @import("zx");
-const Db = @import("Db.zig");
-const lexer = @import("lexer.zig");
 const core = @import("../code_editor/core.zig");
 const features = @import("../code_editor/features.zig");
+const lexer = @import("lexer.zig");
 const Buffer = @import("../code_editor/Buffer.zig");
+const Db = @import("Db.zig");
 const View = @import("../code_editor/View.zig");
+
 const gpa = zx.allocator;
 
 pub const highlighter: View.Highlighter = .{ .highlight = highlight };
@@ -35,7 +37,7 @@ fn highlight(_: ?*anyopaque, arena: std.mem.Allocator, request: core.highlight.R
     return .{ .tokens = out.items };
 }
 
-// `Source` has `engine()` and `tables()`.
+/// `Source` has `engine()` and `tables()`.
 pub fn provider(comptime Source: type) features.Provider {
     const impl = struct {
         var none: u8 = 0;
@@ -69,7 +71,7 @@ pub fn provider(comptime Source: type) features.Provider {
     return .{ .ctx = &impl.none, .supports = impl.supports, .triggers = impl.triggers, .complete = impl.complete, .hover = impl.hover };
 }
 
-// Whether a word starts just after an identifier's quote.
+/// Whether a word starts just after an identifier's quote.
 fn quoted(text: []const u8, from: u32) bool {
     return from > 0 and (text[from - 1] == '"' or text[from - 1] == '`');
 }

@@ -1,0 +1,40 @@
+const SignUpForm = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Field = @import("../ui/Field.zx");
+const Reply = @import("../Reply.zig");
+const ReplyAlert = @import("../ui/ReplyAlert.zx");
+
+action: zx.ActionHandle,
+reply: Reply,
+next: []const u8 = "",
+email: []const u8 = "",
+email_label: []const u8 = "Email",
+placeholder: []const u8 = "you@example.com",
+min_length: u8 = 8,
+submit: []const u8 = "Create account",
+pending: []const u8 = "Creating your account…",
+sign_in_href: []const u8 = "",
+
+pub fn render(self: SignUpForm, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const busy = self.action.pending or self.reply.isLeaving();
+    return (
+        <form @{allocator} class={css.class("form")} action={self.action}>
+            <ReplyAlert reply={self.reply} />
+            <input type="hidden" name="next" value={self.next} />
+            <Field label="Name">
+                <input class={css.class("input")} name="name" autocomplete="name" autofocus required readonly={busy} />
+            </Field>
+            <Field label={self.email_label}>
+                <input class={css.class("input")} type="email" name="email" autocomplete="username" spellcheck="false" autocapitalize="off" required placeholder={self.placeholder} value={self.email} readonly={busy} />
+            </Field>
+            <Field label="Password" hint=`At least {self.min_length} characters.`>
+                <input class={css.class("input")} type="password" name="password" autocomplete="new-password" required minlength={self.min_length} readonly={busy} />
+            </Field>
+            {children}
+            <button class={css.class("btn btn-lg btn-primary")} type="submit" disabled={busy}>{if (busy) self.pending else self.submit}</button>
+            {if (self.sign_in_href.len > 0) (<a class={css.class("auth-link")} href={self.sign_in_href}>Already have an account? Sign in</a>)}
+        </form>
+    );
+}

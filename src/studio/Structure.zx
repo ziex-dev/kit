@@ -1,0 +1,74 @@
+const Structure = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const problemOf = @import("response.zig").problemOf;
+const Db = @import("Db.zig");
+
+const storage = zx.util.devtool.storage;
+
+table: Db.Table,
+engine: Db.Engine,
+data: ?storage.Response,
+message: []const u8,
+oncopy: zx.EventHandler,
+onclose: zx.EventHandler,
+
+pub fn render(self: Structure, allocator: zx.Allocator) zx.Component {
+    const t = self.table;
+    const rebuilt = self.engine == .postgres and !t.view;
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>{t.name}</strong>
+                <div class="studio-actions">
+                    <span role="status">{self.message}</span>
+                    <button type="button" class="studio-button" onclick={self.oncopy}>Copy Zig struct</button>
+                    <button type="button" class="studio-button" onclick={self.onclose}>Close</button>
+                </div>
+            </div>
+            <div class="studio-panel-body">
+                <table class="studio-structure">
+                    <thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th></tr></thead>
+                    <tbody>
+                        {for (t.columns) |c| (
+                            <tr>
+                                <td>{c.name}</td>
+                                <td><code>{c.type}</code></td>
+                                <td>{if (c.nullable and !c.pk) "yes" else "no"}</td>
+                                <td>{keyText(allocator, t, c)}</td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+                {if (rebuilt) (<h3>Table, rebuilt from its columns and keys</h3>)}
+                {if (rebuilt) (<pre class="studio-sql">{Db.createTable(allocator, self.engine, t) catch ""}</pre>)}
+                {if (problemOf(self.data)) |text| (<p class="studio-error">{text}</p>)}
+                {for (definitions(allocator, self.data)) |d| (
+                    <div>
+                        <h3>{d.name}</h3>
+                        <pre class="studio-sql">{d.sql}</pre>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+const Definition = struct { name: []const u8, sql: []const u8 };
+
+/// Rows end with a name and its SQL: `SHOW CREATE VIEW` puts more after them.
+fn definitions(allocator: std.mem.Allocator, data: ?storage.Response) []const Definition {
+    var out: std.ArrayList(Definition) = .empty;
+    if (problemOf(data) != null) return &.{};
+    for ((data orelse return &.{}).statements[0].rows) |row| {
+        if (row.len < 2 or row[0] != .text or row[1] != .text) continue;
+        out.append(allocator, .{ .name = row[0].text, .sql = row[1].text }) catch break;
+    }
+    return out.items;
+}
+
+fn keyText(allocator: std.mem.Allocator, table: Db.Table, column: Db.Column) []const u8 {
+    if (table.foreignKey(column.name)) |fk| return allocator.print("{s}→ {s}.{s}", .{ if (column.pk) "primary, " else "", fk.table, fk.target }) catch "";
+    return if (column.pk) "primary" else "";
+}

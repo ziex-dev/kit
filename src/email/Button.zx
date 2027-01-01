@@ -1,0 +1,19 @@
+const Button = @This();
+
+const zx = @import("zx");
+const Theme = @import("../Theme.zig");
+
+href: []const u8,
+label: []const u8,
+theme: Theme = .neutral,
+
+pub fn render(self: Button, allocator: zx.Allocator) zx.Component {
+    const colors = self.theme.light;
+    return (
+        <table @{allocator} role="presentation" cellpadding="0" cellspacing="0" style="margin-top:24px;">
+            <tr>
+                <td><a href={self.href} style=`display:inline-block;padding:12px 22px;border-radius:8px;background:{colors.primary};color:{colors.primary_foreground};font-size:14px;font-weight:600;text-decoration:none;`>{self.label}</a></td>
+            </tr>
+        </table>
+    );
+}

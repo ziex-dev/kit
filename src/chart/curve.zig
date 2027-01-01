@@ -1,11 +1,12 @@
 const std = @import("std");
+
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
 pub const Curve = enum { linear, smooth, step };
 pub const Point = struct { x: f64, y: f64 };
 
-// SVG path data. A point that isn't finite leaves a gap.
+/// SVG path data. A point that isn't finite leaves a gap.
 pub fn line(arena: Allocator, points: []const Point, curve: Curve) ![]const u8 {
     var out: Writer.Allocating = .init(arena);
     var rest = points;
@@ -16,7 +17,6 @@ pub fn line(arena: Allocator, points: []const Point, curve: Curve) ![]const u8 {
     return out.toOwnedSlice();
 }
 
-// The space between two edges with the same x values.
 pub fn area(arena: Allocator, upper: []const Point, lower: []const Point, curve: Curve) ![]const u8 {
     var out: Writer.Allocating = .init(arena);
     const w = &out.writer;
@@ -59,7 +59,7 @@ fn follow(w: *Writer, points: []const Point, curve: Curve) !void {
     };
 }
 
-// Monotone cubic (Fritsch-Carlson): the curve never goes past its points.
+/// Monotone cubic (Fritsch-Carlson): the curve never goes past its points.
 fn tangent(points: []const Point, i: usize) f64 {
     if (points.len < 3) return slope(points[0], points[points.len - 1]);
     if (i == 0) return edge(points[0], points[1], tangent(points, 1));

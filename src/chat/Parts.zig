@@ -11,7 +11,6 @@ pub const Part = union(enum) {
     text: []const u8,
     source: chat.Source,
     file: chat.File,
-    // The reason, for the console.
     failed: []const u8,
     done,
 
@@ -42,7 +41,7 @@ pub fn push(parts: *Parts, allocator: std.mem.Allocator, bytes: []const u8) !voi
     try parts.unread.appendSlice(allocator, bytes);
 }
 
-// The next part that has arrived whole, copied to `arena`. Kinds not known here are skipped.
+/// The next part that has arrived whole, copied to `arena`. Kinds not known here are skipped.
 pub fn next(parts: *Parts, arena: std.mem.Allocator) ?Part {
     while (std.mem.findScalarPos(u8, parts.unread.items, parts.start, '\n')) |end| {
         const line = parts.unread.items[parts.start..end];

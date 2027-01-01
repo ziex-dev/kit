@@ -123,7 +123,6 @@ test "schema has views and foreign keys" {
     const arena = arena_state.allocator();
     var f = try Fixture.open(arena);
     defer f.db.deinit();
-    // The remote and local paths read the same schema.
     var remote: [Db.schemaQueries(.sqlite).len]protocol.Statement = undefined;
     for (Db.schemaQueries(.sqlite), &remote) |q, *result| result.* = try f.query(q);
     try std.testing.expectEqualDeep(f.tables, try Db.tablesFrom(arena, &remote));
@@ -353,7 +352,6 @@ test "the diagram places every table and link" {
         try expect(a.x != b.x or a.y + a.height <= b.y or b.y + b.height <= a.y);
     };
 
-    // Two tables that refer to each other.
     const columns = [_]Db.Column{.{ .name = "id", .type = "", .nullable = false, .pk = true }};
     const cycle = try Db.diagram.layout(arena, &.{
         .{ .name = "a", .columns = &columns, .foreign_keys = &.{.{ .column = "id", .table = "b", .target = "id" }} },

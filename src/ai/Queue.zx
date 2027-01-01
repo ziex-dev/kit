@@ -1,0 +1,39 @@
+const Queue = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Step = @import("Step.zig");
+const StepList = @import("StepList.zx");
+const Trace = @import("Trace.zx");
+
+items: []const Step,
+label: []const u8 = "To do",
+open: bool = false,
+
+pub fn render(self: Queue, allocator: zx.Allocator) !zx.Component {
+    var left: std.ArrayList(Step) = .empty;
+    var over: std.ArrayList(Step) = .empty;
+    for (self.items) |item| try (if (item.state.isOver()) &over else &left).append(allocator, item);
+    return (
+        <section @{allocator} class={css.class("queue")} aria-label={self.label}>
+            {if (over.items.len > 0) (<Trace title={try allocator.print("{d} completed", .{over.items.len})} open={self.open}><StepList steps={over.items} /></Trace>)}
+            {if (left.items.len > 0) (<StepList steps={left.items} />)}
+        </section>
+    );
+}
+
+fn html(arena: std.mem.Allocator, component: zx.Component) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try component.render(&out.writer, .{});
+    return out.written();
+}
+
+test Queue {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const items: []const Step = &.{ .{ .label = "Later" }, .{ .label = "Before", .state = .done } };
+    const out = try html(arena.allocator(), (<Queue @allocator={arena.allocator()} {items} />));
+    try std.testing.expect(std.mem.find(u8, out, "1 completed") != null);
+    try std.testing.expect(std.mem.find(u8, out, "Before").? < std.mem.find(u8, out, "Later").?);
+}

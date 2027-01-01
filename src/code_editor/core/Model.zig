@@ -8,6 +8,7 @@ const tokens = @import("tokens.zig");
 const unicode = @import("unicode.zig");
 const Language = @import("Language.zig");
 const Snippet = @import("Snippet.zig");
+
 pub const Text = @import("Text.zig");
 pub const Selection = @import("Selection.zig");
 pub const History = @import("History.zig");
@@ -23,8 +24,8 @@ pub const Options = struct {
     auto_indent: bool = true,
 };
 
-// One change as it was made, in the text it was made to. Changes made together are told last first,
-// so the positions of those still to come stay right.
+/// One change as it was made, in the text it was made to. Changes made together are told last first,
+/// so the positions of those still to come stay right.
 pub const Edit = struct {
     from: u32,
     to: u32,
@@ -36,13 +37,13 @@ pub const Edit = struct {
 
 pub const Listener = struct {
     ctx: *anyopaque,
-    // Before the text changes, for those who need the old one.
+    /// Before the text changes, for those who need the old one.
     willEdit: ?*const fn (*anyopaque, Edit) void = null,
-    // The same, once for all the changes made together.
+    /// The same, once for all the changes made together.
     willChange: ?*const fn (*anyopaque, []const Change) void = null,
-    // Once for each command that changed the text.
+    /// Once for each command that changed the text.
     changed: ?*const fn (*anyopaque) void = null,
-    // The selection or what is shown changed.
+    /// The selection or what is shown changed.
     moved: ?*const fn (*anyopaque) void = null,
 };
 
@@ -65,20 +66,19 @@ options: Options,
 sel: Selection,
 history: History,
 display: Display,
-// Folded lines, sorted.
 folds: std.ArrayList(Display.Fold) = .empty,
-// Lines that can be folded; from the syntax tree or server, else from indentation.
+/// Lines that can be folded; from the syntax tree or server, else from indentation.
 fold_ranges: std.ArrayList(FoldRange) = .empty,
 fold_ranges_given: bool = false,
 syntax: tokens.Layer = .{},
 semantic: tokens.Layer = .{},
 snippet: ?Session = null,
-// Closing brackets put in by `insert`, which typing them again goes past.
+/// Closing brackets put in by `insert`, which typing them again goes past.
 auto_closed: std.ArrayList(u32) = .empty,
-// Selections to go back to with cursor undo.
+/// Selections to go back to with cursor undo.
 past: std.ArrayList([]const Range) = .empty,
 listeners: std.ArrayList(Listener) = .empty,
-// Milliseconds, set by whoever runs commands.
+/// Milliseconds, set by whoever runs commands.
 now: i64 = 0,
 version: u32 = 0,
 saved_version: u32 = 0,
@@ -134,17 +134,14 @@ pub fn selectedText(self: *const Model, r: Range) []const u8 {
     return self.text.slice(r.from(), r.to());
 }
 
-// One level of indentation.
 pub fn indentUnit(self: *const Model) []const u8 {
     const spaces = "                ";
     return if (self.options.insert_spaces) spaces[0..@min(self.options.tab_size, spaces.len)] else "\t";
 }
 
-// --- Selecting --- //
-
 pub const Select = struct {
     main: ?u32 = null,
-    // Keeps the current typing step open and the way back unchanged.
+    /// Keeps the current typing step open and the way back unchanged.
     quiet: bool = false,
 };
 
@@ -179,7 +176,6 @@ pub fn cursorUndo(self: *Model) !bool {
     return true;
 }
 
-// Unfolds what the cursors are in.
 fn reveal(self: *Model) !void {
     var changed = false;
     for (self.sel.ranges.items) |r| {
@@ -191,7 +187,6 @@ fn reveal(self: *Model) !void {
     if (changed) try self.display.rebuild(&self.text, self.folds.items);
 }
 
-// The fold that hides `pos`.
 fn foldAround(self: *const Model, pos: u32) ?usize {
     const line = self.text.lineAt(pos);
     for (self.folds.items, 0..) |f, i| {
@@ -201,20 +196,18 @@ fn foldAround(self: *const Model, pos: u32) ?usize {
     return null;
 }
 
-// --- Editing --- //
-
 pub const EditOptions = struct {
-    // The selection afterwards; otherwise the current one, moved along.
+    /// The selection afterwards; otherwise the current one, moved along.
     ranges: ?[]const Range = null,
     main: ?u32 = null,
     kind: History.Kind = .other,
-    // Off for loading a text, which can't be undone.
+    /// Off for loading a text, which can't be undone.
     undoable: bool = true,
-    // For the owner of a read-only view.
+    /// For the owner of a read-only view.
     force: bool = false,
 };
 
-// Makes `changes`, which are sorted, don't overlap and hold normalized text.
+/// Makes `changes`, which are sorted, don't overlap and hold normalized text.
 pub fn edit(self: *Model, given: []const Change, o: EditOptions) !void {
     if (self.options.read_only and !o.force) return;
     if (given.len == 0) {
@@ -319,17 +312,16 @@ fn mapFolds(self: *Model, changes: []const Change) void {
     self.folds.shrinkRetainingCapacity(n);
 }
 
-// A piece of text to put in place of another, and the selection it leaves inside what it put.
+/// A piece of text to put in place of another, and the selection it leaves inside what it put.
 pub const Splice = struct {
     from: u32,
     to: u32,
     insert: []const u8 = "",
-    // Offsets into `insert`; its end if not given.
+    /// Offsets into `insert`; its end if not given.
     anchor: ?u32 = null,
     head: ?u32 = null,
 };
 
-// One splice for each range, in their order.
 pub fn splice(self: *Model, splices: []Splice, kind: History.Kind) !void {
     if (self.options.read_only) return;
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
@@ -354,7 +346,7 @@ pub fn splice(self: *Model, splices: []Splice, kind: History.Kind) !void {
     try self.edit(changes.items, .{ .ranges = new, .kind = kind });
 }
 
-// Replaces the whole text with the fewest changed lines, so the cursor, folds and highlighting stay.
+/// Replaces the whole text with the fewest changed lines, so the cursor, folds and highlighting stay.
 pub fn setText(self: *Model, src: []const u8, o: EditOptions) !void {
     const new = try Text.normalize(self.gpa, src);
     defer self.gpa.free(new);
@@ -398,9 +390,7 @@ fn travel(self: *Model, from: *std.ArrayList(History.Event), to: *std.ArrayList(
     return true;
 }
 
-// --- Snippets --- //
-
-// Puts a snippet in place of each `[from, to)`, relative to every cursor when there are several.
+/// Puts a snippet in place of each `[from, to)`, relative to every cursor when there are several.
 pub fn insertSnippet(self: *Model, from: u32, to: u32, src: []const u8) !void {
     if (self.options.read_only) return;
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
@@ -496,7 +486,7 @@ pub fn dropSnippet(self: *Model) void {
     self.snippet = null;
 }
 
-// Leaving the current stop ends the snippet.
+/// Leaving the current stop ends the snippet.
 fn checkSnippet(self: *Model) void {
     const s = &(self.snippet orelse return);
     const number = s.stops.items[s.current].number;
@@ -507,7 +497,7 @@ fn checkSnippet(self: *Model) void {
     }
 }
 
-// Closing brackets are only gone past while the cursor stays on their line, before them.
+/// Closing brackets are only gone past while the cursor stays on their line, before them.
 fn checkAutoClosed(self: *Model) void {
     var n: usize = 0;
     for (self.auto_closed.items) |p| {
@@ -522,9 +512,7 @@ fn checkAutoClosed(self: *Model) void {
     self.auto_closed.shrinkRetainingCapacity(n);
 }
 
-// --- Folding --- //
-
-// What the syntax tree or the language server says can be folded.
+/// What the syntax tree or the language server says can be folded.
 pub fn setFoldRanges(self: *Model, given: []const FoldRange) !void {
     self.fold_ranges_given = true;
     self.fold_ranges.clearRetainingCapacity();
@@ -541,7 +529,7 @@ pub fn foldRanges(self: *Model) ![]const FoldRange {
     return self.fold_ranges.items;
 }
 
-// Every line followed by deeper ones folds them.
+/// Every line followed by deeper ones folds them.
 fn indentRanges(self: *Model) !void {
     var open: std.ArrayList(struct { line: u32, indent: u32 }) = .empty;
     defer open.deinit(self.gpa);
@@ -605,8 +593,6 @@ pub fn setWrap(self: *Model, columns: ?u32) !void {
     try self.display.rebuild(&self.text, self.folds.items);
 }
 
-// --- Words and brackets --- //
-
 pub fn classAt(self: *const Model, pos: u32) unicode.Class {
     return self.classOf(unicode.decode(self.text.all(), pos).cp);
 }
@@ -615,7 +601,7 @@ pub fn classOf(self: *const Model, cp: u21) unicode.Class {
     return if (self.language.isWordChar(cp)) .word else unicode.class(cp);
 }
 
-// The word at or just before `pos`.
+/// The word at or just before `pos`.
 pub fn wordAt(self: *const Model, pos: u32) ?Range {
     const text = self.text.all();
     const line = self.text.lineAt(pos);
@@ -641,7 +627,7 @@ pub const Brackets = struct { open: u32, open_len: u32, close: u32, close_len: u
 
 const scan_limit = 200_000;
 
-// The pair whose opening or closing bracket touches `pos`.
+/// The pair whose opening or closing bracket touches `pos`.
 pub fn bracketsAt(self: *const Model, pos: u32) ?Brackets {
     const text = self.text.all();
     // The one before the cursor first, as the one just typed.
@@ -666,7 +652,6 @@ pub fn bracketsAt(self: *const Model, pos: u32) ?Brackets {
     return null;
 }
 
-// The bracket that closes (or opens) the level `from` is in.
 fn scan(self: *const Model, from: u32, open: []const u8, close: []const u8, forward: bool) ?u32 {
     const text = self.text.all();
     var depth: u32 = 0;
@@ -689,12 +674,11 @@ fn scan(self: *const Model, from: u32, open: []const u8, close: []const u8, forw
     return null;
 }
 
-// The bracket `pos` would be closing.
 pub fn openBefore(self: *const Model, pos: u32, pair: Language.Pair) ?u32 {
     return self.scan(pos, pair.open, pair.close, false);
 }
 
-// The nearest pair around `[from, to)`.
+/// The nearest pair around `[from, to)`.
 pub fn bracketsAround(self: *const Model, from: u32, to: u32) ?Brackets {
     var best: ?Brackets = null;
     for (self.language.brackets) |b| {

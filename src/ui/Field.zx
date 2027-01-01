@@ -1,0 +1,18 @@
+const Field = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+label: []const u8,
+hint: []const u8 = "",
+problem: []const u8 = "",
+
+pub fn render(self: Field, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <label @{allocator} class={css.class("field")}>
+            <span class={css.class("label")}>{self.label}</span>
+            {children}
+            {if (self.problem.len > 0) (<small class={css.class("hint is-err")} role="alert">{self.problem}</small>) else if (self.hint.len > 0) (<small class={css.class("hint")}>{self.hint}</small>)}
+        </label>
+    );
+}

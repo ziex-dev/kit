@@ -1,25 +1,34 @@
-const DbStudio = @import("Db.zig");
+const std = @import("std");
+const zx = @import("zx");
 const assist = @import("assist.zig");
-const Remote = @import("Remote.zig");
 const dom = @import("dom.zig");
-const views = @import("views.zx");
+const editing = @import("../code_editor.zx");
+const fmt = @import("../fmt.zig");
+const DbStudio = @import("Db.zig");
+const Remote = @import("Remote.zig");
+
 const storage = zx.util.devtool.storage;
 const sqls = zx.util.devtool.sql;
 const gpa = zx.allocator;
 const Table = DbStudio.Table;
 const Diagnostic = DbStudio.Diagnostic;
+const js = zx.client.js;
+const web = zx.client.web;
+const features = editing.features;
+const View = editing.View;
+const Buffer = editing.Buffer;
+
 const Tab = struct { name: []const u8, sql: []const u8 };
-// An open tab.
 const Sheet = struct { name: []const u8, buffer: *Buffer };
 const Saved = struct { tabs: []const Tab, active: usize };
 
-// Runs the studio's requests in a server event, one at a time.
-// Backend contract:
-// - `input_id`: []const u8
-// - `studio`: DbStudio
-// - `open(io) !zx.Db`
-// - `highlighter: View.Highlighter`, optional: a better one than the built-in lexer
-// Pages must export `Studio` and `onCall`.
+/// Runs the studio's requests in a server event, one at a time.
+/// Backend contract:
+/// - `input_id`: []const u8
+/// - `studio`: DbStudio
+/// - `open(io) !zx.Db`
+/// - `highlighter: View.Highlighter`, optional: a better one than the built-in lexer
+/// Pages must export `Studio` and `onCall`.
 pub fn Server(comptime Backend: type) type {
     return struct {
         pub const Studio = Editor(@This()).Studio;
@@ -33,7 +42,7 @@ pub fn Server(comptime Backend: type) type {
             return Backend.studio.engine;
         }
 
-        // Both ways: a request, and the response to the one with the same id.
+        /// Both ways: a request, and the response to the one with the same id.
         pub const Call = struct { id: u32 = 0, json: []const u8 = "" };
 
         pub fn onCall(e: *zx.server.Event, call: Call, reply: zx.State(Call).Setter) void {
@@ -49,15 +58,12 @@ pub fn Server(comptime Backend: type) type {
             return Backend.studio.schema(&database, arena, io);
         }
 
-        // --- Browser side --- //
-
         var calls: Remote.Calls = .{};
-        // The call in flight, or 0.
         var active: u32 = 0;
         var outgoing: *zx.State(Call) = undefined;
         var incoming: *zx.State(Call) = undefined;
         var on: zx.EventHandler = undefined;
-        // A server event that fails says nothing.
+        /// A server event that fails says nothing.
         var timeout: ?struct { id: i32, callback: js.Callback } = null;
         const timeout_ms = 60_000;
 
@@ -133,16 +139,16 @@ pub fn Server(comptime Backend: type) type {
     };
 }
 
-// A query from elsewhere to open, and what to say about it.
+/// A query from elsewhere to open, and what to say about it.
 pub const Handoff = struct { sql: []const u8, note: []const u8 = "" };
 
-// Impl contract:
-// - `input_id`: []const u8
-// - `engine() DbStudio.Engine`
-// - `client`: a `Remote.Client`, asked for `side` and `source`
-// - `mount(hooks) void`, optional: called on every render
-// - `handoff() ?Handoff`, optional: taken once per mount
-// - `highlighter`, optional, as in `Server`
+/// Impl contract:
+/// - `input_id`: []const u8
+/// - `engine() DbStudio.Engine`
+/// - `client`: a `Remote.Client`, asked for `side` and `source`
+/// - `mount(hooks) void`, optional: called on every render
+/// - `handoff() ?Handoff`, optional: taken once per mount
+/// - `highlighter`, optional, as in `Server`
 pub fn Editor(comptime Impl: type) type {
     return struct {
         const store_key = "studio:" ++ Impl.input_id;
@@ -184,13 +190,13 @@ pub fn Editor(comptime Impl: type) type {
             }
         });
 
-        // What the states currently point into.
+        /// What the states currently point into.
         var tables_reply: ?*Remote.Reply = null;
         var diagnostic_reply: ?*Remote.Reply = null;
         var tables_id: u32 = 0;
         var check_id: u32 = 0;
         var check_again = false;
-        // The text the check was made from: its reply has offsets into it.
+        /// The text the check was made from: its reply has offsets into it.
         var check_src: []const u8 = "";
         var checked: struct { buffer: u32 = 0, version: u32 = 0 } = .{};
 
@@ -204,7 +210,7 @@ pub fn Editor(comptime Impl: type) type {
         var saved_queries: []const Named = &.{};
         var new_name: []const u8 = "";
         var read_only = false;
-        // Why the next run needs a second click.
+        /// Why the next run needs a second click.
         var warning: []const u8 = "";
         var params: std.ArrayList([]const u8) = .empty;
 
@@ -326,7 +332,7 @@ pub fn Editor(comptime Impl: type) type {
                             <li hidden={props.filter.len > 0 and !DbStudio.containsIgnoreCase(h.sql, props.filter)}>
                                 <button type="button" class="studio-item" title={h.sql} value={allocator.print("{d}", .{i}) catch ""} onclick={onOpenPast}>
                                     <code>{h.sql[0..cut(h.sql)]}</code>
-                                    <small class={if (h.failed) "studio-error" else ""}>{ago(allocator, h.at)} · {if (h.failed) "failed" else views.elapsed(allocator, h.micros)}</small>
+                                    <small class={if (h.failed) "studio-error" else ""}>{ago(allocator, h.at)} · {if (h.failed) "failed" else fmt.micros(allocator, h.micros)}</small>
                                 </button>
                             </li>
                         )}
@@ -427,7 +433,7 @@ pub fn Editor(comptime Impl: type) type {
             explain("");
         }
 
-        // The statement the cursor is in or just after.
+        /// The statement the cursor is in or just after.
         fn explain(note: []const u8) void {
             const src = content();
             const spans = DbStudio.split(gpa, src) catch return;
@@ -494,7 +500,7 @@ pub fn Editor(comptime Impl: type) type {
             zx.client.rerender();
         }
 
-        // Saving under a name that exists replaces it.
+        /// Saving under a name that exists replaces it.
         fn onSaveQuery(_: zx.client.Event) void {
             const item: Named = .{ .name = gpa.dupe(u8, new_name) catch return, .sql = gpa.dupe(u8, content()) catch return };
             var next: std.ArrayList(Named) = .empty;
@@ -519,8 +525,6 @@ pub fn Editor(comptime Impl: type) type {
             zx.client.rerender();
         }
 
-        // --- Database --- //
-
         fn ask(req: Remote.Request, callback: Remote.Callback, latest: ?*u32) void {
             var full = req;
             full.source = Impl.source;
@@ -541,7 +545,6 @@ pub fn Editor(comptime Impl: type) type {
             results.reset();
         }
 
-        // Reloads the schema, e.g. after connecting to another app.
         pub fn refresh() void {
             if (!mounted) return;
             ask(.{ .op = .query, .readonly = true, .limit = DbStudio.schema_limit, .statements = &DbStudio.schemaQueries(Impl.engine()) }, onTables, &tables_id);
@@ -558,7 +561,7 @@ pub fn Editor(comptime Impl: type) type {
             keep(&tables_reply, reply);
         }
 
-        // One at a time: typing outpaces the round trips, and only the last text matters.
+        /// One at a time: typing outpaces the round trips, and only the last text matters.
         fn check() void {
             if (!mounted) return;
             if (check_id != 0) {
@@ -646,13 +649,11 @@ pub fn Editor(comptime Impl: type) type {
             dom.queue.push(&saveHistory);
         }
 
-        // --- Editing --- //
-
         fn current() ?*Buffer {
             return if (active < sheets.items.len) sheets.items[active].buffer else null;
         }
 
-        // Only until the next edit.
+        /// Only until the next edit.
         fn content() []const u8 {
             return if (current()) |b| b.model.text.all() else "";
         }
@@ -680,7 +681,7 @@ pub fn Editor(comptime Impl: type) type {
         }
 
         const actions = [_]View.Action{.init("Run", "Mod-Enter", struct {
-            // Not from the key's event, as it may suspend.
+            /// Not from the key's event, as it may suspend.
             fn call(_: ?*anyopaque, _: *View) void {
                 dom.queue.push(&runSoon);
             }
@@ -750,7 +751,7 @@ pub fn Editor(comptime Impl: type) type {
             zx.kv.putAs(gpa, store_key, Saved{ .tabs = tabs, .active = active }, .{}) catch |err| std.log.warn("save queries: {t}", .{err});
         }
 
-        // Under their own keys: a kv value whose type changes is dropped, and these may grow.
+        /// Under their own keys: a kv value whose type changes is dropped, and these may grow.
         const history_key = store_key ++ ":history";
         const named_key = store_key ++ ":saved";
         const readonly_key = store_key ++ ":readonly";
@@ -808,7 +809,7 @@ pub fn Editor(comptime Impl: type) type {
     };
 }
 
-// ⌘↵ on Apple platforms, Ctrl↵ elsewhere; the server can't tell, so it renders ⌘↵.
+/// ⌘↵ on Apple platforms, Ctrl↵ elsewhere; the server can't tell, so it renders ⌘↵.
 fn shortcut() []const u8 {
     const S = struct {
         var label: ?[]const u8 = null;
@@ -829,7 +830,7 @@ fn index(e: zx.client.Event) ?usize {
     return std.fmt.parseInt(usize, e.value() orelse return null, 10) catch null;
 }
 
-// One line's worth, not inside a character.
+/// One line's worth, not inside a character.
 fn cut(sql: []const u8) usize {
     var end = @min(sql.len, 120);
     while (end < sql.len and end > 0 and sql[end] & 0xc0 == 0x80) end -= 1;
@@ -841,12 +842,3 @@ fn ago(allocator: std.mem.Allocator, at: i64) []const u8 {
     if (minutes < 1) return "just now";
     return (if (minutes < 60) allocator.print("{d} min ago", .{minutes}) else if (minutes < 60 * 24) allocator.print("{d} h ago", .{@divTrunc(minutes, 60)}) else allocator.print("{d} d ago", .{@divTrunc(minutes, 60 * 24)})) catch "";
 }
-
-const js = zx.client.js;
-const web = zx.client.web;
-const editing = @import("../code_editor.zx");
-const features = editing.features;
-const View = editing.View;
-const Buffer = editing.Buffer;
-const zx = @import("zx");
-const std = @import("std");

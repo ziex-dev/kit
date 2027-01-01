@@ -1,0 +1,29 @@
+const Frame = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Legend = @import("Legend.zx");
+
+title: []const u8,
+description: []const u8 = "",
+/// One series wears the theme's chart color, more take the palette.
+many: bool = false,
+legend: []const Legend.Key = &.{},
+toggles: bool = false,
+table: ?zx.Component = null,
+
+pub fn render(self: Frame, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <figure @{allocator} class={if (self.many) css.class("chart is-multi") else css.class("chart")}>
+            <figcaption>
+                <div>
+                    <strong>{self.title}</strong>
+                    {if (self.description.len > 0) (<p>{self.description}</p>)}
+                </div>
+                {if (self.legend.len > 0) (<Legend keys={self.legend} toggles={self.toggles} />)}
+            </figcaption>
+            {children}
+            {if (self.table) |table| (<details><summary>Show as a table</summary>{table}</details>)}
+        </figure>
+    );
+}

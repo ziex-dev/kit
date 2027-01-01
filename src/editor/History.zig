@@ -1,6 +1,11 @@
 /// What the editor showed, step by step. The browser's own undo doesn't know about changes made by code.
 const History = @This();
 
+const std = @import("std");
+const html = @import("html.zig");
+
+const Allocator = std.mem.Allocator;
+
 gpa: Allocator,
 states: std.ArrayList(State) = .empty,
 at: usize = 0,
@@ -11,7 +16,7 @@ pub const State = struct { html: []const u8, selection: ?html.Selection };
 
 const max_states = 400;
 const max_bytes = 16 << 20;
-// Typing without a pause this long is one step.
+/// Typing without a pause this long is one step.
 const pause_ms = 900;
 
 pub fn init(gpa: Allocator) History {
@@ -36,7 +41,7 @@ fn drop(h: *History, i: usize) void {
     if (state.selection) |selection| selection.free(h.gpa);
 }
 
-// `now` in milliseconds.
+/// `now` in milliseconds.
 pub fn record(h: *History, page: []const u8, selection: ?html.Selection, how: enum { typing, step }, now: f64) !void {
     if (h.states.items.len > 0 and std.mem.eql(u8, h.states.items[h.at].html, page)) return h.move(selection);
     while (h.states.items.len > h.at + 1) h.drop(h.states.items.len - 1);
@@ -53,7 +58,7 @@ pub fn record(h: *History, page: []const u8, selection: ?html.Selection, how: en
     h.at = h.states.items.len - 1;
 }
 
-// Where the caret was before the next change, for undo.
+/// Where the caret was before the next change, for undo.
 pub fn move(h: *History, selection: ?html.Selection) !void {
     const place = (selection orelse return).dupe(h.gpa) catch return;
     if (h.states.items.len == 0) return place.free(h.gpa);
@@ -84,7 +89,7 @@ pub fn canRedo(h: *const History) bool {
     return h.at + 1 < h.states.items.len;
 }
 
-// In every step, so undo doesn't bring back a picture's placeholder.
+/// In every step, so undo doesn't bring back a picture's placeholder.
 pub fn replace(h: *History, old: []const u8, new: []const u8) !void {
     for (h.states.items) |*state| {
         if (std.mem.find(u8, state.html, old) == null) continue;
@@ -94,10 +99,6 @@ pub fn replace(h: *History, old: []const u8, new: []const u8) !void {
         state.html = copy;
     }
 }
-
-const std = @import("std");
-const html = @import("html.zig");
-const Allocator = std.mem.Allocator;
 
 test History {
     const caret: html.Selection = .{ .anchor = .{ .path = &.{0}, .offset = 1 }, .focus = .{ .path = &.{0}, .offset = 1 } };

@@ -1,7 +1,6 @@
-// `file:` URIs and paths.
 const std = @import("std");
 
-// An absolute path, `/`-separated.
+/// An absolute path, `/`-separated.
 pub fn fromPath(gpa: std.mem.Allocator, path: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
@@ -16,7 +15,7 @@ pub fn fromPath(gpa: std.mem.Allocator, path: []const u8) ![]u8 {
     return out.toOwnedSlice(gpa);
 }
 
-// Null when it isn't a `file:` URI. Its fragment and query are left out.
+/// Null when it isn't a `file:` URI. Its fragment and query are left out.
 pub fn toPath(gpa: std.mem.Allocator, uri: []const u8) !?[]u8 {
     if (!std.ascii.startsWithIgnoreCase(uri, "file:")) return null;
     var rest = uri["file:".len..];
@@ -40,7 +39,7 @@ fn decode(gpa: std.mem.Allocator, s: []const u8) ![]u8 {
     return out.toOwnedSlice(gpa);
 }
 
-// Whether two URIs name the same file, however each escapes its characters.
+/// Whether two URIs name the same file, however each escapes its characters.
 pub fn eql(a: []const u8, b: []const u8) bool {
     var x: Bytes = .{ .s = a };
     var y: Bytes = .{ .s = b };

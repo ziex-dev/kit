@@ -1,4 +1,3 @@
-/// Where an axis starts and ends, and the round steps between.
 const Scale = @This();
 
 const std = @import("std");
@@ -22,7 +21,6 @@ pub fn init(low: f64, high: f64, limits: Limits) Scale {
     };
 }
 
-// How far along the axis a value is, from 0 to 100.
 pub fn percent(scale: Scale, value: f64) f64 {
     const share = std.math.clamp((value - scale.low) / (scale.high - scale.low), 0, 1);
     return @round(share * 10_000) / 100;
@@ -36,7 +34,7 @@ pub fn tick(scale: Scale, i: usize) f64 {
     return (@ceil(scale.low / scale.step - slack) + @as(f64, @floatFromInt(i))) * scale.step;
 }
 
-// 1, 2 or 5 times a power of ten.
+/// 1, 2 or 5 times a power of ten.
 fn roundStep(rough: f64) f64 {
     const power = std.math.pow(f64, 10, @floor(@log10(rough)));
     for ([_]f64{ 1, 2, 5 }) |times| if (rough <= times * power * (1 + slack)) return times * power;

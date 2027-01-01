@@ -1,10 +1,14 @@
-// The parts of a changed line that differ from the line it replaced.
+const std = @import("std");
+const myers = @import("myers.zig");
+
+const Allocator = std.mem.Allocator;
+
 pub const Range = struct { start: usize, end: usize };
 pub const Pair = struct { old: []const Range = &.{}, new: []const Range = &.{} };
 
 const most_bytes = 2000;
 
-// Nothing for lines with little in common, where marks would cover most of both.
+/// Nothing for lines with little in common, where marks would cover most of both.
 pub fn compare(arena: Allocator, old: []const u8, new: []const u8) Allocator.Error!Pair {
     if (old.len > most_bytes or new.len > most_bytes) return .{};
     const a = try split(arena, old);
@@ -33,7 +37,7 @@ fn split(arena: Allocator, text: []const u8) Allocator.Error![]const Range {
     return out.items;
 }
 
-// Bytes above ASCII are part of words, which also keeps characters whole.
+/// Bytes above ASCII are part of words, which also keeps characters whole.
 fn kindOf(c: u8) enum { word, blank, mark } {
     return switch (c) {
         'a'...'z', 'A'...'Z', '0'...'9', '_', 0x80...0xff => .word,
@@ -52,7 +56,7 @@ fn number(arena: Allocator, ids: *std.StringHashMapUnmanaged(u32), text: []const
     return out;
 }
 
-// Changes with only blanks between them read as one.
+/// Changes with only blanks between them read as one.
 fn join(arena: Allocator, text: []const u8, words: []const Range, changed: []const bool) Allocator.Error![]const Range {
     var out: std.ArrayList(Range) = .empty;
     for (words, changed) |word, is_changed| {
@@ -85,7 +89,3 @@ test compare {
     try std.testing.expectEqualStrings(", c", new[pair.new[1].start..pair.new[1].end]);
     try std.testing.expectEqual(0, (try compare(arena.allocator(), "one two", "return 3;")).old.len);
 }
-
-const std = @import("std");
-const Allocator = std.mem.Allocator;
-const myers = @import("myers.zig");

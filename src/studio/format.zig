@@ -1,8 +1,9 @@
-// Results as text: cells on screen, exports, CSV to import, and Zig structs.
+//! Results as text: cells on screen, exports, CSV to import, and Zig structs.
+
 const std = @import("std");
 const zx = @import("zx");
-const Db = @import("Db.zig");
 const statement = @import("statement.zig");
+const Db = @import("Db.zig");
 
 const Cell = zx.util.devtool.storage.Cell;
 const Allocator = std.mem.Allocator;
@@ -18,7 +19,7 @@ pub fn cellText(arena: Allocator, cell: Cell) []const u8 {
     };
 }
 
-// One line of at most `max` bytes, for the grid.
+/// One line of at most `max` bytes, for the grid.
 pub fn cellPreview(arena: Allocator, cell: Cell) []const u8 {
     const max = 200;
     const text = cellText(arena, cell);
@@ -129,13 +130,13 @@ fn csvField(w: *std.Io.Writer, text: []const u8) !void {
     try w.writeByte('"');
 }
 
-// A null field was empty and unquoted.
+/// A null field was empty and unquoted.
 pub const Csv = struct {
     header: []const []const u8 = &.{},
     rows: []const []const ?[]const u8 = &.{},
 };
 
-// Comma, semicolon or tab separated, whichever the header uses; the first line names the columns.
+/// Comma, semicolon or tab separated, whichever the header uses; the first line names the columns.
 pub fn parseCsv(arena: Allocator, src: []const u8) !Csv {
     const text = if (std.mem.startsWith(u8, src, "\xef\xbb\xbf")) src[3..] else src;
     const first = text[0 .. std.mem.findScalar(u8, text, '\n') orelse text.len];
@@ -190,11 +191,11 @@ pub fn parseCsv(arena: Allocator, src: []const u8) !Csv {
 pub const Import = struct {
     columns: []const Db.Column = &.{},
     rows: []const []const Cell = &.{},
-    // What stops it, or empty.
+    /// What stops it, or empty.
     problem: []const u8 = "",
 };
 
-// CSV fields as values for `table`. Unknown columns stop it rather than being dropped.
+/// CSV fields as values for `table`. Unknown columns stop it rather than being dropped.
 pub fn importCsv(arena: Allocator, table: Db.Table, src: []const u8) !Import {
     const csv = parseCsv(arena, src) catch |err| return .{ .problem = switch (err) {
         error.UnclosedQuote => "A quoted field never ends.",
@@ -226,7 +227,6 @@ pub fn zigStruct(arena: Allocator, name: []const u8, columns: []const Db.Column)
     return out.written();
 }
 
-// The columns of a query, typed by the values it returned.
 pub fn resultColumns(arena: Allocator, names: []const []const u8, rows: []const []const Cell) ![]const Db.Column {
     const out = try arena.alloc(Db.Column, names.len);
     for (names, out, 0..) |name, *c, i| {
@@ -253,7 +253,7 @@ fn zigType(column_type: []const u8) []const u8 {
     return "[]const u8";
 }
 
-// `order_items` as `OrderItems`.
+/// `order_items` as `OrderItems`.
 fn typeName(arena: Allocator, name: []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var upper = true;
@@ -269,7 +269,7 @@ fn typeName(arena: Allocator, name: []const u8) ![]const u8 {
     return if (out.items.len == 0) "Row" else out.items;
 }
 
-// Indented when it's a JSON object or array, or null.
+/// Indented when it's a JSON object or array, or null.
 pub fn prettyJson(arena: Allocator, text: []const u8) ?[]const u8 {
     const trimmed = std.mem.trim(u8, text, " \t\r\n");
     if (trimmed.len < 2 or (trimmed[0] != '{' and trimmed[0] != '[')) return null;
@@ -278,7 +278,7 @@ pub fn prettyJson(arena: Allocator, text: []const u8) ?[]const u8 {
     return std.json.Stringify.valueAlloc(arena, value, .{ .whitespace = .indent_2 }) catch null;
 }
 
-// The first 4 KB, 16 bytes a line.
+/// The first 4 KB, 16 bytes a line.
 pub fn hexDump(arena: Allocator, data: []const u8) []const u8 {
     const shown = data[0..@min(data.len, 4096)];
     var out: std.Io.Writer.Allocating = .init(arena);

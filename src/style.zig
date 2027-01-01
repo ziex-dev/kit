@@ -1,3 +1,9 @@
+const std = @import("std");
+const zx = @import("zx");
+
+const Style = zx.Style;
+const Nested = zx.style.Nested;
+
 pub const prefix = @import("kit_options").prefix;
 
 pub const base: []const Nested = &.{
@@ -457,7 +463,6 @@ pub const editor_bar: Style = .{
     },
 };
 
-// The text itself, on top of what `prose` and `markdown` do.
 pub const editor_text: Style = .{
     .min_height = .raw("calc(var(--rows, 8) * 1.65em + 24px)"),
     .padding = .join(&.{ .px(12), .px(16) }),
@@ -622,7 +627,6 @@ pub const editor_names: Style = .{
 
 const editor_shade = "0 0 0 9999px rgb(0 0 0 / 0.5)";
 
-// The dialog that crops and adjusts a picture.
 pub const editor_image: Style = .{
     .width = .raw("min(1040px, calc(100vw - 32px))"),
     .max_width = .none,
@@ -646,7 +650,6 @@ pub const editor_image: Style = .{
                 .justify_content = .center,
                 .min_width = .px(0),
                 .height = .raw("min(640px, calc(100dvh - 34px))"),
-                // The squares that stand for nothing being there.
                 .background = .raw("repeating-conic-gradient(" ++ ref("muted") ++ " 0 25%, transparent 0 50%) 0 0 / 16px 16px"),
             },
         },
@@ -1636,7 +1639,7 @@ pub const spinner: Style = .{
     },
 };
 
-// Keeps its size in a flex row, and never shrinks to nothing in a box without a width.
+/// Keeps its size in a flex row, and never shrinks to nothing in a box without a width.
 pub const skeleton: Style = .{
     .display = .block,
     .flex = .none,
@@ -2214,7 +2217,10 @@ pub const calendar_event: Style = .{
 pub const command_open: Style = .{
     .color = .variable(prefix ++ "muted-foreground"),
     .font_weight = .number(400),
-    .nest = &.{.{ "> span", .{ .min_width = .px(80), .text_align = .left } }},
+    .nest = &.{
+        .{ "> span", .{ .min_width = .px(80), .text_align = .left } },
+        .{ mobile, .{ .nest = &.{.{ "> kbd", .{ .display = .none } }} } },
+    },
 };
 
 pub const command: Style = .{
@@ -2472,7 +2478,6 @@ pub const filter_clear: Style = .{
     .font_size = .px(12.5),
 };
 
-// Only for screen readers.
 pub const sr_only: Style = .{
     .position = .absolute,
     .width = .px(1),
@@ -2483,8 +2488,8 @@ pub const sr_only: Style = .{
     .extra = "clip-path: inset(50%); ",
 };
 
-// One series wears the theme's chart color. More take these, in an order that color-blind readers can tell apart.
-// Setting `--chart-1` to `--chart-8` replaces them.
+/// One series wears the theme's chart color. More take these, in an order that color-blind readers can tell apart.
+/// Setting `--chart-1` to `--chart-8` replaces them.
 const palette: [8]struct { []const u8, []const u8 } = .{
     .{ "#257de0", "#338ced" },
     .{ "#f47230", "#e76624" },
@@ -2506,7 +2511,7 @@ const series_colors: []const Nested = colors: {
     break :colors out ++ .{Nested{ ".is-series-8", .{ .vars = &.{.{ prefix ++ "series", .variable(prefix ++ "muted-foreground") }} } }};
 };
 
-// Unticking a name in the legend hides its series, and pointing at a slice shows its tip.
+/// Unticking a name in the legend hides its series, and pointing at a slice shows its tip.
 const series_states: []const Nested = states: {
     @setEvalBranchQuota(100_000);
     var out: []const Nested = &.{};
@@ -2578,7 +2583,7 @@ pub const chart_legend: Style = .{
 
 pub const chart_area: Style = .{ .position = .relative };
 
-// Bars and ticks only know how far along the value axis they are, so turning the chart is up to the styles.
+/// Bars and ticks only know how far along the value axis they are, so turning the chart is up to the styles.
 pub const chart_body: Style = .{
     .position = .absolute,
     .inset = .raw("8px 0 24px 48px"),
@@ -2971,7 +2976,7 @@ pub const chart_cell: Style = .{
     },
 };
 
-// Room above for the tips, which a scrolling box would cut off.
+/// Room above for the tips, which a scrolling box would cut off.
 pub const chart_days: Style = .{
     .display = .grid,
     .grid_auto_flow = .column,
@@ -3182,7 +3187,7 @@ pub const prose: Style = .{
     },
 };
 
-// Prose at the size of the text around it.
+/// Prose at the size of the text around it.
 pub const markdown: Style = .{
     .overflow_wrap = .anywhere,
     .nest = &.{
@@ -3212,15 +3217,16 @@ pub const markdown_table: Style = .{
     },
 };
 
-// Set these where the diff is, or above it. The kit's theme colors them otherwise.
+/// Set these where the diff is, or above it. The kit's theme colors them otherwise.
 const diff_added = "var(--" ++ prefix ++ "diff-added, " ++ ref("success") ++ ")";
 const diff_removed = "var(--" ++ prefix ++ "diff-removed, " ++ ref("destructive") ++ ")";
 const diff_line = "var(--" ++ prefix ++ "diff-line-height, 20px)";
-// Where headers stick, below a bar of the page for example.
+/// Where headers stick, below a bar of the page for example.
 const diff_top = "var(--" ++ prefix ++ "diff-top, 0px)";
 const diff_gutter = "calc(var(--digits, 3) * 1ch + 16px)";
 
 pub const diff: Style = .{
+    .width = .percent(100),
     .display = .grid,
     .grid_template_columns = .raw("minmax(0, 1fr)"),
     .border = .join(&.{ .px(1), .solid, .variable(prefix ++ "border") }),
@@ -3289,7 +3295,6 @@ pub const diff_commit: Style = .{
     },
 };
 
-// Where a patch is dropped.
 pub const diff_opener: Style = .{ .width = .percent(100) };
 
 pub const diff_drop: Style = .{
@@ -3341,8 +3346,8 @@ pub const diff_body: Style = .{
     },
 };
 
-// A group of lines the browser skips while it is out of view. Each line is a row: its numbers
-// are drawn from attributes, so copied text is only code.
+/// A group of lines the browser skips while it is out of view. Each line is a row: its numbers
+/// are drawn from attributes, so copied text is only code.
 pub const diff_lines: Style = .{
     .min_width = .raw("max(100%, var(--width))"),
     .extra = "content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rows) * " ++ diff_line ++ "); ",
@@ -3429,7 +3434,7 @@ pub const diff_list: Style = .{
     .gap = .px(16),
 };
 
-// `:has` only looks into the bar: around the lines, it would run again for each one loaded.
+/// `:has` only looks into the bar: around the lines, it would run again for each one loaded.
 const is_wrapped = sel(":is(.diff.is-wrapped, .diff-bar:has([value=wrap]:checked) ~ .diff-layout) ");
 const is_split = sel(":is(.diff.is-split, .diff-bar:has([value=split]:checked) ~ .diff-layout) ");
 const split_columns = diff_gutter ++ " minmax(0, 1fr) ";
@@ -3542,7 +3547,7 @@ pub const code_line: Style = .{
     },
 };
 
-// Set `--syntax-keyword` and the others for other colors.
+/// Set `--syntax-keyword` and the others for other colors.
 pub const syntax: []const Nested = syntax: {
     @setEvalBranchQuota(20_000);
     var out: []const Nested = &.{};
@@ -3569,7 +3574,7 @@ const syntax_colors: []const struct { []const u8, []const u8 } = &.{
     .{ "deleted", ref("destructive") },
 };
 
-// Only the code editor tells these apart. Without a color of their own they have the other's.
+/// Only the code editor tells these apart. Without a color of their own they have the other's.
 const editor_colors: []const struct { []const u8, []const u8 } = &.{
     .{ "label", "keyword" },   .{ "operator", "punctuation" }, .{ "bracket", "punctuation" }, .{ "string-prefix", "punctuation" },
     .{ "escape", "constant" }, .{ "boolean", "constant" },     .{ "builtin", "function" },    .{ "module", "type" },
@@ -3613,7 +3618,7 @@ pub const code_editor: Style = .{
     },
 };
 
-// The code editor, for which `--zxe-*` and `--syntax-*` set other colors and fonts.
+/// The code editor, for which `--zxe-*` and `--syntax-*` set other colors and fonts.
 pub const code_editor_parts: []const Nested = &.{
     .{ ".zxe", .{
         .position = .relative,
@@ -3971,7 +3976,7 @@ const zxe_variables = "--zxe-font: var(--" ++ prefix ++ "font-mono, ui-monospace
     "--zxe-panel: " ++ ref("popover") ++ "; --zxe-border: " ++ ref("border") ++ "; --zxe-hover: " ++ mix(ref("foreground"), 8, "transparent") ++ "; " ++
     "--zxe-error: " ++ ref("destructive") ++ "; --zxe-warning: " ++ ref("warning") ++ "; --zxe-info: " ++ ref("primary") ++ "; ";
 
-// No weights but for strong: a bold letter may be wider, and places are counted in columns.
+/// No weights but for strong: a bold letter may be wider, and places are counted in columns.
 pub const code_editor_tokens: []const Nested = tokens: {
     @setEvalBranchQuota(50_000);
     var out: []const Nested = &.{};
@@ -3991,7 +3996,6 @@ pub const code_editor_tokens: []const Nested = tokens: {
     };
 };
 
-// The SQL studio and the storage explorer.
 pub const studio_parts: []const Nested = &.{
     .{ ".studio, .storage", .{
         .extra = "--studio-bg: " ++ ref("background") ++ "; --studio-border: " ++ ref("border") ++ "; --studio-hover: " ++ ref("accent") ++ "; --studio-muted: " ++ ref("muted-foreground") ++ "; --studio-text: " ++ ref("foreground") ++ "; ",
@@ -4630,8 +4634,8 @@ pub const chat_note: Style = .{
     .text_align = .center,
 };
 
-// Scrolls from the bottom, so new text stays in view without a script. A new question snaps
-// there from anywhere, while its reply is still only dots; after that you can read further up.
+/// Scrolls from the bottom, so new text stays in view without a script. A new question snaps
+/// there from anywhere, while its reply is still only dots; after that you can read further up.
 pub const messages: Style = .{
     .flex = .number(1),
     .display = .flex,
@@ -4646,7 +4650,7 @@ pub const messages: Style = .{
     },
 };
 
-// Shows once you scroll up, in browsers with scroll-driven animations.
+/// Shows once you scroll up, in browsers with scroll-driven animations.
 pub const messages_latest: Style = .{
     .visibility = .hidden,
     .position = .sticky,
@@ -4711,7 +4715,7 @@ pub const file_note: Style = .{
     .white_space = .nowrap,
 };
 
-// Two panes where they fit. Where they don't, folders open from the list alone.
+/// Two panes where they fit. Where they don't, folders open from the list alone.
 pub const explorer: Style = .{
     .width = .percent(100),
     .min_width = .px(0),
@@ -4817,7 +4821,7 @@ pub const file_change: Style = .{
     },
 };
 
-// Two panes where they fit, by the width of the inbox itself rather than the window's.
+/// Two panes where they fit, by the width of the inbox itself rather than the window's.
 pub const inbox: Style = .{
     .width = .percent(100),
     .min_width = .px(0),
@@ -4858,6 +4862,14 @@ pub const inbox_side: Style = .{
         // Rows out of view cost nothing.
         .{ ":is(li, li + li)", .{ .margin = .px(0), .extra = "content-visibility: auto; contain-intrinsic-size: auto 76px; " } },
     },
+};
+
+/// Drawn before it is in view, or it would never come near.
+pub const inbox_more: Style = .{
+    .display = .flex,
+    .justify_content = .center,
+    .padding = .px(10),
+    .nest = &.{.{ sel(".inbox-side &"), .{ .extra = "content-visibility: visible; " } }},
 };
 
 pub const inbox_row: Style = .{
@@ -5126,7 +5138,6 @@ pub const prompt_box: Style = .{
             .extra = "outline: none; field-sizing: content; ",
         } },
         .{ "textarea::placeholder", .{ .color = .variable(prefix ++ "muted-foreground") } },
-        // Nothing to send yet.
         .{ sel("&:not(:has(.prompt-files)):has(textarea:placeholder-shown) button[type=submit]"), .{ .opacity = .number(0.45) } },
         // iPhones zoom in on smaller text.
         .{ "@media (pointer: coarse)", .{ .nest = &.{.{ "textarea", .{ .font_size = .px(16) } }} } },
@@ -5283,7 +5294,7 @@ pub const queue: Style = .{
     .background = .variable(prefix ++ "card"),
 };
 
-// Setting `--ansi-0` to `--ansi-15` replaces the terminal's colors.
+/// Setting `--ansi-0` to `--ansi-15` replaces the terminal's colors.
 const ansi: [16]struct { []const u8, []const u8 } = .{
     .{ "#24292f", "#6e7681" },
     .{ "#c41e2b", "#ff7b72" },
@@ -5419,7 +5430,6 @@ pub const context_use: Style = .{
     .hover = &.{ .background = .variable(prefix ++ "accent"), .color = .variable(prefix ++ "accent-foreground") },
     .nest = &.{
         .{ "&:focus-visible", focused },
-        // A ring that fills up.
         .{ "> i", .{
             .width = .px(14),
             .height = .px(14),
@@ -5430,7 +5440,7 @@ pub const context_use: Style = .{
     },
 };
 
-// It sits by the prompt box, so its panel opens above.
+/// It sits by the prompt box, so its panel opens above.
 pub const context_above: []const Nested = &.{
     .{ sel(".hover-card:has(> .context-use) > .hover-panel"), .{ .top = .auto, .bottom = .percent(100) } },
 };
@@ -5603,8 +5613,3 @@ fn mix(comptime color: []const u8, comptime percent: comptime_int, comptime with
 fn radius(comptime px: comptime_int) []const u8 {
     return std.fmt.comptimePrint("calc({s} {c} {d}px)", .{ ref("radius"), if (px < 0) '-' else '+', @abs(px) });
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const Style = zx.Style;
-const Nested = zx.style.Nested;

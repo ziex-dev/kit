@@ -1,17 +1,16 @@
-// The emails most apps send. `message` fills one in, and any part of the result can be changed before sending.
-const std = @import("std");
-const Allocator = std.mem.Allocator;
-const Block = @import("message.zx").Block;
-const Brand = @import("../email.zx").Brand;
-const Message = @import("message.zx").Message;
-const Row = @import("message.zx").Row;
+//! The emails most apps send. `message` fills one in, and any part of the result can be changed before sending.
 
-// Account
+const std = @import("std");
+const Brand = @import("Brand.zig");
+const Message = @import("Message.zx");
+
+const Allocator = std.mem.Allocator;
+const Block = Message.Block;
+const Row = Message.Row;
 
 pub const Welcome = struct {
     name: []const u8 = "",
     url: []const u8,
-    // What to do first.
     steps: []const []const u8 = &.{},
 
     pub fn message(t: Welcome, arena: Allocator, brand: Brand) !Message {
@@ -127,7 +126,7 @@ pub const PasswordChanged = struct {
     }
 };
 
-// Goes to the old address, whose owner may not know.
+/// Goes to the old address, whose owner may not know.
 pub const EmailChanged = struct {
     new_email: []const u8,
     url: []const u8,
@@ -176,7 +175,7 @@ pub const NewSignIn = struct {
 };
 
 pub const AccountDeleted = struct {
-    // How long it can still be undone, when it can.
+    /// How long it can still be undone, when it can.
     days: u16 = 0,
     url: []const u8 = "",
 
@@ -197,8 +196,6 @@ pub const AccountDeleted = struct {
         };
     }
 };
-
-// Team
 
 pub const Invite = struct {
     team: []const u8,
@@ -269,14 +266,12 @@ pub const Assigned = struct {
     }
 };
 
-// Billing
-
 pub const Receipt = struct {
     number: []const u8,
     date: []const u8,
     lines: []const Row,
     total: []const u8,
-    // Such as "Visa ending in 4242".
+    /// Such as "Visa ending in 4242".
     paid_with: []const u8 = "",
     url: []const u8 = "",
 
@@ -328,9 +323,7 @@ pub const InvoiceDue = struct {
 pub const PaymentFailed = struct {
     amount: []const u8,
     url: []const u8,
-    // When it is tried again.
     retry: []const u8 = "",
-    // When access ends without a payment.
     ends: []const u8 = "",
 
     pub fn message(t: PaymentFailed, arena: Allocator, brand: Brand) !Message {
@@ -354,7 +347,7 @@ pub const TrialEnding = struct {
     plan: []const u8,
     ends: []const u8,
     url: []const u8,
-    // What the plan costs after, when a card is on file.
+    /// What the plan costs after, when a card is on file.
     price: []const u8 = "",
 
     pub fn message(t: TrialEnding, arena: Allocator, brand: Brand) !Message {
@@ -438,8 +431,6 @@ pub const Refund = struct {
     }
 };
 
-// Orders
-
 pub const OrderConfirmed = struct {
     number: []const u8,
     lines: []const Row,
@@ -489,10 +480,8 @@ pub const OrderShipped = struct {
     }
 };
 
-// Updates
-
 pub const Digest = struct {
-    // Such as "this week".
+    /// Such as "this week".
     period: []const u8 = "this week",
     figures: []const Row,
     highlights: []const []const u8 = &.{},
@@ -516,7 +505,7 @@ pub const Digest = struct {
     }
 };
 
-// For product news and newsletters, which need a way to unsubscribe.
+/// For product news and newsletters, which need a way to unsubscribe.
 pub const Announcement = struct {
     title: []const u8,
     paragraphs: []const []const u8,
@@ -590,7 +579,7 @@ pub const Incident = struct {
     }
 };
 
-// A contact form, sent to you. Set the sender as `reply_to` when sending.
+/// A contact form, sent to you. Set the sender as `reply_to` when sending.
 pub const ContactForm = struct {
     name: []const u8,
     email: []const u8,

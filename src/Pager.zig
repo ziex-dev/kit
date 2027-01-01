@@ -1,4 +1,3 @@
-/// One page of a longer list, chosen by a query parameter.
 const Pager = @This();
 
 const std = @import("std");

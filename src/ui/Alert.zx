@@ -1,0 +1,17 @@
+const Alert = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Flash = @import("../Flash.zig");
+const Icon = @import("icon.zx").Icon;
+
+kind: Flash.Kind = .info,
+
+pub fn render(self: Alert, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class=`{css.class("alert")} is-{@tagName(self.kind)}` role={if (self.kind == .err) "alert" else "status"}>
+            {if (self.kind == .ok) (<Icon name={.check} />) else (<Icon name={.circle_alert} />)}
+            <div>{children}</div>
+        </div>
+    );
+}

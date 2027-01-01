@@ -1,10 +1,11 @@
 const std = @import("std");
 const zx = @import("zx");
+
 const Auth = zx.Auth;
 const Allocator = std.mem.Allocator;
 const VTable = Auth.Store.VTable;
 
-// The kit never reads or writes a database: every function here is the app's own.
+/// The kit never reads or writes a database: every function here is the app's own.
 pub const Options = struct {
     config: @FieldType(VTable, "config") = noConfig,
     authorize: @FieldType(VTable, "authorize"),
@@ -21,7 +22,7 @@ pub const Passkeys = struct {
     use: @FieldType(VTable, "usePasskey"),
     delete: @FieldType(VTable, "deletePasskey"),
 
-    // For an app without passkeys: there are never any, and adding one fails.
+    /// For an app without passkeys: there are never any, and adding one fails.
     pub const none: Passkeys = .{ .put = noPut, .get = noGet, .list = noList, .use = noUse, .delete = noDelete };
 };
 

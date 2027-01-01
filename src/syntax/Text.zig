@@ -5,12 +5,12 @@ const std = @import("std");
 
 source: std.ArrayList(u8) = .empty,
 parts: std.ArrayList(Part) = .empty,
-// In UTF-16 units, as the page counts.
+/// In UTF-16 units, as the page counts.
 len: u32 = 0,
 
 pub const Part = struct { node: u32, start: u32, end: u32, paints: bool };
 pub const Token = extern struct { start: u32, end: u32, kind: u32 };
-// `start` and `end` are in the node.
+/// `start` and `end` are in the node.
 pub const Piece = struct { node: u32, start: u32, end: u32, kind: u32 };
 
 pub fn append(text: *Text, gpa: std.mem.Allocator, node: u32, code: []const u8, paints: bool) !void {
@@ -25,7 +25,7 @@ pub fn endLine(text: *Text, gpa: std.mem.Allocator) !void {
     text.len += 1;
 }
 
-// Tokens are in order. One over several lines becomes a piece in each.
+/// Tokens are in order. One over several lines becomes a piece in each.
 pub fn split(text: Text, gpa: std.mem.Allocator, tokens: []const Token, out: *std.ArrayList(Piece)) !void {
     var first: usize = 0;
     for (tokens) |token| {

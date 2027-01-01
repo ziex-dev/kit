@@ -1,4 +1,3 @@
-/// A query that the build parsed, with what its captures and predicates mean.
 const Query = @This();
 
 const std = @import("std");
@@ -7,16 +6,16 @@ const Kind = @import("Kind.zig").Kind;
 const Pattern = @import("Pattern.zig");
 
 raw: *const c.Query,
-// By capture.
+/// By capture.
 styles: []const Style,
 rules: []const Rule,
 content: ?u32,
-// The capture whose text names the language, as after a code fence.
+/// The capture whose text names the language, as after a code fence.
 language: ?u32,
 
 pub const Style = union(enum) {
     paint: Kind,
-    // The `\\` that starts each line of the node.
+    /// The `\\` that starts each line of the node.
     line_prefix,
     ignore,
 
@@ -26,7 +25,7 @@ pub const Style = union(enum) {
     }
 };
 
-// What `(#…)` says of a pattern.
+/// What `(#…)` says of a pattern.
 pub const Rule = struct {
     predicates: []const Predicate,
     language: []const u8,
@@ -88,7 +87,7 @@ const Predicate = struct {
 
     const Name = enum { @"eq?", @"not-eq?", @"match?", @"not-match?", @"lua-match?", @"not-lua-match?", @"any-of?", @"not-any-of?" };
 
-    // Null for those that say nothing about the text, such as `is-not?`.
+    /// Null for those that say nothing about the text, such as `is-not?`.
     fn init(arena: std.mem.Allocator, raw: *const c.Query, text: []const u8, args: []const c.Step) !?Predicate {
         const name = std.meta.stringToEnum(Name, text) orelse return null;
         if (args[0].type != .capture) return null;

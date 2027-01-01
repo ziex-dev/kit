@@ -1,0 +1,18 @@
+/// Questions to begin with. The one picked is the event's `value()`.
+const Suggestions = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+items: []const []const u8,
+onpick: ?zx.EventHandler = null,
+label: []const u8 = "Suggestions",
+
+pub fn render(self: Suggestions, allocator: zx.Allocator) ?zx.Component {
+    if (self.items.len == 0) return null;
+    return (
+        <div @{allocator} class={css.class("suggestions")} role="group" aria-label={self.label}>
+            {for (self.items) |item| (<button type="button" value={item} onclick={self.onpick}>{item}</button>)}
+        </div>
+    );
+}

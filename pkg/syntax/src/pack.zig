@@ -1,5 +1,7 @@
-// Packs a file with gzip: pack <in> <out>
+//! Packs a file with gzip: pack <in> <out>
+
 const std = @import("std");
+
 const flate = std.compress.flate;
 
 pub fn main(init: std.process.Init) !void {

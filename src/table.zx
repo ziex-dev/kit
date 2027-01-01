@@ -1,3 +1,14 @@
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("css.zig");
+const url = @import("url.zig");
+const Alert = @import("ui/Alert.zx");
+const Icon = @import("ui/icon.zx").Icon;
+const Option = @import("Option.zig");
+const Pager = @import("Pager.zig");
+const Pagination = @import("ui/Pagination.zx");
+const Select = @import("ui/Select.zx");
+
 pub fn Column(comptime Row: type) type {
     return struct {
         field: std.meta.FieldEnum(Row),
@@ -16,7 +27,7 @@ pub fn Options(comptime Row: type) type {
         empty: []const u8 = "Nothing found.",
         one: []const u8 = "row",
         many: []const u8 = "rows",
-        // In pixels. Virtual scrolling needs every row to be exactly this tall.
+        /// In pixels. Virtual scrolling needs every row to be exactly this tall.
         row_height: u32 = 44,
         height: u32 = 480,
     };
@@ -72,7 +83,7 @@ pub fn Table(comptime RowType: type, comptime options: Options(RowType)) type {
                 return out;
             }
 
-            // Safe in SQL: it only ever holds field names.
+            /// Safe in SQL: it only ever holds field names.
             pub fn orderBy(query: Query) ?[]const u8 {
                 const sort = query.sort orelse return null;
                 return switch (sort.field) {
@@ -123,7 +134,7 @@ pub fn Table(comptime RowType: type, comptime options: Options(RowType)) type {
             }
         };
 
-        // Any page can reach the event, so `load` has to check who may see the rows.
+        /// Any page can reach the event, so `load` has to check who may see the rows.
         pub fn Server(comptime load: anytype, comptime server: ServerOptions) type {
             return struct {
                 pub const Data = struct { view: View, found: Found, pathname: []const u8 = "", search: []const u8 = "" };
@@ -181,7 +192,7 @@ pub fn Table(comptime RowType: type, comptime options: Options(RowType)) type {
                     );
                 }
 
-                // Has to be `pub` in the file of the component, or Ziex can't find it.
+                /// Has to be `pub` in the file of the component, or Ziex can't find it.
                 pub fn update(e: *zx.server.Event, view: View, data: zx.State(?Data).Setter, failed: zx.State(bool).Setter, control: Control) void {
                     if (server.reload) @compileError("a table with `.reload` has no server event");
                     const value = e.value() orelse "";
@@ -334,7 +345,7 @@ pub fn Table(comptime RowType: type, comptime options: Options(RowType)) type {
             return if (now.descending) null else .{ .field = field, .descending = true };
         }
 
-        // Returns the column's own copy, since `value` is freed with the event.
+        /// Returns the column's own copy, since `value` is freed with the event.
         fn known(i: usize, value: []const u8) []const u8 {
             inline for (columns, 0..) |column, at| if (column.filter and at == i) {
                 for (choices(@FieldType(Row, @tagName(column.field)))) |option| if (std.mem.eql(u8, option.value, value)) return option.value;
@@ -538,17 +549,6 @@ fn compare(a: anytype, b: @TypeOf(a)) std.math.Order {
         else => .eq,
     };
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const css = @import("css.zig");
-const url = @import("url.zig");
-const Option = @import("Option.zig");
-const Pager = @import("Pager.zig");
-const Pagination = @import("pagination.zx").Pagination;
-const Select = @import("select.zx").Select;
-const Icon = @import("icon.zx").Icon;
-const Alert = @import("alert.zx").Alert;
 
 test Table {
     const Role = enum { admin, member };

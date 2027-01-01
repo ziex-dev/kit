@@ -1,0 +1,81 @@
+/// Which model runs, and how hard it thinks. Two selects, so a form can send them without a script.
+const ModelSelector = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Option = @import("../Option.zig");
+
+models: []const Model,
+value: []const u8 = "",
+name: []const u8 = "model",
+efforts: []const Option = &.{},
+effort: []const u8 = "",
+effort_name: []const u8 = "effort",
+disabled: bool = false,
+/// What was picked is the event's `value()`.
+onmodel: ?zx.EventHandler = null,
+oneffort: ?zx.EventHandler = null,
+
+pub const Model = struct {
+    value: []const u8,
+    label: []const u8,
+    /// Models with the same one next to each other are grouped.
+    provider: []const u8 = "",
+    disabled: bool = false,
+};
+
+pub fn render(self: ModelSelector, allocator: zx.Allocator) !zx.Component {
+    const groups = try grouped(allocator, self.models);
+    return (
+        <span @{allocator} class={css.class("model-selector")}>
+            <select name={self.name} aria-label="Model" disabled={self.disabled} onchange={self.onmodel}>
+                {for (groups) |group| (
+                    <>
+                        {if (group[0].provider.len > 0) (
+                            <optgroup label={group[0].provider}><Models models={group} value={self.value} /></optgroup>
+                        ) else (<Models models={group} value={self.value} />)}
+                    </>
+                )}
+            </select>
+            {if (self.efforts.len > 0) (
+                <select name={self.effort_name} aria-label="Effort" disabled={self.disabled} onchange={self.oneffort}>
+                    {for (self.efforts) |effort| (<option value={effort.value} selected={std.mem.eql(u8, effort.value, self.effort)} disabled={effort.disabled}>{effort.label}</option>)}
+                </select>
+            )}
+        </span>
+    );
+}
+
+fn Models(allocator: zx.Allocator, props: struct { models: []const Model, value: []const u8 }) zx.Component {
+    return (
+        <fragment @{allocator}>
+            {for (props.models) |model| (<option value={model.value} selected={std.mem.eql(u8, model.value, props.value)} disabled={model.disabled}>{model.label}</option>)}
+        </fragment>
+    );
+}
+
+fn grouped(arena: std.mem.Allocator, models: []const Model) ![]const []const Model {
+    var out: std.ArrayList([]const Model) = .empty;
+    var start: usize = 0;
+    for (models, 1..) |model, end| {
+        if (end < models.len and std.mem.eql(u8, models[end].provider, model.provider)) continue;
+        try out.append(arena, models[start..end]);
+        start = end;
+    }
+    return out.items;
+}
+
+test grouped {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const models: []const Model = &.{
+        .{ .value = "a", .label = "A", .provider = "X" },
+        .{ .value = "b", .label = "B", .provider = "X" },
+        .{ .value = "c", .label = "C" },
+    };
+    const groups = try grouped(arena.allocator(), models);
+    try std.testing.expectEqual(2, groups.len);
+    try std.testing.expectEqual(2, groups[0].len);
+    try std.testing.expectEqual(0, (try grouped(arena.allocator(), &.{})).len);
+}

@@ -1,0 +1,10 @@
+const Tooltip = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+text: []const u8,
+
+pub fn render(self: Tooltip, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<span @{allocator} class={css.class("tooltip")}>{children}<span role="tooltip">{self.text}</span></span>);
+}

@@ -8,15 +8,16 @@ const css = @import("../css.zig");
 const languages = @import("languages.zig");
 const Language = @import("Language.zig");
 const Text = @import("Text.zig");
+
 const js = zx.client.js;
 
-// What `highlight` of a language reports, in this order after `plain`. `pkg/syntax/src/Kind.zig` starts with the same list.
+/// What `highlight` of a language reports, in this order after `plain`. `pkg/syntax/src/Kind.zig` starts with the same list.
 pub const kinds: []const []const u8 = &.{
     "comment",  "keyword", "string",    "number",      "constant", "type",    "function",
     "property", "tag",     "attribute", "punctuation", "inserted", "deleted",
 };
 
-// Longer code would keep the page waiting.
+/// Longer code would keep the page waiting.
 const max_size = 256 * 1024;
 
 var registry: js.Object = undefined;
@@ -27,7 +28,7 @@ var blocks: std.AutoArrayHashMapUnmanaged(u32, *Block) = .empty;
 var last_id: u32 = 0;
 var is_started = false;
 var is_waiting = false;
-// Between two rounds, longer when they take long.
+/// Between two rounds, longer when they take long.
 var pause: f64 = 40;
 
 pub fn start() void {
@@ -70,7 +71,7 @@ fn register() !void {
     inline for (kinds, highlights) |kind, one| try registry.call(void, "set", .{ js.string(css.prefix ++ "syntax-" ++ kind), one });
 }
 
-// Observing an element again does nothing.
+/// Observing an element again does nothing.
 fn find() !void {
     const document = try js.global.get(js.Object, "document");
     defer document.deinit();
@@ -165,7 +166,6 @@ const Block = struct {
     element: js.Object,
     is_visible: bool = false,
     is_changed: bool = true,
-    // Text nodes, and the colored ranges in them.
     nodes: std.ArrayList(js.Object) = .empty,
     pieces: std.ArrayList(Text.Piece) = .empty,
     ranges: std.ArrayList(js.Object) = .empty,
@@ -232,7 +232,7 @@ const Block = struct {
         try block.show(&nodes, pieces.items);
     }
 
-    // Keeps the ranges that are still right, so code that is being written only gets the new ones.
+    /// Keeps the ranges that are still right, so code that is being written only gets the new ones.
     fn show(block: *Block, nodes: *std.ArrayList(js.Object), pieces: []const Text.Piece) !void {
         var kept: usize = 0;
         var node: ?u32 = null;
@@ -276,7 +276,7 @@ const Block = struct {
     }
 };
 
-// A diff has two texts: the new code, and the old code, of which only its own lines are colored.
+/// A diff has two texts: the new code, and the old code, of which only its own lines are colored.
 fn read(element: js.Object, gpa: std.mem.Allocator, nodes: *std.ArrayList(js.Object)) ![]Text {
     const lines = try element.call(js.Object, "querySelectorAll", .{js.string("[data-line]")});
     defer lines.deinit();

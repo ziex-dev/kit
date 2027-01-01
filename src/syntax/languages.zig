@@ -1,6 +1,7 @@
+const std = @import("std");
 const lines = @import("kit_options").languages;
 
-// One of `languages` in `kit.init`.
+/// One of `languages` in `kit.init`.
 pub const Language = if (lines.len == 0) enum {} else @Enum(u8, .exhaustive, &names, &std.simd.iota(u8, lines.len));
 
 const names: [lines.len][]const u8 = names: {
@@ -18,7 +19,7 @@ pub fn fileOf(language: Language) []const u8 {
     return std.mem.cutScalar(u8, lines[@backingInt(language)], ' ').?[0];
 }
 
-// By any of its names, as after a code fence: `js`, or `ts title=a.ts`.
+/// By any of its names, as after a code fence: `js`, or `ts title=a.ts`.
 pub fn find(text: []const u8) ?Language {
     if (comptime lines.len == 0) return null;
     var given = std.mem.tokenizeAny(u8, text, " \t,{");
@@ -30,8 +31,6 @@ pub fn find(text: []const u8) ?Language {
     }
     return null;
 }
-
-const std = @import("std");
 
 test find {
     try std.testing.expectEqual(null, find(""));

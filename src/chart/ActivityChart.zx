@@ -1,0 +1,50 @@
+/// A square for each day in columns of weeks. `first` is the weekday of the first day, from 0.
+const ActivityChart = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Ramp = @import("Ramp.zx");
+
+title: []const u8,
+description: []const u8 = "",
+days: []const Day,
+first: u3 = 0,
+unit: []const u8 = "",
+
+pub const Day = struct { label: []const u8, value: f64 };
+
+pub fn render(self: ActivityChart, allocator: zx.Allocator) zx.Component {
+    const format: Format = .{ .unit = self.unit };
+    var highest: f64 = 0;
+    var total: f64 = 0;
+    for (self.days) |day| if (std.math.isFinite(day.value)) {
+        highest = @max(highest, day.value);
+        total += day.value;
+    };
+    return (
+        <Frame @{allocator} title={self.title} description={self.description}>
+            <div class={css.class("chart-days")} role="img" aria-label=`{format.text(allocator, total)} in {self.days.len} days`>
+                {for (self.days, 0..) |day, i| (
+                    <span class={css.class("chart-cell")} data-tip=`{day.label}: {format.text(allocator, day.value)}` style=`--level:{step(day.value, highest)}%{if (i == 0) ";grid-row-start:" else ""}{if (i == 0) weekdays[self.first] else ""}`></span>
+                )}
+            </div>
+            <Ramp low="Less" high="More" />
+        </Frame>
+    );
+}
+
+const weekdays: [8][]const u8 = .{ "1", "2", "3", "4", "5", "6", "7", "7" };
+
+fn step(value: f64, highest: f64) f64 {
+    return @ceil(Ramp.level(value, highest) / 25) * 25;
+}
+
+test step {
+    try std.testing.expectEqual(0, step(0, 10));
+    try std.testing.expectEqual(25, step(1, 10));
+    try std.testing.expectEqual(100, step(10, 10));
+    try std.testing.expectEqual(0, step(std.math.nan(f64), 10));
+}

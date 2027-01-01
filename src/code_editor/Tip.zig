@@ -5,18 +5,19 @@ const Tip = @This();
 const std = @import("std");
 const core = @import("core.zig");
 const dom = @import("dom.zig");
+const features = @import("features.zig");
 const html = @import("html.zig");
 const markdown = @import("markdown.zig");
 const popup = @import("popup.zig");
-const features = @import("features.zig");
 const View = @import("View.zig");
+
 const Element = dom.Element;
 const gpa = dom.gpa;
 
 view: *View,
 hover: ?Element = null,
 hover_listeners: dom.Listeners = .{},
-// What it's about; the pointer may move over it.
+/// What it's about; the pointer may move over it.
 span: features.Span = .{ .from = 0, .to = 0 },
 hover_ticket: ?features.Ticket = null,
 hover_pos: u32 = 0,
@@ -62,8 +63,6 @@ pub fn closeSignature(self: *Tip) void {
     }
     self.signature = null;
 }
-
-// --- Hovers --- //
 
 pub fn pointerAt(self: *Tip, x: f64, y: f64) void {
     self.x = x;
@@ -189,8 +188,6 @@ fn onClick(self: *Tip, e: dom.Event) void {
     if (std.mem.startsWith(u8, url, "http")) dom.window().call("open", .{ url, "_blank", "noopener,noreferrer" });
 }
 
-// --- Signatures --- //
-
 pub fn askSignature(self: *Tip, trigger: ?[]const u8) bool {
     const v = self.view;
     const p = v.provides(.signature) orelse return false;
@@ -215,7 +212,7 @@ pub fn cursorMoved(self: *Tip) void {
     if (self.signature != null) _ = self.askSignature(null);
 }
 
-// Null when the cursor isn't in a call.
+/// Null when the cursor isn't in a call.
 pub fn giveSignature(self: *Tip, t: features.Ticket, given: ?features.Signature) void {
     const v = self.view;
     if (!v.isCurrent(t) or self.signature_ticket == null or self.signature_ticket.?.serial != t.serial) return;

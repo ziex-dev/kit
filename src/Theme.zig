@@ -4,8 +4,10 @@ const Theme = @This();
 const std = @import("std");
 const zx = @import("zx");
 const prefix = @import("css.zig").prefix;
-pub const Color = zx.style.Color;
+
 const Writer = std.Io.Writer;
+
+pub const Color = zx.style.Color;
 
 light: Palette,
 dark: ?Palette = null,

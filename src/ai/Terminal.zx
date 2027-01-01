@@ -1,0 +1,86 @@
+/// A command and what it printed, in the colors it printed it. Open while it runs or once it failed.
+const Terminal = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Ansi = @import("Ansi.zig");
+const Icon = @import("../ui/icon.zx").Icon;
+const State = @import("state.zig").State;
+const Trace = @import("Trace.zx");
+
+command: []const u8,
+output: []const u8 = "",
+state: State = .done,
+exit_code: ?u8 = null,
+note: []const u8 = "",
+max_height: []const u8 = "280px",
+open: ?bool = null,
+
+pub fn render(self: Terminal, allocator: zx.Allocator) !zx.Component {
+    const state: State = if (self.state == .done and (self.exit_code orelse 0) != 0) .failed else self.state;
+    const title = try allocator.print("{s} {s}", .{ state.verb(), self.command });
+    const note = if (self.note.len > 0) self.note else if (state == .failed and self.exit_code != null) try allocator.print("Exit code {d}", .{self.exit_code.?}) else "";
+    return (
+        <Trace @{allocator} {title} icon={(<Icon @{allocator} name={.terminal} />)} {state} {note} open={self.open orelse (state == .running or state == .failed)}>
+            <Screen command={self.command} output={self.output} max_height={self.max_height} />
+        </Trace>
+    );
+}
+
+fn Screen(allocator: zx.Allocator, props: struct { command: []const u8, output: []const u8, max_height: []const u8 }) !zx.Component {
+    const runs = try Ansi.parse(allocator, props.output);
+    return (
+        <div @{allocator} class={css.class("terminal")} style=`max-height:{props.max_height}` tabindex="0" role="group" aria-label="Terminal" translate="no">
+            <pre><span class="is-prompt" aria-hidden="true">$ </span>{props.command}{if (runs.len > 0) "\n" else ""}{for (runs) |run| (<Span {run} />)}</pre>
+        </div>
+    );
+}
+
+fn Span(allocator: zx.Allocator, props: struct { run: Ansi.Run }) !zx.Component {
+    const run = props.run;
+    if (std.meta.eql(run.look, Ansi.Look{})) return (<fragment @{allocator}>{run.text}</fragment>);
+    return (<span @{allocator} class={try classOf(allocator, run.look)} style={try styleOf(allocator, run.look)}>{run.text}</span>);
+}
+
+fn classOf(allocator: zx.Allocator, look: Ansi.Look) !?[]const u8 {
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    const w = &out.writer;
+    inline for (.{ "bold", "dim", "italic", "underline", "strike", "inverse" }) |name| {
+        if (@field(look, name)) try w.writeAll("is-" ++ name ++ " ");
+    }
+    if (inkOf(look) == .theme) try w.print("is-color-{d} ", .{inkOf(look).theme});
+    if (paperOf(look) == .theme) try w.print("is-on-{d} ", .{paperOf(look).theme});
+    const names = std.mem.trimEnd(u8, out.written(), " ");
+    return if (names.len > 0) names else null;
+}
+
+fn styleOf(allocator: zx.Allocator, look: Ansi.Look) !?[]const u8 {
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    if (rgbOf(inkOf(look))) |rgb| try out.writer.print("color:rgb({d} {d} {d});", .{ rgb[0], rgb[1], rgb[2] });
+    if (rgbOf(paperOf(look))) |rgb| try out.writer.print("background:rgb({d} {d} {d});", .{ rgb[0], rgb[1], rgb[2] });
+    return if (out.written().len > 0) out.written() else null;
+}
+
+fn rgbOf(color: Ansi.Color) ?[3]u8 {
+    return if (color == .rgb) color.rgb else null;
+}
+
+fn inkOf(look: Ansi.Look) Ansi.Color {
+    return if (look.inverse) look.background else look.color;
+}
+
+fn paperOf(look: Ansi.Look) Ansi.Color {
+    return if (look.inverse) look.color else look.background;
+}
+
+test Terminal {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Terminal @allocator={arena.allocator()} command="make" output={"\x1b[31m<b>\x1b[0m"} exit_code={2} />).render(&out.writer, .{});
+    const html = out.written();
+    try std.testing.expect(std.mem.find(u8, html, "Failed to run make") != null);
+    try std.testing.expect(std.mem.find(u8, html, "Exit code 2") != null);
+    try std.testing.expect(std.mem.find(u8, html, "is-color-1\">&lt;b&gt;</span>") != null);
+}

@@ -1,8 +1,23 @@
-// Everything a key or a button does to the text, as changes to a list of blocks.
-// Each returns whether it did something; if not, the key keeps its usual effect.
+const std = @import("std");
+const inlines = @import("inlines.zig");
+const max_depth = @import("blocks.zig").max_depth;
+const model = @import("model.zig");
+const view = @import("view.zig");
+const Tools = @import("commands.zig").Tools;
+
+const Allocator = std.mem.Allocator;
+const Block = model.Block;
+const Doc = model.Doc;
+const Item = model.Item;
+const Kind = model.Kind;
+const Mark = model.Mark;
+const Marks = model.Marks;
+const Span = model.Span;
+
+/// Everything a key or a button does to the text, as changes to a list of blocks.
+/// Each returns whether it did something; if not, the key keeps its usual effect.
 pub const Style = enum { paragraph, h1, h2, h3, h4, h5, h6, bullet, ordered, task, quote, callout, code };
 
-// Gives the selected blocks a style, or takes it away when they all have it.
 pub fn setStyle(doc: *Doc, style: Style) !bool {
     const at = doc.selection() orelse return false;
     const first = at.from.block;
@@ -73,7 +88,6 @@ fn restyle(doc: *Doc, block: *Block, style: Style) !void {
     block.spans = spans;
 }
 
-// Lines of code as text with breaks.
 fn linesOf(arena: Allocator, spans: []const Span) !std.ArrayList(Span) {
     var out: std.ArrayList(Span) = .empty;
     for (spans) |span| {
@@ -98,7 +112,7 @@ fn dropEnds(block: *Block) !void {
     }
 }
 
-// An item can only be one level below the item above it.
+/// An item can only be one level below the item above it.
 fn settleDepths(doc: *Doc) void {
     var allowed: u8 = 0;
     for (doc.blocks.items) |*block| switch (block.kind) {
@@ -110,7 +124,7 @@ fn settleDepths(doc: *Doc) void {
     };
 }
 
-// Tab and Shift+Tab, with what is nested below.
+/// Tab and Shift+Tab, with what is nested below.
 pub fn indent(doc: *Doc, direction: enum { in, out }) Allocator.Error!bool {
     const at = doc.selection() orelse return false;
     const list = doc.blocks.items;
@@ -158,7 +172,6 @@ fn indentCode(doc: *Doc, at: Doc.Range, is_in: bool) !bool {
     if (at.from.block != at.to.block) return true;
     const block = &doc.blocks.items[at.from.block];
     if (is_in and at.from.span == at.to.span) return insertText(doc, "    ");
-    // Every line the selection touches.
     var out: std.ArrayList(Span) = .empty;
     const before = try model.plainOf(doc.arena, block.spans.items[0..at.from.span]);
     const line_start = if (std.mem.findScalarLast(u8, before, '\n')) |n| n + 1 else 0;
@@ -194,14 +207,13 @@ fn indentCode(doc: *Doc, at: Doc.Range, is_in: bool) !bool {
     return true;
 }
 
-// Enter.
+/// Enter.
 pub fn split(doc: *Doc) Allocator.Error!bool {
     _ = try deleteSelection(doc);
     const at = (doc.selection() orelse return false).from;
     const block = &doc.blocks.items[at.block];
     switch (block.kind) {
         .code, .raw => {
-            // On an empty last line, out of the code.
             const before = try model.plainOf(doc.arena, block.spans.items[0..at.span]);
             const after = try model.plainOf(doc.arena, block.spans.items[at.span..]);
             if (after.len == 0 and before.len > 0 and before[before.len - 1] == '\n') {
@@ -269,7 +281,6 @@ fn hasContent(spans: []const Span) bool {
     return false;
 }
 
-// A paragraph below, with the caret in it.
 fn addBelow(doc: *Doc, i: usize) !bool {
     dropSelection(doc);
     var block: Block = .{};
@@ -289,7 +300,7 @@ fn dropSelection(doc: *Doc) void {
     }
 }
 
-// Ctrl+Enter: on with a paragraph below this block, or a done task.
+/// Ctrl+Enter: on with a paragraph below this block, or a done task.
 pub fn leave(doc: *Doc) !bool {
     const at = doc.selection() orelse return false;
     const block = &doc.blocks.items[at.to.block];
@@ -300,7 +311,7 @@ pub fn leave(doc: *Doc) !bool {
     return addBelow(doc, at.to.block);
 }
 
-// Shift+Enter.
+/// Shift+Enter.
 pub fn breakLine(doc: *Doc) Allocator.Error!bool {
     _ = try deleteSelection(doc);
     const at = (doc.selection() orelse return false).from;
@@ -315,7 +326,7 @@ pub fn breakLine(doc: *Doc) Allocator.Error!bool {
 
 pub const Joined = enum { no, yes, picture };
 
-// Backspace at the start of a block. `picture` when a picture is above, which is selected first.
+/// Backspace at the start of a block. `picture` when a picture is above, which is selected first.
 pub fn joinBefore(doc: *Doc) !Joined {
     const at = doc.selection() orelse return .no;
     if (!std.meta.eql(at.from, at.to)) return if (try deleteSelection(doc)) .yes else .no;
@@ -358,7 +369,7 @@ pub fn joinBefore(doc: *Doc) !Joined {
     return .yes;
 }
 
-// Delete at the end of a block.
+/// Delete at the end of a block.
 pub fn joinAfter(doc: *Doc) !Joined {
     const at = doc.selection() orelse return .no;
     if (!std.meta.eql(at.from, at.to)) return if (try deleteSelection(doc)) .yes else .no;
@@ -435,7 +446,7 @@ pub fn insertText(doc: *Doc, text: []const u8) Allocator.Error!bool {
     return true;
 }
 
-// Pasted blocks. Text goes on in the block with the caret, on both sides of them.
+/// Pasted blocks. Text goes on in the block with the caret, on both sides of them.
 pub fn insertBlocks(doc: *Doc, pasted: []const Block) !bool {
     if (pasted.len == 0) return false;
     _ = try deleteSelection(doc);
@@ -491,7 +502,7 @@ pub fn insertBlocks(doc: *Doc, pasted: []const Block) !bool {
     return true;
 }
 
-// Whether text was written as Markdown, rather than only being readable as such.
+/// Whether text was written as Markdown, rather than only being readable as such.
 pub fn isMarkdown(pasted: []const Block) bool {
     for (pasted) |*block| {
         if (block.kind != .paragraph) return true;
@@ -507,7 +518,7 @@ pub fn insertBlock(doc: *Doc, kind: Kind) !bool {
     return insertBlocks(doc, &.{.{ .kind = kind }});
 }
 
-// Bold and such, on the selection or on what is typed next.
+/// Bold and such, on the selection or on what is typed next.
 pub fn toggleMark(doc: *Doc, mark: Mark) !bool {
     const at = doc.selection() orelse return false;
     if (std.meta.eql(at.from, at.to)) {
@@ -533,7 +544,6 @@ pub fn toggleMark(doc: *Doc, mark: Mark) !bool {
     return true;
 }
 
-// The spans of text in the selection.
 const Selected = struct {
     doc: *Doc,
     at: Doc.Range,
@@ -560,7 +570,7 @@ const Selected = struct {
     }
 };
 
-// Links the selection, the link around the caret, or else the address itself. Without an address it unlinks.
+/// Links the selection, the link around the caret, or else the address itself. Without an address it unlinks.
 pub fn setLink(doc: *Doc, address: []const u8) !bool {
     const at = doc.selection() orelse return false;
     const target = try model.targetOf(doc.arena, address);
@@ -592,7 +602,7 @@ pub fn setLink(doc: *Doc, address: []const u8) !bool {
 
 pub const Typed = enum { nothing, text, block };
 
-// Markdown typed by hand takes effect when its last character is there.
+/// Markdown typed by hand takes effect when its last character is there.
 pub fn applyTyped(doc: *Doc, tools: Tools) !Typed {
     const at = doc.selection() orelse return .nothing;
     if (!std.meta.eql(at.from, at.to)) return .nothing;
@@ -661,7 +671,7 @@ fn typedStyle(block: *const Block, text: []const u8) ?TypedStyle {
     return .{ .style = .{ .style = .ordered, .start = start, .marker = end } };
 }
 
-// Enter after "```zig", which makes a code block of it.
+/// Enter after "```zig", which makes a code block of it.
 pub fn applyFence(doc: *Doc) !bool {
     const at = doc.selection() orelse return false;
     if (!std.meta.eql(at.from, at.to)) return false;
@@ -716,7 +726,7 @@ fn replaceTyped(doc: *Doc, block: *Block, caret: usize, last: Span, open: usize,
     return true;
 }
 
-// What is typed after a "/" at the caret, for the menu.
+/// What is typed after a "/" at the caret, for the menu.
 pub fn slashOf(doc: *const Doc) ?[]const u8 {
     const at = doc.selection() orelse return null;
     if (!std.meta.eql(at.from, at.to) or at.from.span == 0) return null;
@@ -738,7 +748,6 @@ pub fn dropSlash(doc: *Doc) bool {
     return true;
 }
 
-// The selected blocks, for the clipboard.
 pub fn selected(doc: *const Doc) ![]const Block {
     const at = doc.selection() orelse return &.{};
     var out: std.ArrayList(Block) = .empty;
@@ -763,9 +772,9 @@ pub const Status = struct {
     tag: model.Tag = .paragraph,
     style: ?Style = .paragraph,
     marks: Marks = .{},
-    // What stands in the parentheses of the link the selection is in.
+    /// What stands in the parentheses of the link the selection is in.
     link: []const u8 = "",
-    // The language of code, or the name of a callout.
+    /// The language of code, or the name of a callout.
     name: []const u8 = "",
     is_range: bool = false,
 };
@@ -802,7 +811,7 @@ pub fn statusOf(doc: *const Doc) ?Status {
     return out;
 }
 
-// The language of code, before anything else on its first line, or the name of a callout.
+/// The language of code, before anything else on its first line, or the name of a callout.
 pub fn rename(doc: *Doc, name: []const u8) !bool {
     const at = doc.selection() orelse return false;
     const block = &doc.blocks.items[at.from.block];
@@ -825,22 +834,7 @@ pub fn toggleTask(doc: *Doc, i: usize) !bool {
     return true;
 }
 
-const std = @import("std");
-const inlines = @import("inlines.zig");
-const model = @import("model.zig");
-const view = @import("view.zig");
-const Tools = @import("commands.zig").Tools;
-const max_depth = @import("blocks.zig").max_depth;
-const Allocator = std.mem.Allocator;
-const Block = model.Block;
-const Doc = model.Doc;
-const Item = model.Item;
-const Kind = model.Kind;
-const Mark = model.Mark;
-const Marks = model.Marks;
-const Span = model.Span;
-
-// Tests write a caret as `^`, and the other end of a selection as `@`.
+/// Tests write a caret as `^`, and the other end of a selection as `@`.
 const Case = struct {
     arena: std.heap.ArenaAllocator,
     document: Document,
@@ -878,7 +872,6 @@ const Case = struct {
         return out;
     }
 
-    // Through the page and back, then as Markdown.
     fn expect(case: *Case, expected: []const u8, given: *Doc) !void {
         const arena = case.arena.allocator();
         const root = try view.write(arena, given.blocks.items, .{});
@@ -1094,7 +1087,6 @@ test "random edits" {
                 12 => _ = try leave(&doc),
                 else => _ = try selected(&doc),
             }
-            // Through the page, with the selection somewhere else in it.
             const root = try view.write(arena, doc.blocks.items, .{});
             try std.testing.expect(try Case.html.selectionOf(arena, root) != null);
             var out: std.Io.Writer.Allocating = .init(arena);

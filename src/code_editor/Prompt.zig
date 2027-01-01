@@ -5,11 +5,12 @@ const Prompt = @This();
 const std = @import("std");
 const core = @import("core.zig");
 const dom = @import("dom.zig");
+const features = @import("features.zig");
 const html = @import("html.zig");
 const input = @import("input.zig");
-const features = @import("features.zig");
 const popup = @import("popup.zig");
 const View = @import("View.zig");
+
 const Element = dom.Element;
 const Command = core.Command;
 const gpa = dom.gpa;
@@ -19,7 +20,6 @@ const Kind = enum { commands, line, symbols, rename, actions, places };
 const Choice = struct {
     label: []const u8,
     detail: []const u8 = "",
-    // On the right, like a key.
     hint: []const u8 = "",
     depth: u32 = 0,
 };
@@ -27,7 +27,6 @@ const Choice = struct {
 const Match = struct { index: u32, score: i32, positions: []const u16 };
 
 view: *View,
-// What the open one is about.
 arena: std.heap.ArenaAllocator,
 kind: ?Kind = null,
 panel: ?Element = null,
@@ -41,7 +40,7 @@ ticket: ?features.Ticket = null,
 command_list: []const Command = &.{},
 spans: []const features.Span = &.{},
 found: []const features.Place = &.{},
-// The selection to go back to when nothing is chosen.
+/// The selection to go back to when nothing is chosen.
 before: core.Model.Range = .at(0),
 closing: bool = false,
 
@@ -71,7 +70,7 @@ const Look = struct {
     at_cursor: bool = false,
 };
 
-// Whatever is to be shown is in `arena` by now.
+/// Whatever is to be shown is in `arena` by now.
 fn show(self: *Prompt, kind: Kind, look: Look) void {
     self.drop();
     const v = self.view;
@@ -121,7 +120,7 @@ pub fn close(self: *Prompt) bool {
     return true;
 }
 
-// Like closing it, but the cursor goes back too.
+/// Like closing it, but the cursor goes back too.
 fn cancel(self: *Prompt) void {
     const moved = self.kind == .symbols or self.kind == .line;
     const back = self.before;
@@ -135,8 +134,6 @@ fn reset(self: *Prompt) std.mem.Allocator {
     self.matches = &.{};
     return self.arena.allocator();
 }
-
-// --- What is asked --- //
 
 const hidden = std.EnumSet(Command).init(.{
     .cursor_left = true,
@@ -280,8 +277,6 @@ fn keepPlaces(self: *Prompt, list: []const features.Place) !void {
     self.found = kept;
 }
 
-// --- Choosing --- //
-
 fn text_(self: *const Prompt) []const u8 {
     const f = self.field orelse return "";
     return f.string(gpa, "value");
@@ -362,7 +357,7 @@ fn onInput(self: *Prompt, _: dom.Event) void {
     self.preview();
 }
 
-// `12`, `12:5`, and from the end `-1`.
+/// `12`, `12:5`, and from the end `-1`.
 fn toLine(self: *Prompt) void {
     const b = self.view.buffer orelse return;
     const typed = self.text_();
@@ -396,7 +391,6 @@ fn onFocusOut(self: *Prompt, e: dom.Event) void {
         defer to.deinit();
         if (p.contains(to.value)) return;
     } else {
-        // Another window, which one comes back from.
         const doc = dom.document();
         defer doc.deinit();
         if (!(doc.call(bool, "hasFocus", .{}) catch true)) return;

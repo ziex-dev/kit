@@ -1,0 +1,17 @@
+/// The form around it needs `enctype="multipart/form-data"`.
+const FileInput = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+name: []const u8,
+accept: ?[]const u8 = null,
+label: ?[]const u8 = null,
+multiple: bool = false,
+disabled: bool = false,
+required: bool = false,
+onchange: ?zx.EventHandler = null,
+
+pub fn render(self: FileInput, allocator: zx.Allocator) zx.Component {
+    return (<input @{allocator} class={css.class("input file")} type="file" name={self.name} accept={self.accept} aria-label={self.label} multiple={self.multiple} disabled={self.disabled} required={self.required} onchange={self.onchange} />);
+}

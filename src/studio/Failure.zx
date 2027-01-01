@@ -1,0 +1,23 @@
+const Failure = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const Db = @import("Db.zig");
+
+err: Db.Diagnostic,
+src: []const u8,
+
+pub fn render(self: Failure, allocator: zx.Allocator) zx.Component {
+    const err = self.err;
+    const before = self.src[0..@min(err.start, self.src.len)];
+    const line = std.mem.count(u8, before, "\n") + 1;
+    const col = before.len - (if (std.mem.findScalarLast(u8, before, '\n')) |i| i + 1 else 0) + 1;
+    return (
+        <div @{allocator} class="studio-results">
+            <div class="studio-result-error">
+                <strong>Error</strong> <small>Ln {line}, Col {col}</small>
+                <pre>{err.message}</pre>
+            </div>
+        </div>
+    );
+}

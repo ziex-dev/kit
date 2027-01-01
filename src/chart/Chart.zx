@@ -1,0 +1,204 @@
+/// Bars, lines and areas over the same labels. Drawn on the server; hover, focus and the legend are CSS.
+const Chart = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const curves = @import("curve.zig");
+const palette = @import("palette.zig");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Layers = @import("Layers.zig");
+const Legend = @import("Legend.zx");
+const Scale = @import("Scale.zig");
+const Values = @import("Values.zx");
+
+title: []const u8,
+description: []const u8 = "",
+labels: []const []const u8,
+series: []const Series,
+kind: Kind = .bar,
+stack: Stack = .none,
+curve: Curve = .smooth,
+gradient: bool = false,
+dots: bool = false,
+values: bool = false,
+/// Bars only.
+horizontal: bool = false,
+marks: []const Mark = &.{},
+min: ?f64 = null,
+max: ?f64 = null,
+before: []const u8 = "",
+unit: []const u8 = "",
+height: u16 = 240,
+grid: bool = true,
+axis: bool = true,
+legend: bool = true,
+table: bool = true,
+
+pub const Curve = curves.Curve;
+pub const Kind = Layers.Kind;
+pub const Series = Layers.Series;
+pub const Stack = Layers.Stack;
+
+pub const Mark = struct { value: f64, label: []const u8 = "" };
+
+pub fn render(self: Chart, allocator: zx.Allocator) !zx.Component {
+    const layers: Layers = .{ .series = self.series, .kind = self.kind, .stack = self.stack, .count = self.labels.len };
+    const scale = layers.scale(.{ .min = self.min, .max = self.max orelse if (self.stack == .percent) 100 else null });
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    const axis_format: Format = if (self.stack == .percent) .{ .unit = "%" } else format;
+    const horizontal = self.horizontal and !layers.has(.line) and !layers.has(.area);
+    const many = self.series.len > 1;
+    const every = if (horizontal) 1 else @max(1, (self.labels.len + 11) / 12);
+
+    const keys = try allocator.alloc(Legend.Key, if (many and self.legend) self.series.len else 0);
+    for (keys, self.series[0..keys.len]) |*key, series| key.* = .{ .name = series.name, .color = series.color };
+
+    return (
+        <Frame
+            @{allocator}
+            title={self.title}
+            description={self.description}
+            {many}
+            legend={keys}
+            toggles={self.stack == .none}
+            table={if (self.table) try valuesTable(allocator, self.labels, layers, format) else null}
+        >
+            <div class={css.class("chart-area")} style=`height:{self.height}px`>
+                <div class=`{css.class("chart-body")}{if (horizontal) " is-horizontal" else ""}{if (self.axis) "" else " is-bare"}{if (self.grid) "" else " is-gridless"}`>
+                    {for (0..scale.ticks()) |i| (
+                        <span class={if (scale.tick(i) == 0) css.class("chart-tick is-zero") else css.class("chart-tick")} style=`--at:{scale.percent(scale.tick(i))}%`><small>{axis_format.text(allocator, scale.tick(i))}</small></span>
+                    )}
+                    {if (layers.has(.area) or layers.has(.line)) (
+                        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                            {for (self.series, 0..) |series, i| (
+                                <Line {layers} {scale} index={i} color={series.color} curve={self.curve} gradient={if (self.gradient) try gradientId(allocator, self.title, i) else ""} />
+                            )}
+                        </svg>
+                    )}
+                    {for (self.labels, 0..) |label, at| (
+                        <div class={css.class("chart-column")} role="img" tabindex="0" aria-label={try layers.summary(allocator, label, at, format)}>
+                            <Bars {layers} {scale} {format} {at} values={self.values} />
+                            {for (0..self.series.len) |i| (<Dot {layers} {scale} {format} {i} {at} shown={self.dots} values={self.values} />)}
+                            {if (at % every == 0) (<span class={css.class("chart-label")}>{label}</span>)}
+                            <span class={if (at * 2 >= self.labels.len) css.class("chart-tip is-end") else css.class("chart-tip")} aria-hidden="true">
+                                <strong>{label}</strong>
+                                {for (self.series, 0..) |series, i| (
+                                    <span class={palette.slot(i)} style={palette.paint(allocator, series.color)}><i></i>{series.name}<b>{format.text(allocator, layers.value(i, at))}</b></span>
+                                )}
+                                {if (self.stack == .sum and many) (<span>Total<b>{format.text(allocator, layers.total(at))}</b></span>)}
+                            </span>
+                        </div>
+                    )}
+                    {for (self.marks) |mark| (
+                        <span class={css.class("chart-mark")} style=`--at:{scale.percent(mark.value)}%`><small>{if (mark.label.len > 0) mark.label else axis_format.text(allocator, mark.value)}</small></span>
+                    )}
+                </div>
+            </div>
+        </Frame>
+    );
+}
+
+fn Bars(allocator: zx.Allocator, props: struct { layers: Layers, scale: Scale, format: Format, at: usize, values: bool }) zx.Component {
+    const layers = props.layers;
+    const stacked = layers.stack != .none;
+    return (
+        <fragment @{allocator}>
+            {if (stacked) (
+                <span class={css.class("chart-bars is-stacked")}>{for (0..layers.series.len) |i| (<Bar {..props} {i} />)}</span>
+            ) else (
+                <>
+                    {for (0..layers.series.len) |i| (
+                        <>{if (layers.kindOf(i) == .bar) (<span class={css.class("chart-bars")}><Bar {..props} {i} /></span>)}</>
+                    )}
+                </>
+            )}
+        </fragment>
+    );
+}
+
+fn Bar(allocator: zx.Allocator, props: struct { layers: Layers, scale: Scale, format: Format, i: usize, at: usize, values: bool }) ?zx.Component {
+    const layers = props.layers;
+    const value = layers.value(props.i, props.at);
+    if (layers.kindOf(props.i) != .bar or !std.math.isFinite(value)) return null;
+    return (
+        <i @{allocator} class=`is-bar {palette.slot(props.i)}{ends(layers, props.i, props.at)}` style=`{place(allocator, props.scale, layers.span(props.i, props.at))};{palette.paint(allocator, layers.series[props.i].color) orelse ""}`>
+            {if (props.values) (<small>{props.format.text(allocator, value)}</small>)}
+        </i>
+    );
+}
+
+fn Dot(allocator: zx.Allocator, props: struct { layers: Layers, scale: Scale, format: Format, i: usize, at: usize, shown: bool, values: bool }) ?zx.Component {
+    const layers = props.layers;
+    const value = layers.value(props.i, props.at);
+    if (layers.kindOf(props.i) == .bar or !std.math.isFinite(value)) return null;
+    return (
+        <i @{allocator} class=`is-dot {palette.slot(props.i)}{if (props.shown) " is-shown" else ""}` style=`--at:{props.scale.percent(layers.span(props.i, props.at).to)}%;{palette.paint(allocator, layers.series[props.i].color) orelse ""}`>
+            {if (props.values) (<small>{props.format.text(allocator, value)}</small>)}
+        </i>
+    );
+}
+
+fn ends(layers: Layers, i: usize, at: usize) []const u8 {
+    if (!layers.isEnd(i, at)) return "";
+    const span = layers.span(i, at);
+    return if (span.to < span.from) " is-end is-negative" else " is-end";
+}
+
+fn place(allocator: zx.Allocator, scale: Scale, span: Layers.Span) []const u8 {
+    const from = scale.percent(@min(span.from, span.to));
+    const to = scale.percent(@max(span.from, span.to));
+    return allocator.print("--from:{d:.2}%;--size:{d:.2}%", .{ from, to - from }) catch "";
+}
+
+fn Line(allocator: zx.Allocator, props: struct { layers: Layers, scale: Scale, index: usize, curve: Curve, color: []const u8, gradient: []const u8 }) !?zx.Component {
+    const layers = props.layers;
+    if (layers.kindOf(props.index) == .bar) return null;
+    const upper = try allocator.alloc(curves.Point, layers.count);
+    const lower = try allocator.alloc(curves.Point, layers.count);
+    for (upper, lower, 0..) |*top, *bottom, at| {
+        const x = 100 * (@as(f64, @floatFromInt(at)) + 0.5) / @as(f64, @floatFromInt(layers.count));
+        const span = layers.span(props.index, at);
+        top.* = .{ .x = x, .y = if (std.math.isFinite(span.to)) 100 - props.scale.percent(span.to) else span.to };
+        bottom.* = .{ .x = x, .y = 100 - props.scale.percent(span.from) };
+    }
+    const id = props.gradient;
+    return (
+        <g @{allocator} class={palette.slot(props.index)} style={palette.paint(allocator, props.color)}>
+            {if (id.len > 0) (
+                <defs>
+                    <linearGradient {id} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" style=`stop-color:{series_color};stop-opacity:0.5` />
+                        <stop offset="100%" style=`stop-color:{series_color};stop-opacity:0.03` />
+                    </linearGradient>
+                </defs>
+            )}
+            {if (layers.kindOf(props.index) == .area) (
+                <path class="area" d={try curves.area(allocator, upper, lower, props.curve)} style={if (id.len > 0) try allocator.print("fill:url(#{s})", .{id}) else null} />
+            )}
+            <path class="line" d={try curves.line(allocator, upper, props.curve)} />
+        </g>
+    );
+}
+
+const series_color = "var(--" ++ css.prefix ++ "series)";
+
+/// Charts with the same title draw the same gradient, so they can share its id.
+fn gradientId(allocator: zx.Allocator, title: []const u8, i: usize) ![]const u8 {
+    return allocator.print("fill-{x}-{d}", .{ std.hash.Fnv1a_32.hash(title), i });
+}
+
+fn valuesTable(allocator: zx.Allocator, labels: []const []const u8, layers: Layers, format: Format) !zx.Component {
+    const head = try allocator.alloc([]const u8, layers.series.len + 1);
+    head[0] = "";
+    for (head[1..], layers.series) |*cell, series| cell.* = series.name;
+    const rows = try allocator.alloc([]const []const u8, labels.len);
+    for (rows, labels, 0..) |*row, label, at| {
+        const cells = try allocator.alloc([]const u8, head.len);
+        cells[0] = label;
+        for (cells[1..], 0..) |*cell, i| cell.* = format.text(allocator, layers.value(i, at));
+        row.* = cells;
+    }
+    return (<Values @{allocator} {head} {rows} />);
+}

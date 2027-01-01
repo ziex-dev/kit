@@ -1,0 +1,45 @@
+const Plan = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const State = @import("state.zig").State;
+const Step = @import("Step.zig");
+const StepList = @import("StepList.zx");
+const Trace = @import("Trace.zx");
+
+steps: []const Step,
+title: []const u8 = "Plan",
+open: bool = true,
+
+pub fn render(self: Plan, allocator: zx.Allocator) !zx.Component {
+    const note = try allocator.print("{d} of {d} done", .{ countOver(self.steps), self.steps.len });
+    return (
+        <Trace @{allocator} title={self.title} icon={(<Icon @{allocator} name={.list_todo} />)} state={stateOf(self.steps)} {note} open={self.open}>
+            <StepList steps={self.steps} />
+        </Trace>
+    );
+}
+
+fn countOver(steps: []const Step) usize {
+    var count: usize = 0;
+    for (steps) |step| count += @intFromBool(step.state.isOver());
+    return count;
+}
+
+fn stateOf(steps: []const Step) State {
+    var began = false;
+    for (steps) |step| {
+        if (step.state == .failed) return .failed;
+        began = began or step.state != .waiting;
+    }
+    if (countOver(steps) == steps.len) return .done;
+    return if (began) .running else .waiting;
+}
+
+test stateOf {
+    try std.testing.expectEqual(.waiting, stateOf(&.{ .{ .label = "a" }, .{ .label = "b" } }));
+    try std.testing.expectEqual(.running, stateOf(&.{ .{ .label = "a", .state = .done }, .{ .label = "b" } }));
+    try std.testing.expectEqual(.failed, stateOf(&.{ .{ .label = "a", .state = .failed }, .{ .label = "b" } }));
+    try std.testing.expectEqual(.done, stateOf(&.{ .{ .label = "a", .state = .skipped }, .{ .label = "b", .state = .done } }));
+}

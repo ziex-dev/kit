@@ -6,16 +6,17 @@ const View = @This();
 const std = @import("std");
 const core = @import("core.zig");
 const dom = @import("dom.zig");
-const html = @import("html.zig");
-const rows = @import("rows.zig");
 const features = @import("features.zig");
+const html = @import("html.zig");
 const input = @import("input.zig");
-const Pointer = @import("Pointer.zig");
-const Find = @import("Find.zig");
-const Prompt = @import("Prompt.zig");
-const Completion = @import("Completion.zig");
-const Tip = @import("Tip.zig");
+const rows = @import("rows.zig");
 const Buffer = @import("Buffer.zig");
+const Completion = @import("Completion.zig");
+const Find = @import("Find.zig");
+const Pointer = @import("Pointer.zig");
+const Prompt = @import("Prompt.zig");
+const Tip = @import("Tip.zig");
+
 const Command = core.Command;
 const Range = core.Model.Range;
 const Element = dom.Element;
@@ -24,9 +25,9 @@ const gpa = dom.gpa;
 
 pub const Highlighter = struct {
     ctx: ?*anyopaque = null,
-    // May suspend, but only once it no longer needs the request.
+    /// May suspend, but only once it no longer needs the request.
     highlight: *const fn (?*anyopaque, arena: std.mem.Allocator, core.highlight.Request) anyerror!core.highlight.Response,
-    // May suspend: it isn't called from what closed the text.
+    /// May suspend: it isn't called from what closed the text.
     close: ?*const fn (?*anyopaque, id: u32) void = null,
 
     const Closed = struct { highlighter: Highlighter, id: u32 };
@@ -46,14 +47,14 @@ pub const Highlighter = struct {
     }
 };
 
-// An app's own command, with a key and a place in the command palette.
+/// An app's own command, with a key and a place in the command palette.
 pub const Action = struct {
     label: []const u8,
     mac: core.keymap.Binding,
     other: core.keymap.Binding,
     run: *const fn (?*anyopaque, *View) void,
 
-    // `keys` as in `core.keymap`, e.g. `Mod-Enter`.
+    /// `keys` as in `core.keymap`, e.g. `Mod-Enter`.
     pub fn init(comptime label: []const u8, comptime keys: []const u8, run_fn: *const fn (?*anyopaque, *View) void) Action {
         // Their command is never run.
         return .{ .label = label, .mac = core.keymap.parse(keys, true, .suggest), .other = core.keymap.parse(keys, false, .suggest), .run = run_fn };
@@ -70,18 +71,17 @@ pub const Options = struct {
     guides: bool = true,
     active_line: bool = true,
     wrap: bool = false,
-    // As tall as its text, up to what the page's styles allow.
+    /// As tall as its text, up to what the page's styles allow.
     grows: bool = false,
     placeholder: []const u8 = "",
-    // Tab goes to the next control on the page.
     tab_moves_focus: bool = false,
-    // The selection, or the text around it, isn't what it was. For the text, see `Buffer.watcher`.
+    /// The selection, or the text around it, isn't what it was. For the text, see `Buffer.watcher`.
     moved: ?*const fn (?*anyopaque, *View) void = null,
     focused: ?*const fn (?*anyopaque, *View, bool) void = null,
-    // Another file, or a link in a hover.
+    /// Another file, or a link in a hover.
     open: ?*const fn (?*anyopaque, *View, features.Place) void = null,
     openLink: ?*const fn (?*anyopaque, *View, url: []const u8) void = null,
-    // Instead of the provider's formatting.
+    /// Instead of the provider's formatting.
     format: ?*const fn (?*anyopaque, *View) void = null,
 };
 
@@ -89,7 +89,7 @@ const Shown = struct {
     el: Element,
     row: core.Display.Row,
     hash: u64 = 0,
-    // Where each of its spans' text starts.
+    /// Where each of its spans' text starts.
     starts: std.ArrayList(u32) = .empty,
 
     fn deinit(self: *Shown) void {
@@ -113,13 +113,12 @@ main: Element,
 back: Element,
 content: Element,
 front: Element,
-// Said to those who don't see it.
 status: Element,
 listeners: dom.Listeners = .{},
 resizes: ?js.Object = null,
 resize_callback: ?js.Callback = null,
 
-// Of a character and a row, in pixels; and of what's in sight.
+/// Of a character and a row, in pixels; and of what's in sight.
 char_width: f64 = 8,
 line_height: f64 = 20,
 width: f64 = 0,
@@ -134,14 +133,14 @@ hashes: struct { gutter: u64 = 0, back: u64 = 0, front: u64 = 0, blink: bool = f
 scheduled: ?js.Callback = null,
 reveal: Reveal = .no,
 focused: bool = false,
-// What the page's selection was set to, or read as.
+/// What the page's selection was set to, or read as.
 page_selection: ?Range = null,
 page_stale: bool = true,
 drawn_version: u32 = 0,
 
-// The row an input method is writing in, which is left alone until it's done.
+/// The row an input method is writing in, which is left alone until it's done.
 composing: ?u32 = null,
-// The first of two strokes; its key is in `chord_key`.
+/// The first of two strokes; its key is in `chord_key`.
 chord: ?core.keymap.Stroke = null,
 chord_key: [32]u8 = undefined,
 copied: std.heap.ArenaAllocator,
@@ -157,21 +156,19 @@ places_serial: u32 = 0,
 
 highlight_timer: dom.Timer(View, highlightLoop) = .{},
 highlighting: bool = false,
-// Destroyed while the highlighter was at work, which then frees it.
+/// Destroyed while the highlighter was at work, which then frees it.
 gone: bool = false,
 
-// Extra rows drawn above and below what's in sight.
+/// Extra rows drawn above and below what's in sight.
 const overscan = 6;
-// Between the gutter and the text; the same in style.zig.
+/// Between the gutter and the text; the same in style.zig.
 const pad = 6;
-// Texts up to this size are highlighted whole.
+/// Texts up to this size are highlighted whole.
 const whole_size = 256 * 1024;
 const part_size = 32 * 1024;
 
-// Those on the page, for answers that come after theirs is gone.
+/// Those on the page, for answers that come after theirs is gone.
 var alive: std.ArrayList(*View) = .empty;
-
-// --- Life --- //
 
 pub fn isAlive(view: *const View) bool {
     for (alive.items) |v| if (v == view) return true;
@@ -305,7 +302,7 @@ fn measure(self: *View) void {
     self.height = self.scroller.number("clientHeight");
 }
 
-// Shows another file, where it was last left. The one before is kept as it is.
+/// Shows another file, where it was last left. The one before is kept as it is.
 pub fn show(self: *View, buffer: ?*Buffer) void {
     if (self.buffer == buffer) return;
     _ = self.closeWidgets();
@@ -348,7 +345,7 @@ pub fn focus(self: *View) void {
     self.content.focus();
 }
 
-// To those who see it, by the cursor; to the others, by their screen reader.
+/// To those who see it, by the cursor; to the others, by their screen reader.
 pub fn say(self: *View, text: []const u8) void {
     self.announce(text);
     self.tip.giveMessage(text);
@@ -391,8 +388,6 @@ fn onScroll(self: *View, _: dom.Event) void {
     self.highlightSoon();
 }
 
-// --- The model said --- //
-
 pub fn textChanged(self: *View) void {
     self.find.textChanged();
     self.tip.closeHover();
@@ -407,9 +402,6 @@ pub fn selectionChanged(self: *View) void {
     if (self.options.moved) |f| f(self.options.ctx, self);
 }
 
-// --- Commands --- //
-
-// Whether there was something to do.
 pub fn run(self: *View, command: Command) bool {
     const b = self.buffer orelse return false;
     const m = &b.model;
@@ -478,7 +470,6 @@ fn do(self: *View, command: Command) bool {
     return done;
 }
 
-// Text from the keyboard.
 pub fn insertText(self: *View, text: []const u8) void {
     const b = self.buffer orelse return;
     b.model.now = @intFromFloat(dom.now());
@@ -489,7 +480,6 @@ pub fn insertText(self: *View, text: []const u8) void {
     self.tip.typed(text);
 }
 
-// Brings the cursor in sight the next time it's drawn.
 pub fn follow(self: *View) void {
     self.pointer.touched = false;
     if (self.reveal == .no) self.reveal = .nearest;
@@ -552,15 +542,12 @@ fn stepProblem(self: *View, forward: bool) bool {
     return true;
 }
 
-// --- Asking the provider --- //
-
 pub fn ticket(self: *View) features.Ticket {
     self.serial +%= 1;
     const b = self.buffer.?;
     return .{ .buffer = b.id, .version = b.model.version, .serial = self.serial };
 }
 
-// Whether the text is still what an answer is about.
 pub fn isCurrent(self: *const View, t: features.Ticket) bool {
     const b = self.buffer orelse return false;
     return b.id == t.buffer and b.model.version == t.version;
@@ -616,14 +603,12 @@ pub fn giveFormat(self: *View, t: features.Ticket, changes: []const core.Model.C
     self.edit(changes);
 }
 
-// Changes made for the user, with the cursor kept in sight.
+/// Changes made for the user, with the cursor kept in sight.
 pub fn edit(self: *View, changes: []const core.Model.Change) void {
     const b = self.buffer orelse return;
     b.model.edit(changes, .{}) catch return;
     self.follow();
 }
-
-// --- Highlighting --- //
 
 pub fn highlightSoon(self: *View) void {
     if (self.options.highlighter == null or self.highlighting or self.highlight_timer.running()) return;
@@ -632,7 +617,6 @@ pub fn highlightSoon(self: *View) void {
     self.highlight_timer.start(self, 0);
 }
 
-// The part that should be highlighted and isn't.
 fn wanted(self: *const View, b: *const Buffer) ?features.Span {
     const text = &b.model.text;
     const n = text.len();
@@ -724,8 +708,6 @@ fn highlightPart(self: *View, h: Highlighter, asked: *Buffer, part: features.Spa
     self.redraw();
 }
 
-// --- Places on the page --- //
-
 fn rowHeight(self: *const View, row: u32) f64 {
     return @as(f64, @floatFromInt(row)) * self.line_height;
 }
@@ -735,7 +717,6 @@ fn isAscii(bytes: []const u8) bool {
     return true;
 }
 
-// Where `pos` is from the left of its row, which is `row`.
 fn xOf(self: *View, m: *const core.Model, index: u32, row: core.Display.Row, pos: u32) f64 {
     const before = m.text.slice(row.from, @max(row.from, pos));
     const columns: f64 = @floatFromInt(m.display.columns(before));
@@ -776,7 +757,6 @@ fn pagePlace(self: *View, index: u32, pos: u32) ?PagePlace {
     return .{ .node = text.value, .offset = @intCast(units) };
 }
 
-// The position a place in the page's text is at.
 pub fn posOfPage(self: *View, node: js.Value, offset: u32) ?u32 {
     const m = &(self.buffer orelse return null).model;
     if (self.shown.items.len == 0) return null;
@@ -802,13 +782,11 @@ pub fn posOfPage(self: *View, node: js.Value, offset: u32) ?u32 {
 pub const Hit = struct {
     pos: u32,
     row: u32,
-    // Columns from the left, wherever the text ends.
     col: u32,
-    // Whether it's on the text, not after or below it.
+    /// Whether it's on the text, not after or below it.
     on_text: bool,
 };
 
-// The position nearest to a place in the window.
 pub fn hit(self: *View, x: f64, y: f64) ?Hit {
     const m = &(self.buffer orelse return null).model;
     const r = self.main.rect();
@@ -848,7 +826,7 @@ fn caretAt(self: *View, x: f64, y: f64) ?u32 {
     return self.posOfPage(node.value, p.get(u32, "startOffset") catch 0);
 }
 
-// Where `pos` is in the window: one row tall, without a width.
+/// Where `pos` is in the window: one row tall, without a width.
 pub fn placeOf(self: *View, pos: u32) dom.Rect {
     const m = &(self.buffer orelse return .{}).model;
     const index = m.display.rowOf(&m.text, pos);
@@ -860,9 +838,6 @@ pub fn scrollBy(self: *View, dy: f64) void {
     self.scroller.set("scrollTop", self.scroll_top + dy);
 }
 
-// --- Drawing --- //
-
-// Before the browser next paints.
 pub fn redraw(self: *View) void {
     if (self.scheduled != null) return;
     const callback: js.Callback = .bind(self, struct {
@@ -875,7 +850,6 @@ pub fn redraw(self: *View) void {
     js.global.call(void, "requestAnimationFrame", .{callback}) catch {};
 }
 
-// Now, if it was to be drawn.
 pub fn settle(self: *View) void {
     if (self.scheduled != null) self.draw();
 }
@@ -1062,7 +1036,7 @@ fn box(w: *std.Io.Writer, class: []const u8, left: f64, top: f64, width: f64, he
     try w.print("<div class=\"{s}\" style=\"left:{d:.2}px;top:{d:.2}px;width:{d:.2}px;height:{d:.2}px\"></div>", .{ class, left, top, width, height });
 }
 
-// A box on each row in sight that `[from, to)` is on.
+/// A box on each row in sight that `[from, to)` is on.
 fn boxes(self: *View, m: *const core.Model, w: *std.Io.Writer, class: []const u8, from: u32, to: u32) !void {
     for (self.shown.items, self.first..) |s, i| {
         const goes_on = to > s.row.to;
@@ -1076,7 +1050,7 @@ fn boxes(self: *View, m: *const core.Model, w: *std.Io.Writer, class: []const u8
     }
 }
 
-// Behind the text: the current line, selections, matches and brackets.
+/// Behind the text: the current line, selections, matches and brackets.
 fn drawBack(self: *View, b: *Buffer, arena: std.mem.Allocator) !void {
     const m = &b.model;
     var aw: std.Io.Writer.Allocating = .init(arena);
@@ -1106,7 +1080,7 @@ fn drawBack(self: *View, b: *Buffer, arena: std.mem.Allocator) !void {
     _ = put(self.back, &self.hashes.back, aw.written());
 }
 
-// A line for each level of indentation; empty lines take that of the text around them.
+/// A line for each level of indentation; empty lines take that of the text around them.
 fn drawGuides(self: *View, m: *const core.Model, w: *std.Io.Writer) !void {
     const unit = @max(m.options.tab_size, 1);
     for (self.shown.items, self.first..) |s, i| {
@@ -1140,7 +1114,6 @@ fn drawGuides(self: *View, m: *const core.Model, w: *std.Io.Writer) !void {
     }
 }
 
-// Where else the selected word is.
 fn drawSame(self: *View, m: *const core.Model, w: *std.Io.Writer, start: u32, end: u32) !void {
     const r = m.primary();
     if (m.ranges().len != 1 or r.to() - r.from() < 2 or r.to() - r.from() > 200) return;
@@ -1172,7 +1145,7 @@ fn cursorAt(self: *View, m: *const core.Model, w: *std.Io.Writer, class: []const
     try w.print("<div class=\"{s}\" style=\"left:{d:.2}px;top:{d:.2}px;height:{d:.2}px\"></div>", .{ class, self.xOf(m, index, row, pos), self.rowHeight(index), self.line_height });
 }
 
-// Puts the page's selection where the main one is, for input methods and screen readers.
+/// Puts the page's selection where the main one is, for input methods and screen readers.
 fn syncPage(self: *View, m: *const core.Model) void {
     if (!self.focused or self.pointer.touched or self.composing != null or self.shown.items.len == 0 or !self.content.isFocused()) return;
     const start = self.shown.items[0].row.from;

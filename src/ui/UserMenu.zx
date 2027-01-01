@@ -1,0 +1,25 @@
+const UserMenu = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Avatar = @import("Avatar.zx");
+
+name: []const u8,
+email: []const u8 = "",
+src: []const u8 = "",
+label: []const u8 = "Account",
+
+pub fn render(self: UserMenu, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <details @{allocator} class={css.class("menu")}>
+            <summary aria-label={self.label}><Avatar name={self.name} src={self.src} /></summary>
+            <div class={css.class("menu-panel")}>
+                <div class={css.class("menu-head")}>
+                    <strong>{self.name}</strong>
+                    {if (self.email.len > 0) (<span class={css.class("muted")}>{self.email}</span>)}
+                </div>
+                {children}
+            </div>
+        </details>
+    );
+}

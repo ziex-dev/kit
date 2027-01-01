@@ -1,10 +1,11 @@
-// The changed lines between two texts, as few and small as is quick to find.
+//! The changed lines between two texts, as few and small as is quick to find.
+
 const std = @import("std");
 const Change = @import("change.zig").Change;
 
 const max_edits = 400;
 
-// Myers' algorithm by line; texts too different become one change.
+/// Myers' algorithm by line; texts too different become one change.
 pub fn lines(arena: std.mem.Allocator, old: []const u8, new: []const u8) ![]const Change {
     const a = try split(arena, old);
     const b = try split(arena, new);
@@ -40,7 +41,6 @@ pub fn lines(arena: std.mem.Allocator, old: []const u8, new: []const u8) ![]cons
     return out.items;
 }
 
-// A change without the text both sides start and end with.
 fn trim(old: []const u8, from: u32, to: u32, insert: []const u8) Change {
     const was = old[from..to];
     var a: usize = 0;
@@ -52,7 +52,6 @@ fn trim(old: []const u8, from: u32, to: u32, insert: []const u8) Change {
     return .{ .from = from + @as(u32, @intCast(a)), .to = to - @as(u32, @intCast(b)), .insert = insert[a .. insert.len - b] };
 }
 
-// Lines with their `\n`.
 fn split(arena: std.mem.Allocator, text: []const u8) ![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     var from: usize = 0;
@@ -68,7 +67,7 @@ fn offset(text: []const u8, parts: []const []const u8, n: usize) usize {
     return if (n < parts.len) parts[n].ptr - text.ptr else text.len;
 }
 
-// Pairs of equal lines in both, or null past `max_edits`.
+/// Pairs of equal lines in both, or null past `max_edits`.
 fn common(arena: std.mem.Allocator, a: []const []const u8, b: []const []const u8) !?[]const [2]u32 {
     const n: isize = @intCast(a.len);
     const m: isize = @intCast(b.len);

@@ -1,0 +1,35 @@
+const Textarea = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+name: []const u8,
+value: []const u8 = "",
+placeholder: []const u8 = "",
+label: ?[]const u8 = null,
+rows: u8 = 3,
+maxlength: ?u32 = null,
+invalid: bool = false,
+disabled: bool = false,
+readonly: bool = false,
+required: bool = false,
+oninput: ?zx.EventHandler = null,
+
+pub fn render(self: Textarea, allocator: zx.Allocator) zx.Component {
+    return (
+        <textarea
+            @{allocator}
+            class={css.class("textarea")}
+            name={self.name}
+            placeholder={self.placeholder}
+            aria-label={self.label}
+            aria-invalid={if (self.invalid) "true" else "false"}
+            rows={self.rows}
+            maxlength={self.maxlength}
+            disabled={self.disabled}
+            readonly={self.readonly}
+            required={self.required}
+            oninput={self.oninput}
+        >{self.value}</textarea>
+    );
+}

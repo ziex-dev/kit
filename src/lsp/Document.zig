@@ -3,6 +3,7 @@ const Document = @This();
 
 const std = @import("std");
 const lsp = @import("lsp");
+
 const types = lsp.types;
 const Encoding = lsp.offsets.Encoding;
 
@@ -11,13 +12,11 @@ uri: []const u8,
 language: []const u8,
 version: i32 = 0,
 text: std.ArrayList(u8) = .empty,
-// Where lines start.
 starts: std.ArrayList(u32) = .empty,
 unsent: std.ArrayList(Unsent) = .empty,
-// Whether the server was sent `didOpen`.
 opened: bool = false,
 
-// Bytes `[from, to)`; what `Edit`s and ranges are in.
+/// Bytes `[from, to)`; what `Edit`s and ranges are in.
 pub const Span = struct { from: u32, to: u32 };
 
 pub const Edit = struct { from: u32, to: u32, insert: []const u8 = "" };
@@ -59,7 +58,7 @@ fn index(self: *Document) !void {
     for (self.text.items, 1..) |c, i| if (c == '\n') try self.starts.append(self.gpa, @intCast(i));
 }
 
-// `edits` are sorted, don't overlap, and are all in the text as it is.
+/// `edits` are sorted, don't overlap, and are all in the text as it is.
 pub fn edit(self: *Document, edits: []const Edit, encoding: Encoding) !void {
     if (edits.len == 0) return;
     // Each is told in the text the ones before it left, so the last goes first.
@@ -106,7 +105,7 @@ pub fn position(self: *const Document, at: u32, encoding: Encoding) types.Positi
     return .{ .line = n, .character = @intCast(lsp.offsets.countCodeUnits(before, encoding)) };
 }
 
-// Past a line's end is its end, and past the text's the text's, as the protocol has it.
+/// Past a line's end is its end, and past the text's the text's, as the protocol has it.
 pub fn offset(self: *const Document, p: types.Position, encoding: Encoding) u32 {
     if (p.line >= self.starts.items.len) return @intCast(self.text.items.len);
     const text = self.line(p.line);

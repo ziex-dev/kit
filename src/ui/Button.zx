@@ -1,0 +1,81 @@
+const Button = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+variant: Variant = .outline,
+size: Size = .md,
+danger: bool = false,
+href: ?[]const u8 = null,
+target: ?[]const u8 = null,
+type: Type = .button,
+name: ?[]const u8 = null,
+value: ?[]const u8 = null,
+/// The id of the form it submits, for a button outside of it.
+form: ?[]const u8 = null,
+title: ?[]const u8 = null,
+disabled: bool = false,
+pending: bool = false,
+opens: ?[]const u8 = null,
+closes: ?[]const u8 = null,
+toggles: ?[]const u8 = null,
+onclick: ?zx.EventHandler = null,
+
+pub const Variant = enum { outline, primary, secondary, ghost, link };
+
+pub const Size = enum { sm, md, lg, icon };
+
+pub const Type = enum { button, submit, reset };
+
+pub fn render(self: Button, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const class = classes(self);
+    if (self.href) |href| return (
+        <a
+            @{allocator}
+            {class}
+            {href}
+            target={self.target}
+            rel={if (self.target != null) @as(?[]const u8, "noopener") else null}
+            title={self.title}
+        >{children}</a>
+    );
+    return (
+        <button
+            @{allocator}
+            {class}
+            type={self.type}
+            name={self.name}
+            value={self.value}
+            form={self.form}
+            title={self.title}
+            disabled={self.disabled or self.pending}
+            aria-busy={if (self.pending) "true" else "false"}
+            command={commandOf(self)}
+            commandfor={self.opens orelse self.closes}
+            popovertarget={self.toggles}
+            onclick={self.onclick}
+        >{children}</button>
+    );
+}
+
+fn commandOf(button: Button) ?[]const u8 {
+    if (button.opens != null) return "show-modal";
+    return if (button.closes != null) "close" else null;
+}
+
+fn classes(button: Button) []const u8 {
+    return switch (button.variant) {
+        inline else => |variant| switch (button.size) {
+            inline else => |size| if (button.danger)
+                comptime classOf(variant, size) ++ " " ++ css.class("btn-danger")
+            else
+                comptime classOf(variant, size),
+        },
+    };
+}
+
+fn classOf(comptime variant: Variant, comptime size: Size) []const u8 {
+    const variant_name = if (variant == .outline) "" else " btn-" ++ @tagName(variant);
+    const size_name = if (size == .md) "" else " btn-" ++ @tagName(size);
+    return css.class("btn" ++ variant_name ++ size_name);
+}

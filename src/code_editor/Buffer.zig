@@ -3,37 +3,36 @@ const Buffer = @This();
 
 const std = @import("std");
 const core = @import("core.zig");
-const features = @import("features.zig");
 const dom = @import("dom.zig");
+const features = @import("features.zig");
 const rows = @import("rows.zig");
 const View = @import("View.zig");
+
 const Change = core.Model.Change;
 const gpa = dom.gpa;
 
-// Unlike its address, never used again.
+/// Unlike its address, never used again.
 id: u32,
 uri: []const u8,
 model: core.Model,
 view: ?*View = null,
 provider: ?features.Provider = null,
-// Told of every change before it's made, like a language server's client.
+/// Told of every change before it's made, like a language server's client.
 follower: ?Follower = null,
-// Told once the text changed, whoever did it.
+/// Told once the text changed, whoever did it.
 watcher: ?Watcher = null,
 problems: std.ArrayList(features.Problem) = .empty,
 problem_texts: std.heap.ArenaAllocator,
-// The app's own, sorted; their classes are literals.
+/// The app's own, sorted; their classes are literals.
 marks: std.ArrayList(rows.Mark) = .empty,
 scroll_top: f64 = 0,
 scroll_left: f64 = 0,
 
-// Edits the highlighter hasn't been told of.
+/// Edits the highlighter hasn't been told of.
 unsent: std.ArrayList([]Change) = .empty,
-// Whether the highlighter has the text.
 known: bool = false,
-// Highlighted as it is, but for `unsent`.
+/// Highlighted as it is, but for `unsent`.
 highlighted: ?features.Span = null,
-// To tell when it's closed.
 highlighter: ?View.Highlighter = null,
 
 pub const Watcher = struct {
@@ -78,7 +77,7 @@ fn forget(self: *Buffer) void {
     self.unsent.clearRetainingCapacity();
 }
 
-// What the highlighter has is another text, or none.
+/// What the highlighter has is another text, or none.
 pub fn unknown(self: *Buffer) void {
     self.known = false;
     self.highlighted = null;
@@ -95,7 +94,6 @@ fn willChange(ctx: *anyopaque, changes: []const Change) void {
         var moved_p = p;
         moved_p.from = core.change.mapPos(changes, p.from, .after);
         moved_p.to = @max(moved_p.from, core.change.mapPos(changes, p.to, .before));
-        // Gone with the text it was about.
         if (moved_p.from == moved_p.to and p.from != p.to) continue;
         self.problems.items[n] = moved_p;
         n += 1;
@@ -127,7 +125,7 @@ fn moved(ctx: *anyopaque) void {
     if (self.view) |v| v.selectionChanged();
 }
 
-// `list` is copied, and sorted by place.
+/// `list` is copied, and sorted by place.
 pub fn setProblems(self: *Buffer, list: []const features.Problem) !void {
     self.problems.clearRetainingCapacity();
     _ = self.problem_texts.reset(.retain_capacity);
@@ -157,7 +155,6 @@ pub fn setSemantic(self: *Buffer, tokens: []const core.tokens.Token) !void {
     if (self.view) |v| v.redraw();
 }
 
-// A place's line and character, as the text is now.
 pub fn posOf(self: *const Buffer, place: features.Place) u32 {
     const text = &self.model.text;
     if (place.line >= text.lineCount()) return text.len();

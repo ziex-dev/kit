@@ -1,0 +1,31 @@
+const CopyButton = @This();
+
+const zx = @import("zx");
+const clipboard = @import("../clipboard.zig");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+value: []const u8,
+label: []const u8 = "Copy",
+
+pub fn render(self: CopyButton, allocator: zx.Allocator, hooks: *zx.Hooks) zx.Component {
+    const copied = hooks.state(bool, false);
+    return (
+        <button @{allocator} type="button" class={css.class("btn btn-sm")} value={self.value} onclick={hooks.bind(onCopy, .{copied})} onpointerleave={hooks.bind(onLeave, .{copied})} onblur={hooks.bind(onLeave, .{copied})}>
+            {if (copied.get()) (<Icon name={.check} />) else (<Icon name={.copy} />)}
+            {if (copied.get()) "Copied" else self.label}
+        </button>
+    );
+}
+
+fn onCopy(e: zx.client.Event, copied: *zx.State(bool)) void {
+    const button = e.currentTarget() orelse return;
+    defer button.deinit();
+    const text = button.getAlloc(zx.client.js.String, zx.allocator, "value") catch return;
+    defer zx.allocator.free(text);
+    copied.set(clipboard.write(text));
+}
+
+fn onLeave(_: zx.client.Event, copied: *zx.State(bool)) void {
+    if (copied.get()) copied.set(false);
+}

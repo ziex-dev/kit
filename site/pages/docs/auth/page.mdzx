@@ -43,4 +43,4 @@ Without `.passkeys`, the store has none. To keep them, pass your own `put`, `get
 - `delete` must check the owner, so one account can't remove another's passkey.
 - `use` saves the new sign count and the time.
 
-[Passkeys](/docs/components/passkeys) is the list for an account page, `kit.auth.passkeys.Links.of` fills in its links, and `kit.auth.account_messages` has the text for the page it lands on.
+[Passkeys](/docs/components/passkeys) is the list for an account page, `kit.auth.Passkeys.Links.of` fills in its links, and `kit.auth.account_messages` has the text for the page it lands on.

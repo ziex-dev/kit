@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.AvatarGroup @allocator={page.arena} {people} max={3} />);
 }
 
-const people: []const kit.avatar.Person = &.{
+const people: []const kit.AvatarGroup.Person = &.{
     .{ .name = "Ada Lovelace" },
     .{ .name = "Grace Hopper" },
     .{ .name = "Alan Turing" },

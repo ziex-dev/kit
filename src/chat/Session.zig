@@ -1,5 +1,5 @@
 /// A conversation in the browser: what was said, and the reply being read.
-// It outlives its component, so a reply that arrives after the page changed has somewhere to go.
+/// It outlives its component, so a reply that arrives after the page changed has somewhere to go.
 const Session = @This();
 
 const std = @import("std");
@@ -7,20 +7,20 @@ const zx = @import("zx");
 const chat = @import("types.zig");
 const Parts = @import("Parts.zig");
 const Request = @import("Request.zig");
+
 const js = zx.client.js;
 const web = zx.client.web;
 
 id: []const u8,
-// Never freed: the next diff reads what earlier renders showed.
+/// Never freed: the next diff reads what earlier renders showed.
 arena: std.heap.ArenaAllocator,
 messages: std.ArrayList(chat.Message) = .empty,
-// Waiting in the prompt box.
 files: std.ArrayList(chat.File) = .empty,
 reading: usize = 0,
 reading_size: usize = 0,
 reply: ?*Reply = null,
 ended: Ended = .well,
-// Counts conversations, for files still being read when a new one begins.
+/// Counts conversations, for files still being read when a new one begins.
 round: usize = 0,
 note: []const u8 = "",
 
@@ -94,7 +94,6 @@ fn ask(session: *Session, to: chat.Route) !void {
     try reply.open(to, body.written());
 }
 
-// The reply being written.
 fn last(session: *Session) ?*chat.Message {
     const messages = session.messages.items;
     if (messages.len == 0 or messages[messages.len - 1].role != .assistant) return null;
@@ -134,23 +133,21 @@ fn copyAll(comptime T: type, arena: std.mem.Allocator, items: []const T) ![]cons
     return out;
 }
 
-// One request. Callbacks rather than waiting, which not every browser's WebAssembly can do.
+/// One request. Callbacks rather than waiting, which not every browser's WebAssembly can do.
 const Reply = struct {
     session: *Session,
     parts: Parts = .{},
     text: std.ArrayList(u8) = .empty,
     sources: std.ArrayList(chat.Source) = .empty,
     files: std.ArrayList(chat.File) = .empty,
-    // Over a socket, sent once it opens.
     socket: ?zx.websocket.Client = null,
     body: []const u8 = "",
-    // Over fetch.
     controller: ?web.AbortController = null,
     reader: ?js.Object = null,
     opened: ?js.Callback = null,
     arrived: ?js.Callback = null,
     broke: ?js.Callback = null,
-    // At most one render per frame, however fast the text comes.
+    /// At most one render per frame, however fast the text comes.
     paint: ?js.Callback = null,
     frame: ?u32 = null,
 
@@ -242,7 +239,7 @@ const Reply = struct {
         reply.end(error.NetworkError);
     }
 
-    // Adds what arrived to the message. True once the reply is whole.
+    /// Adds what arrived to the message. True once the reply is whole.
     fn take(reply: *Reply, bytes: []const u8) !bool {
         try reply.parts.push(zx.allocator, bytes);
         var scratch: std.heap.ArenaAllocator = .init(zx.allocator);
@@ -267,7 +264,7 @@ const Reply = struct {
         return false;
     }
 
-    // False when the chat has left the page, which ends the reply.
+    /// False when the chat has left the page, which ends the reply.
     fn show(reply: *Reply) bool {
         if (!reply.session.isOnPage()) {
             reply.end(error.LeftPage);
@@ -292,7 +289,7 @@ const Reply = struct {
         zx.client.rerender();
     }
 
-    // For a reply the session has let go of.
+    /// For a reply the session has let go of.
     fn cancel(reply: *Reply) void {
         // A fetch still answers, which destroys it. A closed socket says nothing more.
         if (reply.controller) |controller| controller.abort(null) else reply.destroy();
@@ -314,7 +311,7 @@ const Reply = struct {
     }
 };
 
-// `limit` is for all files of the conversation, in KB, as each question sends them again.
+/// `limit` is for all files of the conversation, in KB, as each question sends them again.
 pub fn attach(session: *Session, input: web.HtmlInputElement, limit: u32) void {
     session.note = "";
     const files = input.files() orelse return;

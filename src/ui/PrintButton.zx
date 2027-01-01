@@ -1,0 +1,17 @@
+const PrintButton = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+label: []const u8 = "Print or save PDF",
+
+pub fn render(self: PrintButton, allocator: zx.Allocator) zx.Component {
+    return (<button @{allocator} type="button" class={css.class("btn")} onclick={onPrint}><Icon name={.printer} />{self.label}</button>);
+}
+
+fn onPrint() void {
+    const window = zx.client.web.window();
+    defer window.deinit();
+    window.print();
+}

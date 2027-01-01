@@ -1,0 +1,26 @@
+const Legend = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const palette = @import("palette.zig");
+
+keys: []const Key,
+toggles: bool = false,
+
+pub const Key = struct { name: []const u8, value: []const u8 = "", note: []const u8 = "", color: []const u8 = "" };
+
+pub fn render(self: Legend, allocator: zx.Allocator) zx.Component {
+    return (
+        <ul @{allocator} class={css.class("chart-legend")}>
+            {for (self.keys, 0..) |key, i| (
+                <li class={palette.slot(i)} style={palette.paint(allocator, key.color)}>
+                    {if (self.toggles and i < palette.slots) (
+                        <label title=`Show or hide {key.name}`><input type="checkbox" checked={true} /><i></i>{key.name}</label>
+                    ) else (
+                        <><i></i>{key.name}{if (key.value.len > 0) (<b>{key.value}</b>)}{if (key.note.len > 0) (<small>{key.note}</small>)}</>
+                    )}
+                </li>
+            )}
+        </ul>
+    );
+}

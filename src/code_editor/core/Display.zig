@@ -3,26 +3,24 @@
 const Display = @This();
 
 const std = @import("std");
-const Text = @import("Text.zig");
 const unicode = @import("unicode.zig");
+const Text = @import("Text.zig");
 
-// Lines after the one `from` is on, up to the one `to` is on, are hidden.
+/// Lines after the one `from` is on, up to the one `to` is on, are hidden.
 pub const Fold = struct { from: u32, to: u32 };
 
 pub const Row = struct {
     line: u32,
     from: u32,
     to: u32,
-    // Whether it starts and ends its line.
     first: bool,
     last: bool,
 };
 
 gpa: std.mem.Allocator,
 tab: u32 = 4,
-// Columns before a line wraps.
 wrap: ?u32 = null,
-// Each line's first row, then how many rows there are. Empty while every line is one row.
+/// Each line's first row, then how many rows there are. Empty while every line is one row.
 rows: std.ArrayList(u32) = .empty,
 
 pub fn deinit(self: *Display) void {
@@ -58,7 +56,7 @@ fn rowsOf(self: *const Display, line: []const u8) u32 {
     return n;
 }
 
-// Where the row that starts at `from` ends, if the line goes on after it. Prefers to break after spaces.
+/// Where the row that starts at `from` ends, if the line goes on after it. Prefers to break after spaces.
 fn breakAfter(self: *const Display, line: []const u8, from: usize) ?usize {
     const max = self.wrap orelse return null;
     var col: u32 = 0;
@@ -107,7 +105,7 @@ pub fn row(self: *const Display, text: *const Text, index: u32) Row {
     return .{ .line = line, .from = start + @as(u32, @intCast(from)), .to = start + @as(u32, @intCast(end orelse bytes.len)), .first = from == 0, .last = end == null };
 }
 
-// The row a position is on; where a line wraps, the one it starts. Hidden positions are on their fold's row.
+/// The row a position is on; where a line wraps, the one it starts. Hidden positions are on their fold's row.
 pub fn rowOf(self: *const Display, text: *const Text, pos: u32) u32 {
     const line = text.lineAt(pos);
     if (self.rows.items.len == 0) return line;
@@ -127,7 +125,6 @@ pub fn firstRow(self: *const Display, line: u32) u32 {
     return if (self.rows.items.len == 0) line else self.rows.items[line];
 }
 
-// The column after `bytes`, which start a row.
 pub fn columns(self: *const Display, bytes: []const u8) u32 {
     var col: u32 = 0;
     var i: usize = 0;
@@ -144,7 +141,7 @@ pub fn columns(self: *const Display, bytes: []const u8) u32 {
     return col;
 }
 
-// The position on a row whose column is `col`, or the nearest before it.
+/// The position on a row whose column is `col`, or the nearest before it.
 pub fn posAtColumn(self: *const Display, text: *const Text, r: Row, col: u32) u32 {
     const bytes = text.slice(r.from, r.to);
     var at: usize = 0;

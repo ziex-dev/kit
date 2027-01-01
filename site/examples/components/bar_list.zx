@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.BarList @allocator={page.arena} title="Top pages" value_label="Visitors" {rows} />);
 }
 
-const rows: []const kit.chart.Row = &.{
+const rows: []const kit.BarList.Row = &.{
     .{ .label = "/", .value = 4_812, .href = "#home" },
     .{ .label = "/docs", .value = 3_120, .href = "#docs" },
     .{ .label = "/pricing", .value = 1_975, .href = "#pricing" },

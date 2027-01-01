@@ -1,0 +1,113 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
+const Answer = enum { approve, deny };
+
+pub fn Page(page: zx.Page) !zx.Component {
+    const arena = page.arena;
+    if (page.request.method == .POST) {
+        const form = page.request.form();
+        const given = std.meta.stringToEnum(Answer, form.get("answer") orelse "");
+        page.response.redirect(if (given) |one| try arena.print("{s}?answer={t}", .{ path, one }) else path, .see_other);
+        return (<fragment @allocator={arena}></fragment>);
+    }
+
+    const query = page.request.query;
+    const answer = std.meta.stringToEnum(Answer, query.get("answer") orelse "");
+    const on_changes = std.mem.eql(u8, query.get("view") orelse "", "changes");
+    const tabs = try arena.dupe(kit.Tabs.Tab, &.{
+        .{ .label = "Run", .href = try kit.url.with(arena, path, page.request.search, &.{.{ "view", null }}), .active = !on_changes },
+        .{ .label = "Changes", .href = try kit.url.with(arena, path, page.request.search, &.{.{ "view", "changes" }}), .active = on_changes, .count = 2 },
+    });
+    return (
+        <fragment @allocator={arena}>
+            <kit.PageHeader title="Fix the cart total" description="What an agent did, and what it waits for. The run is made up." />
+            <kit.Tabs {tabs} />
+            {if (on_changes) (<kit.DiffViewer {patch} save_as="demo-viewed" />) else (<Run {answer} />)}
+        </fragment>
+    );
+}
+
+fn Run(allocator: zx.Allocator, props: struct { answer: ?Answer }) !zx.Component {
+    const steps = try allocator.dupe(kit.ai.Step, &.{
+        .{ .label = "Find where the total is made", .state = .done },
+        .{ .label = "Count every one of an item", .state = .done },
+        .{ .label = "Run the tests", .state = .done },
+        .{ .label = "Deploy", .state = if (props.answer == .approve) .done else .waiting },
+    });
+    return (
+        <div @{allocator} class={css.run}>
+            <kit.Messages items={question} />
+            <kit.Reasoning text="Two of the same item cost as much as one, so the loop must skip `count`." seconds={4} />
+            <kit.Plan title="Fix the total" {steps} />
+            <kit.ChainOfThought title="Looked around in 2 steps">
+                <kit.Tool name="search" title="Searched for “total”" output="src/cart.zig:14" />
+                <kit.Tool name="read" title="Read src/cart.zig" />
+            </kit.ChainOfThought>
+            <kit.Terminal command="zig build test" output={"\x1b[32m3 passed\x1b[0m"} open={true} />
+            <kit.TestResults {suites} />
+            <kit.Markdown text="The total now counts **every one** of an item. Two files changed." />
+            {if (props.answer) |answer| (<Outcome {answer} />) else (<kit.Confirmation title="Deploy to production?" description="Nothing is deployed for real." url={path} id="deploy" approve="Deploy" />)}
+        </div>
+    );
+}
+
+fn Outcome(allocator: zx.Allocator, props: struct { answer: Answer }) zx.Component {
+    return (
+        <fragment @{allocator}>
+            {if (props.answer == .approve) (
+                <kit.Alert kind={.ok}>Deployed. At least, that's what it would say.</kit.Alert>
+            ) else (
+                <kit.Alert>Not deployed. The change stays on its branch.</kit.Alert>
+            )}
+            <div><kit.Button href={path}><kit.Icon name={.undo_2} />Ask me again</kit.Button></div>
+        </fragment>
+    );
+}
+
+const path = "/demo/agent";
+
+const question: []const kit.chat.Message = &.{.{ .role = .user, .text = "Two coffees cost as much as one. Can you fix the cart?" }};
+
+const suites: []const kit.TestResults.Suite = &.{
+    .{ .name = "cart_test.zig", .tests = &.{
+        .{ .name = "an empty cart is free", .ms = 1 },
+        .{ .name = "adds up different items", .ms = 2 },
+        .{ .name = "counts more than one of an item", .ms = 2 },
+    } },
+};
+
+const patch =
+    \\diff --git a/src/cart.zig b/src/cart.zig
+    \\index 3f1c2ab..9d04e77 100644
+    \\--- a/src/cart.zig
+    \\+++ b/src/cart.zig
+    \\@@ -11,7 +11,7 @@ pub const Item = struct {
+    \\ 
+    \\ pub fn total(items: []const Item) u64 {
+    \\     var sum: u64 = 0;
+    \\-    for (items) |item| sum += item.price;
+    \\+    for (items) |item| sum += item.price * item.count;
+    \\     return sum;
+    \\ }
+    \\ 
+    \\diff --git a/src/cart_test.zig b/src/cart_test.zig
+    \\index 5b2e9c1..c47a0d8 100644
+    \\--- a/src/cart_test.zig
+    \\+++ b/src/cart_test.zig
+    \\@@ -8,3 +8,8 @@ test "adds up different items" {
+    \\     const items: []const Item = &.{ .{ .price = 300 }, .{ .price = 450 } };
+    \\     try std.testing.expectEqual(750, total(items));
+    \\ }
+    \\+
+    \\+test "counts more than one of an item" {
+    \\+    const items: []const Item = &.{.{ .price = 300, .count = 2 }};
+    \\+    try std.testing.expectEqual(600, total(items));
+    \\+}
+    \\
+;
+
+const css = zx.style.css(@import("../../../style.zig"));
+
+pub const options: zx.Page.Options = .{ .methods = &.{ .GET, .POST } };

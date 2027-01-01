@@ -1,0 +1,11 @@
+/// One key per child: `<Kbd keys={&.{ "⌘", "K" }} />`.
+const Kbd = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+keys: []const []const u8,
+
+pub fn render(self: Kbd, allocator: zx.Allocator) zx.Component {
+    return (<span @{allocator} class={css.class("keys")}>{for (self.keys) |key| (<kbd class={css.class("kbd")}>{key}</kbd>)}</span>);
+}

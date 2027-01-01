@@ -1,0 +1,8 @@
+const Shimmer = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+pub fn render(_: Shimmer, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<span @{allocator} class={css.class("shimmer")}>{children}</span>);
+}

@@ -1,0 +1,43 @@
+/// A panel for a whole task. The title and footer stay while the content scrolls,
+/// and on a phone it comes up from the bottom.
+const Drawer = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("Button.zx");
+const Icon = @import("icon.zx").Icon;
+
+id: []const u8,
+title: []const u8,
+description: []const u8 = "",
+side: Side = .right,
+size: Size = .md,
+/// Doesn't close with a click outside, so half a form isn't lost.
+modal: bool = false,
+footer: ?zx.Component = null,
+
+pub const Side = enum { right, left, bottom };
+
+pub const Size = enum { sm, md, lg };
+
+pub fn render(self: Drawer, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <dialog
+            @{allocator}
+            id={self.id}
+            class=`{css.class("drawer")} is-{@tagName(self.side)} is-{@tagName(self.size)}`
+            aria-label={self.title}
+            closedby={if (self.modal) "closerequest" else "any"}
+        >
+            <header class={css.class("dialog-head")}>
+                <div>
+                    <h2>{self.title}</h2>
+                    {if (self.description.len > 0) (<p>{self.description}</p>)}
+                </div>
+                <Button variant={.ghost} size={.icon} closes={self.id} title="Close"><Icon name={.x} /></Button>
+            </header>
+            <div class={css.class("drawer-body")}>{children}</div>
+            {if (self.footer) |footer| (<footer class={css.class("dialog-foot")}>{footer}</footer>)}
+        </dialog>
+    );
+}

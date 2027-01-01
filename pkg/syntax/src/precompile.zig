@@ -1,5 +1,7 @@
-// Writes a grammar's queries as C: precompile <out.c> <query.c> <highlights.scm>... [--injections <injections.scm>...]
+//! Writes a grammar's queries as C: precompile <out.c> <query.c> <highlights.scm>... [--injections <injections.scm>...]
+
 const std = @import("std");
+
 const symbol: [:0]const u8 = @import("options").symbol ++ "";
 
 const Language = opaque {};
@@ -32,7 +34,7 @@ fn write(io: std.Io, arena: std.mem.Allocator, kind: [:0]const u8, paths: []cons
     precompile_query(symbol, kind, language(), source.items.ptr, @intCast(source.items.len));
 }
 
-// `query.c` up to the end of `struct TSQuery`: includes and types only.
+/// `query.c` up to the end of `struct TSQuery`: includes and types only.
 fn structs(source: []const u8) ?[]const u8 {
     const start = std.mem.find(u8, source, "\nstruct TSQuery {") orelse return null;
     const end = "\n};\n";

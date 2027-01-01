@@ -1,4 +1,20 @@
-// Blocks as the page shows them, and back. What Markdown says beyond that travels in `data-` attributes.
+const std = @import("std");
+const html = @import("html.zig");
+const inlines = @import("inlines.zig");
+const isSafe = @import("../markdown.zig").isSafe;
+const max_depth = @import("blocks.zig").max_depth;
+const model = @import("model.zig");
+
+const Allocator = std.mem.Allocator;
+const Block = model.Block;
+const Item = model.Item;
+const Kind = model.Kind;
+const Mark = model.Mark;
+const Marks = model.Marks;
+const Node = html.Node;
+const Span = model.Span;
+
+/// Blocks as the page shows them, and back. What Markdown says beyond that travels in `data-` attributes.
 pub const Resolve = *const fn (address: []const u8, buffer: []u8) []const u8;
 
 pub fn identity(address: []const u8, _: []u8) []const u8 {
@@ -6,7 +22,6 @@ pub fn identity(address: []const u8, _: []u8) []const u8 {
 }
 
 pub const Options = struct {
-    // From the address of an image in the text to one the browser can load.
     resolve: Resolve = identity,
 };
 
@@ -193,7 +208,7 @@ const Writer = struct {
     }
 };
 
-// A page drops spaces at the edges of a block and next to each other, except for these.
+/// A page drops spaces at the edges of a block and next to each other, except for these.
 const fixed_space = "\u{a0}";
 
 fn spaced(arena: Allocator, spans: []const Span) ![]Span {
@@ -230,7 +245,7 @@ fn isPicture(address: []const u8) bool {
     return isSafe(address) or std.mem.startsWith(u8, address, "data:image/") or std.mem.startsWith(u8, address, "blob:");
 }
 
-// `foreign` HTML was copied somewhere else, so it may look like anything and its line ends are spaces.
+/// `foreign` HTML was copied somewhere else, so it may look like anything and its line ends are spaces.
 pub fn read(arena: Allocator, root: *const Node, origin: enum { own, foreign }) Allocator.Error!std.ArrayList(Block) {
     var r: Reader = .{ .arena = arena, .is_foreign = origin == .foreign };
     try r.container(root, 0);
@@ -245,7 +260,7 @@ const Reader = struct {
     arena: Allocator,
     is_foreign: bool,
     blocks: std.ArrayList(Block) = .empty,
-    // Ends of the selection between blocks, for the block that follows.
+    /// Ends of the selection between blocks, for the block that follows.
     ends: std.ArrayList(Span) = .empty,
 
     const Spans = std.ArrayList(Span);
@@ -282,7 +297,6 @@ const Reader = struct {
         try r.blocks.append(r.arena, .{ .kind = kind, .spans = all, .source = if (r.is_foreign) null else source });
     }
 
-    // The ends in something that has no text of its own.
     fn endsIn(r: *Reader, node: *const Node, out: *Spans) Allocator.Error!void {
         for (node.children.items) |child| {
             if (isEnd(child)) try out.append(r.arena, endOf(child, .{}, "")) else try r.endsIn(child, out);
@@ -318,7 +332,7 @@ const Reader = struct {
         return spans;
     }
 
-    // The `<br>` that keeps a block open, or shows the break before it.
+    /// The `<br>` that keeps a block open, or shows the break before it.
     fn dropFiller(spans: *Spans) void {
         var i = spans.items.len;
         while (i > 0) : (i -= 1) {
@@ -376,7 +390,7 @@ const Reader = struct {
         try r.add(node, if (!r.is_foreign and node.attr("data-raw") != null) .raw else .{ .code = info }, spans);
     }
 
-    // `<code class="language-zig">`, as most sites write it.
+    /// `<code class="language-zig">`, as most sites write it.
     fn languageOf(node: *const Node) []const u8 {
         for ([_]*const Node{ node, if (node.children.items.len > 0) node.children.items[0] else node }) |one| {
             var names = std.mem.tokenizeScalar(u8, one.attr("class") orelse "", ' ');
@@ -426,7 +440,7 @@ const Reader = struct {
         return .{ .kind = .image, .text = node.attr("alt") orelse "", .target = own orelse try model.targetOf(r.arena, address), .marks = marks, .link = link };
     }
 
-    // Kept as Markdown, since the editor has no form for it.
+    /// Kept as Markdown, since the editor has no form for it.
     fn table(r: *Reader, node: *const Node) !void {
         var out: std.ArrayList(u8) = .empty;
         var rows: usize = 0;
@@ -531,7 +545,7 @@ fn isBlankText(node: *const Node) bool {
     return node.tag.len == 0 and std.mem.trim(u8, node.text, " \t\r\n").len == 0;
 }
 
-// Not a character of the text: it holds the caret next to, not in, a mark.
+/// Not a character of the text: it holds the caret next to, not in, a mark.
 pub const holder = "\u{feff}";
 
 fn tidy(arena: Allocator, text: []const u8) ![]const u8 {
@@ -564,21 +578,6 @@ fn isBlockTag(node: *const Node) bool {
         "figcaption", "body",    "html",    "form", "li",
     });
 }
-
-const std = @import("std");
-const html = @import("html.zig");
-const inlines = @import("inlines.zig");
-const model = @import("model.zig");
-const isSafe = @import("../markdown/parse.zig").isSafe;
-const max_depth = @import("blocks.zig").max_depth;
-const Allocator = std.mem.Allocator;
-const Block = model.Block;
-const Item = model.Item;
-const Kind = model.Kind;
-const Mark = model.Mark;
-const Marks = model.Marks;
-const Node = html.Node;
-const Span = model.Span;
 
 fn htmlOf(arena: Allocator, text: []const u8) ![]const u8 {
     const root = try write(arena, (try @import("blocks.zig").parse(arena, text)).blocks, .{});

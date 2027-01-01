@@ -1,0 +1,8 @@
+const ItemGroup = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+pub fn render(_: ItemGroup, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<div @{allocator} class={css.class("item-group")}>{children}</div>);
+}

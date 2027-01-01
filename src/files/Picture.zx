@@ -1,0 +1,13 @@
+const Picture = @This();
+
+const zx = @import("zx");
+const KindIcon = @import("KindIcon.zx");
+const Node = @import("File.zig").Node;
+
+node: Node,
+icon: ?*const fn (zx.Allocator, Node) zx.Component,
+
+pub fn render(self: Picture, allocator: zx.Allocator) zx.Component {
+    if (self.icon) |icon| return icon(allocator, self.node);
+    return (<KindIcon @{allocator} kind={self.node.kind()} />);
+}

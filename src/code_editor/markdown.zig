@@ -1,7 +1,9 @@
-// The Markdown of hovers and documentation as HTML. Everything that isn't Markdown is escaped,
-// so what a server says can't bring its own elements or scripts.
+//! The Markdown of hovers and documentation as HTML. Everything that isn't Markdown is escaped,
+//! so what a server says can't bring its own elements or scripts.
+
 const std = @import("std");
 const escape = @import("html.zig").escape;
+
 const Writer = std.Io.Writer;
 
 pub fn write(w: *Writer, src: []const u8) Writer.Error!void {
@@ -166,7 +168,6 @@ fn list(w: *Writer, lines: *Lines, depth: u32) Writer.Error!void {
             }
         }
         try w.writeAll("</li>");
-        // An empty line between items.
         var ahead = lines.*;
         while (ahead.peek()) |l| {
             if (indentOf(l) < l.len) {
@@ -179,7 +180,7 @@ fn list(w: *Writer, lines: *Lines, depth: u32) Writer.Error!void {
     try w.writeAll(if (ordered) "</ol>" else "</ul>");
 }
 
-// The cells of a table's row. A `\\|` is part of one.
+/// The cells of a table's row. A `\\|` is part of one.
 const Cells = struct {
     rest: []const u8,
 
@@ -205,7 +206,6 @@ const Cells = struct {
     }
 };
 
-// The row of dashes below the first one, if a table starts here.
 fn tableAt(lines: Lines) ?Cells {
     var ahead = lines;
     const head = ahead.peek() orelse return null;
@@ -290,7 +290,7 @@ fn inlines(w: *Writer, src: []const u8, depth: u32) Writer.Error!void {
     try escape(w, src[plain..]);
 }
 
-// Writes what starts at `i`, after the text from `plain`, and says how long it was.
+/// Writes what starts at `i`, after the text from `plain`, and says how long it was.
 fn inlineAt(w: *Writer, src: []const u8, i: usize, plain: usize, depth: u32) Writer.Error!usize {
     const rest = src[i..];
     switch (rest[0]) {
@@ -439,7 +439,6 @@ fn link(rest: []const u8) ?Link {
         else => {},
     } else return null;
     var url = std.mem.trim(u8, rest[close + 2 .. end], " ");
-    // A title after it.
     if (std.mem.findScalar(u8, url, ' ')) |s| url = url[0..s];
     url = std.mem.trim(u8, url, "<>");
     return .{ .text = rest[1..close], .url = url, .len = end + 1 };
@@ -464,7 +463,7 @@ fn writeUrl(w: *Writer, url: []const u8) !void {
     try w.writeAll("</a>");
 }
 
-// No scheme, or one that only goes somewhere.
+/// No scheme, or one that only goes somewhere.
 fn isSafe(url: []const u8) bool {
     if (url.len == 0) return false;
     for (url) |c| if (c <= ' ') return false;

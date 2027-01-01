@@ -5,24 +5,25 @@ const Client = @This();
 
 const std = @import("std");
 const lsp = @import("lsp");
-const types = lsp.types;
-const Document = @import("Document.zig");
 const uri_eql = @import("uri.zig").eql;
+const Document = @import("Document.zig");
+
+const types = lsp.types;
 const Value = std.json.Value;
 const Allocator = std.mem.Allocator;
 
 gpa: Allocator,
 options: Options,
 state: State = .stopped,
-// How positions count characters, agreed on by `initialize`.
+/// How positions count characters, agreed on by `initialize`.
 encoding: lsp.offsets.Encoding = .@"utf-16",
 capabilities: types.ServerCapabilities = .{},
 server: ?types.ServerInfo = null,
-// What the server said of itself.
+/// What the server said of itself.
 about: std.heap.ArenaAllocator,
 documents: std.ArrayList(*Document) = .empty,
 pending: std.AutoArrayHashMapUnmanaged(i64, Pending) = .empty,
-// Methods registered while running, by registration id.
+/// Methods registered while running, by registration id.
 registered: std.array_hash_map.String([]const u8) = .empty,
 next_id: i64 = 1,
 
@@ -30,8 +31,8 @@ pub const State = enum { stopped, starting, ready, stopping };
 
 pub const Options = struct {
     ctx: ?*anyopaque = null,
-    // One JSON-RPC message, only valid during the call. May call `receive` before it returns.
-    // After an error the server may have missed edits, so call `disconnected`.
+    /// One JSON-RPC message, only valid during the call. May call `receive` before it returns.
+    /// After an error the server may have missed edits, so call `disconnected`.
     send: *const fn (ctx: ?*anyopaque, message: []const u8) anyerror!void,
     handler: Handler = .{},
     name: []const u8 = "ziex",
@@ -39,30 +40,28 @@ pub const Options = struct {
     process_id: ?i32 = null,
     root_uri: ?[]const u8 = null,
     root_name: []const u8 = "workspace",
-    // What the editor can do; `general.positionEncodings` is filled in.
+    /// What the editor can do; `general.positionEncodings` is filled in.
     capabilities: types.ClientCapabilities = .{},
     initialization_options: ?Value = null,
 };
 
-// All are optional, with `Options.ctx` as their first argument. What they're given is only
-// valid during the call; what they return is allocated in `arena`.
+/// All are optional, with `Options.ctx` as their first argument. What they're given is only
+/// valid during the call; what they return is allocated in `arena`.
 pub const Handler = struct {
-    // The server can be asked things from here on.
     ready: ?*const fn (?*anyopaque, *Client) void = null,
-    // For the text as it is now; those of an older one are left out.
+    /// For the text as it is now; those of an older one are left out.
     diagnostics: ?*const fn (?*anyopaque, *const Document, []const types.Diagnostic) void = null,
-    // For documents that aren't open.
+    /// For documents that aren't open.
     other_diagnostics: ?*const fn (?*anyopaque, types.publish_diagnostics.Params) void = null,
-    // Shown to the user, or only logged.
+    /// Shown to the user, or only logged.
     message: ?*const fn (?*anyopaque, Severity, []const u8, shown: bool) void = null,
-    // The index of the action chosen.
+    /// The index of the action chosen.
     ask: ?*const fn (?*anyopaque, Severity, []const u8, actions: []const []const u8) ?usize = null,
     progress: ?*const fn (?*anyopaque, types.ProgressParams) void = null,
     configuration: ?*const fn (?*anyopaque, arena: Allocator, types.workspace.configuration.Item) Value = null,
-    // Whether it was applied.
     applyEdit: ?*const fn (?*anyopaque, *Client, types.WorkspaceEdit) bool = null,
     showDocument: ?*const fn (?*anyopaque, *Client, uri: []const u8, external: bool, ?types.Range) bool = null,
-    // What was asked for is out of date and should be asked again.
+    /// What was asked for is out of date and should be asked again.
     refresh: ?*const fn (?*anyopaque, Refresh) void = null,
 };
 
@@ -74,10 +73,10 @@ pub const Failure = struct { code: i64, message: []const u8 };
 
 pub fn Reply(comptime method: []const u8) type {
     return union(enum) {
-        // Only valid during the call.
+        /// Only valid during the call.
         ok: lsp.ResultType(method),
         failed: Failure,
-        // By `cancel`, or because the server went away.
+        /// By `cancel`, or because the server went away.
         cancelled,
     };
 }
@@ -93,7 +92,7 @@ pub fn init(gpa: Allocator, options: Options) Client {
     return .{ .gpa = gpa, .options = options, .about = .init(gpa) };
 }
 
-// Pending requests are cancelled.
+/// Pending requests are cancelled.
 pub fn deinit(self: *Client) void {
     self.disconnected();
     for (self.documents.items) |d| {
@@ -105,8 +104,6 @@ pub fn deinit(self: *Client) void {
     self.registered.deinit(self.gpa);
     self.about.deinit();
 }
-
-// --- Lifecycle --- //
 
 pub fn start(self: *Client) !void {
     if (self.state != .stopped) return error.AlreadyStarted;
@@ -165,7 +162,7 @@ fn initialized(self: *Client, raw: Raw) !void {
     if (self.options.handler.ready) |f| f(self.options.ctx, self);
 }
 
-// `shutdown`, then `exit` once the server agrees.
+/// `shutdown`, then `exit` once the server agrees.
 pub fn stop(self: *Client) !void {
     if (self.state != .ready) return self.disconnected();
     self.cancelAll();
@@ -179,7 +176,7 @@ pub fn stop(self: *Client) !void {
     }.done);
 }
 
-// The server is gone. `start` begins again with the documents still open.
+/// The server is gone. `start` begins again with the documents still open.
 pub fn disconnected(self: *Client) void {
     self.state = .stopped;
     self.cancelAll();
@@ -200,14 +197,12 @@ fn cancelAll(self: *Client) void {
     while (self.pending.pop()) |p| p.value.done(p.value.ctx, self.gpa, .cancelled);
 }
 
-// --- Documents --- //
-
 pub fn document(self: *const Client, uri: []const u8) ?*Document {
     for (self.documents.items) |d| if (uri_eql(d.uri, uri)) return d;
     return null;
 }
 
-// Can be done before the server is ready, which is told then. Stays put until `close`.
+/// Can be done before the server is ready, which is told then. Stays put until `close`.
 pub fn open(self: *Client, uri: []const u8, language: []const u8, text: []const u8) !*Document {
     if (self.document(uri) != null) return error.AlreadyOpen;
     const d = try self.gpa.create(Document);
@@ -243,7 +238,7 @@ pub fn close(self: *Client, d: *Document) !void {
         try self.notify("textDocument/didClose", .{ .textDocument = .{ .uri = d.uri } });
 }
 
-// Told to the server by the next `flush` or request, so quick typing is one message.
+/// Told to the server by the next `flush` or request, so quick typing is one message.
 pub fn edit(self: *Client, d: *Document, edits: []const Document.Edit) !void {
     try d.edit(edits, self.encoding);
     // A server that isn't ready gets the whole text when it is.
@@ -304,9 +299,7 @@ fn sync(self: *const Client) Sync {
     };
 }
 
-// --- Asking --- //
-
-// Calls `done(ctx, reply)` once, unless this fails. `ctx` is a pointer.
+/// Calls `done(ctx, reply)` once, unless this fails. `ctx` is a pointer.
 pub fn request(
     self: *Client,
     comptime method: []const u8,
@@ -336,7 +329,7 @@ pub fn request(
     return id;
 }
 
-// `done` is told right away, and an answer that still comes is dropped.
+/// `done` is told right away, and an answer that still comes is dropped.
 pub fn cancel(self: *Client, id: i64) void {
     const p = self.pending.fetchOrderedRemove(id) orelse return;
     self.notify("$/cancelRequest", .{ .id = .{ .number = id } }) catch {};
@@ -384,7 +377,7 @@ fn clone(arena: Allocator, value: Value) !Value {
     return std.json.parseFromSliceLeaky(Value, arena, bytes, .{ .allocate = .alloc_always });
 }
 
-// Whether the server answers `method`, from the start or since registering it.
+/// Whether the server answers `method`, from the start or since registering it.
 pub fn supports(self: *const Client, comptime method: []const u8) bool {
     for (self.registered.values()) |m| if (std.mem.eql(u8, m, method)) return true;
     const c = &self.capabilities;
@@ -418,9 +411,6 @@ const providers = std.StaticStringMap([]const u8).initComptime(.{
     .{ "workspace/symbol", "workspaceSymbolProvider" },
 });
 
-// --- Listening --- //
-
-// One message from the server.
 pub fn receive(self: *Client, message: []const u8) !void {
     var arena_state: std.heap.ArenaAllocator = .init(self.gpa);
     defer arena_state.deinit();

@@ -4,7 +4,7 @@ const Snippet = @This();
 const std = @import("std");
 
 pub const Stop = struct {
-    // Stops with the same number are edited together; 0 comes last.
+    /// Stops with the same number are edited together; 0 comes last.
     number: u32,
     from: u32,
     to: u32,
@@ -21,7 +21,7 @@ pub const Variables = struct {
 };
 
 text: []const u8,
-// In the order Tab visits them.
+/// In the order Tab visits them.
 stops: []const Stop,
 
 const Parser = struct {
@@ -31,7 +31,7 @@ const Parser = struct {
     at: usize = 0,
     out: std.ArrayList(u8) = .empty,
     stops: std.ArrayList(Stop) = .empty,
-    // Default texts, for later stops with the same number and none of their own.
+    /// Default texts, for later stops with the same number and none of their own.
     defaults: std.AutoArrayHashMapUnmanaged(u32, []const u8) = .empty,
 
     fn until(self: *Parser, end: ?u8, depth: u32) std.mem.Allocator.Error!void {
@@ -58,7 +58,7 @@ const Parser = struct {
         return self.src[from..self.at];
     }
 
-    // False, having moved nowhere, when `$` is just a dollar sign.
+    /// False, having moved nowhere, when `$` is just a dollar sign.
     fn dollar(self: *Parser, depth: u32) !bool {
         const start = self.at;
         self.at += 1;
@@ -148,7 +148,7 @@ const Parser = struct {
     }
 };
 
-// Results live in `arena`.
+/// Results live in `arena`.
 pub fn parse(arena: std.mem.Allocator, src: []const u8, vars: Variables) !Snippet {
     var p: Parser = .{ .arena = arena, .src = src, .vars = vars };
     try p.until(null, 0);

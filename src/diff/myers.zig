@@ -1,9 +1,13 @@
-// Finds what changed between two sequences with Myers' algorithm in linear space. After
-// `max_cost` edits without a meeting point it settles for the furthest path so far, so
-// texts with nothing in common stay fast.
+const std = @import("std");
+
+const Allocator = std.mem.Allocator;
+
+/// Finds what changed between two sequences with Myers' algorithm in linear space. After
+/// `max_cost` edits without a meeting point it settles for the furthest path so far, so
+/// texts with nothing in common stay fast.
 pub const max_cost = 1024;
 
-// True for each item that isn't in the other sequence at that place.
+/// True for each item that isn't in the other sequence at that place.
 pub const Changes = struct { old: []bool, new: []bool };
 
 pub fn changes(arena: Allocator, old: []const u32, new: []const u32) Allocator.Error!Changes {
@@ -32,7 +36,7 @@ pub fn changes(arena: Allocator, old: []const u32, new: []const u32) Allocator.E
 
 const Side = struct {
     items: []const u32,
-    // Where each item was before the others were left out.
+    /// Where each item was before the others were left out.
     places: []const u32,
     changed: []bool,
 
@@ -60,7 +64,7 @@ fn keepShared(arena: Allocator, items: []const u32, other: []const u32, changed:
 const Search = struct {
     a: Side,
     b: Side,
-    // The furthest x on each diagonal x - y, from the start and from the end.
+    /// The furthest x on each diagonal x - y, from the start and from the end.
     forward: []i32,
     backward: []i32,
     offset: i32,
@@ -95,7 +99,7 @@ const Search = struct {
         }
     }
 
-    // A point on a shortest path, or on a good one once that costs too much.
+    /// A point on a shortest path, or on a good one once that costs too much.
     fn split(s: *Search, x0: i32, x1: i32, y0: i32, y1: i32) Point {
         const none = std.math.maxInt(i32);
         const fd, const bd = .{ s.forward, s.backward };
@@ -191,7 +195,6 @@ test changes {
         const new = try arena.allocator().alloc(u32, r.uintLessThan(usize, 30));
         for (old) |*item| item.* = r.uintLessThan(u32, kinds);
         for (new) |*item| item.* = r.uintLessThan(u32, kinds);
-        // As few edits as the textbook way finds.
         var lengths: [31][31]usize = @splat(@splat(0));
         for (old, 1..) |a, i| for (new, 1..) |b, j| {
             lengths[i][j] = if (a == b) lengths[i - 1][j - 1] + 1 else @max(lengths[i - 1][j], lengths[i][j - 1]);
@@ -211,6 +214,3 @@ test "past the most it may cost" {
     for (new) |*item| item.* = random.random().uintLessThan(u32, 500);
     _ = try expectSound(arena.allocator(), old, new);
 }
-
-const std = @import("std");
-const Allocator = std.mem.Allocator;

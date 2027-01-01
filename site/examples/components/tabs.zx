@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.Tabs @allocator={page.arena} {tabs} />);
 }
 
-const tabs: []const kit.tabs.Tab = &.{
+const tabs: []const kit.Tabs.Tab = &.{
     .{ .label = "Open", .href = "#open", .active = true, .count = 3 },
     .{ .label = "Closed", .href = "#closed", .count = 12 },
 };

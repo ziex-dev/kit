@@ -1,4 +1,5 @@
-// Code points, grapheme clusters, widths and word classes in UTF-8 text.
+//! Code points, grapheme clusters, widths and word classes in UTF-8 text.
+
 const std = @import("std");
 const tables = @import("unicode_tables.zig");
 
@@ -6,7 +7,7 @@ pub const Class = enum { space, word, punctuation };
 
 pub const Decoded = struct { cp: u21, len: u3 };
 
-// Text is kept valid, so a bad byte here only means a position inside a character.
+/// Text is kept valid, so a bad byte here only means a position inside a character.
 pub fn decode(bytes: []const u8, at: usize) Decoded {
     const b = bytes[at];
     if (b < 0x80) return .{ .cp = b, .len = 1 };
@@ -49,7 +50,6 @@ fn hangul(cp: u21) Hangul {
     };
 }
 
-// The end of the user-perceived character at `at`.
 pub fn nextGrapheme(bytes: []const u8, at: usize) usize {
     if (at >= bytes.len) return bytes.len;
     const first = decode(bytes, at);
@@ -87,7 +87,6 @@ pub fn nextGrapheme(bytes: []const u8, at: usize) usize {
     return pos;
 }
 
-// The start of the user-perceived character before `at`.
 pub fn prevGrapheme(bytes: []const u8, at: usize) usize {
     if (at == 0) return 0;
     if (at == 1 or (bytes[at - 1] < 0x80 and bytes[at - 2] < 0x80)) return at - 1;
@@ -137,7 +136,7 @@ pub fn utf16Len(bytes: []const u8) usize {
     return n;
 }
 
-// The byte offset `units` UTF-16 code units into `bytes`, or its end.
+/// The byte offset `units` UTF-16 code units into `bytes`, or its end.
 pub fn fromUtf16(bytes: []const u8, units: usize) usize {
     var pos: usize = 0;
     var n: usize = 0;
@@ -150,7 +149,7 @@ pub fn fromUtf16(bytes: []const u8, units: usize) usize {
     return pos;
 }
 
-// ASCII and Latin-1/Greek/Cyrillic case folding, enough for case-insensitive search.
+/// ASCII and Latin-1/Greek/Cyrillic case folding, enough for case-insensitive search.
 pub fn lower(cp: u21) u21 {
     return switch (cp) {
         'A'...'Z', 0x391...0x3a1, 0x3a3...0x3ab, 0x410...0x42f, 0xc0...0xd6, 0xd8...0xde => cp + 32,

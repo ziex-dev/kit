@@ -1,4 +1,5 @@
-// Edits of a text, as sorted ranges of the text before them that don't overlap.
+//! Edits of a text, as sorted ranges of the text before them that don't overlap.
+
 const std = @import("std");
 
 pub const Change = struct {
@@ -7,10 +8,9 @@ pub const Change = struct {
     insert: []const u8 = "",
 };
 
-// Which side of text inserted right at a position it stays on.
+/// Which side of text inserted right at a position it stays on.
 pub const Side = enum { before, after };
 
-// Where `pos` is once `changes` are made.
 pub fn mapPos(changes: []const Change, pos: u32, side: Side) u32 {
     // Wraps while the text shrinks.
     var delta: u32 = 0;
@@ -26,7 +26,7 @@ pub fn mapPos(changes: []const Change, pos: u32, side: Side) u32 {
     return pos +% delta;
 }
 
-// The changes that undo `changes`, given the text before them. Owns its texts.
+/// The changes that undo `changes`, given the text before them. Owns its texts.
 pub fn invert(gpa: std.mem.Allocator, changes: []const Change, before: []const u8) ![]Change {
     const out = try gpa.alloc(Change, changes.len);
     errdefer gpa.free(out);

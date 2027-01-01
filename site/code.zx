@@ -1,3 +1,12 @@
+const std = @import("std");
+const zx = @import("zx");
+const examples = @import("examples");
+const kit = @import("kit");
+const lang = @import("lang");
+const snippet = @import("snippet.zig");
+
+const File = snippet.File;
+
 pub const CopyButton = kit.CopyButton;
 
 pub fn Code(allocator: zx.Allocator, props: struct { file: File }) zx.Component {
@@ -20,11 +29,4 @@ pub fn decls(comptime path: []const u8, comptime names: []const []const u8) File
     return snippet.decls(path, examples.source(path), names);
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const lang = @import("lang");
-const examples = @import("examples");
-const snippet = @import("snippet.zig");
-const File = snippet.File;
 const css = zx.style.css(@import("style.zig"));

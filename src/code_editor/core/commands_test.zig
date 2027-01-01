@@ -1,9 +1,11 @@
-// Each case is a document before and after some keys: `|` is a cursor, `^` where its selection started.
+//! Each case is a document before and after some keys: `|` is a cursor, `^` where its selection started.
+
 const std = @import("std");
-const t = std.testing;
-const Model = @import("Model.zig");
-const Language = @import("Language.zig");
 const commands = @import("commands.zig");
+const Language = @import("Language.zig");
+const Model = @import("Model.zig");
+
+const t = std.testing;
 const Command = commands.Command;
 
 const Doc = struct {
@@ -66,7 +68,6 @@ const Doc = struct {
         }
     }
 
-    // What must hold whatever is done.
     fn valid(self: *Doc) !void {
         const m = &self.m;
         try t.expect(std.unicode.utf8ValidateSlice(m.text.all()));
@@ -98,7 +99,6 @@ fn checkIn(language: *const Language, before: []const u8, keys: anytype, after: 
     defer t.allocator.free(original);
     try d.press(keys);
     try d.expect(after);
-    // Every edit can be undone.
     if (d.m.history.canUndo()) {
         while (try d.m.undo()) {}
         const src = try std.mem.replaceOwned(u8, t.allocator, original, "|", "");
@@ -239,7 +239,6 @@ test "commands > tags" {
     try checkIn(&Language.zx, "    return (<main|);", .{">"}, "    return (<main>|</main>);");
     try checkIn(&Language.zx, "if (a |b) x", .{">"}, "if (a >|b) x");
     try checkIn(&Language.zx, "x => |", .{">"}, "x => >|");
-    // Typed in full, or with another tag inside.
     try checkIn(&Language.html, "<b|", .{ ">", "x", "<", "/", "b", ">" }, "<b>x</b>|");
     try checkIn(&Language.html, "<b|", .{ ">", "<", "i", ">", "x", "<", "/", "i", ">" }, "<b><i>x</i>|</b>");
     try checkIn(&Language.html, "<b>|</b>", .{ "<", "/", "b", ">" }, "<b></b>|</b>");
@@ -415,7 +414,6 @@ test "commands > folding" {
     try d.press(.{.fold});
     try t.expectEqual(7, m.display.count(&m.text));
     try d.expect("fn a() {\n    if (x) {|\n        y;\n    }\n}\nfn b() {\n    z;\n}");
-    // Down and right go over what's folded.
     try d.press(.{.cursor_down});
     try t.expectEqual(3, m.text.lineAt(m.primary().head));
     try d.press(.{ .cursor_up, .cursor_line_end, .cursor_right });

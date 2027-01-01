@@ -9,7 +9,7 @@ day: u5,
 
 pub const months = [_][]const u8{ "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
 
-// Reads "2027-01-31", the way forms and databases write a date.
+/// Reads "2027-01-31", the way forms and databases write a date.
 pub fn parse(text: []const u8) ?Date {
     if (text.len != 10 or text[4] != '-' or text[7] != '-') return null;
     const year = number(u16, text[0..4]) orelse return null;
@@ -19,18 +19,17 @@ pub fn parse(text: []const u8) ?Date {
     return .{ .year = year, .month = month, .day = day };
 }
 
-// Unlike `parseInt`, doesn't take "+1" or "1_0".
+/// Unlike `parseInt`, doesn't take "+1" or "1_0".
 fn number(comptime T: type, digits: []const u8) ?T {
     for (digits) |c| if (!std.ascii.isDigit(c)) return null;
     return std.fmt.parseInt(T, digits, 10) catch null;
 }
 
-// Writes what `parse` reads.
 pub fn format(date: Date, w: *std.Io.Writer) std.Io.Writer.Error!void {
     try w.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ date.year, date.month, date.day });
 }
 
-// The day `seconds` after the start of 1970, in UTC.
+/// The day `seconds` after the start of 1970, in UTC.
 pub fn of(seconds: i64) Date {
     const epoch: std.time.epoch.EpochSeconds = .{ .secs = @intCast(@max(seconds, 0)) };
     const year = epoch.getEpochDay().calculateYearDay();
@@ -38,7 +37,7 @@ pub fn of(seconds: i64) Date {
     return .{ .year = year.year, .month = month.month.numeric(), .day = month.day_index + 1 };
 }
 
-// "31 Jan 2027", which reads the same everywhere.
+/// "31 Jan 2027", which reads the same everywhere.
 pub fn short(date: Date, arena: std.mem.Allocator) ![]const u8 {
     return arena.print("{d} {s} {d}", .{ date.day, months[date.month - 1][0..3], date.year });
 }
@@ -65,7 +64,7 @@ pub fn addDays(date: Date, days: i32) Date {
     return out;
 }
 
-// The last day of the month when the day doesn't exist there.
+/// The last day of the month when the day doesn't exist there.
 pub fn addMonths(date: Date, count: i32) Date {
     const total = std.math.clamp(@as(i32, date.year) * 12 + date.month - 1 +| count, 12, 9999 * 12 + 11);
     const year: u16 = @intCast(@divFloor(total, 12));
@@ -96,6 +95,11 @@ pub fn daysIn(year: u16, month: u4) u5 {
         2 => if (year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)) 29 else 28,
         else => 31,
     };
+}
+
+test daysIn {
+    try std.testing.expectEqual(29, daysIn(2028, 2));
+    try std.testing.expectEqual(28, daysIn(2100, 2));
 }
 
 test parse {

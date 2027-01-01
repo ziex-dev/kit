@@ -1,0 +1,35 @@
+const FunnelChart = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const palette = @import("palette.zig");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+
+title: []const u8,
+description: []const u8 = "",
+steps: []const Slice,
+before: []const u8 = "",
+unit: []const u8 = "",
+
+pub const Slice = @import("Slice.zig");
+
+pub fn render(self: FunnelChart, allocator: zx.Allocator) zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    var largest: f64 = 0;
+    for (self.steps) |step| largest = @max(largest, Format.positive(step.value));
+    return (
+        <Frame @{allocator} title={self.title} description={self.description}>
+            <ol class={css.class("funnel")}>
+                {for (self.steps, 0..) |step, i| (
+                    <li style={palette.paint(allocator, step.color)}>
+                        <span>{step.label}</span>
+                        <i style=`--size:{Format.percentOf(step.value, largest)}%`></i>
+                        <b>{format.text(allocator, step.value)}</b>
+                        <small>{if (i == 0) "" else Format.share(allocator, Format.positive(step.value), Format.positive(self.steps[i - 1].value))}</small>
+                    </li>
+                )}
+            </ol>
+        </Frame>
+    );
+}

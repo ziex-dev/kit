@@ -1,0 +1,72 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
+pub fn Page(page: zx.Page) !zx.Component {
+    const arena = page.arena;
+    const today: kit.Date = .of(std.Io.Timestamp.now(page.io, .real).toSeconds());
+    const open = kit.Date.parse(page.request.query.get("day") orelse "") orelse today;
+    const is_this_month = open.year == today.year and open.month == today.month;
+
+    var events: std.ArrayList(kit.Calendar.Event) = .empty;
+    var agenda: std.ArrayList(Event) = .empty;
+    for (1..@as(usize, kit.Date.daysIn(open.year, open.month)) + 1) |number| {
+        const date: kit.Date = .{ .year = open.year, .month = open.month, .day = @intCast(number) };
+        for (planned) |event| if (event.isOn(date)) {
+            try events.append(arena, .{ .day = date.day, .label = event.title });
+            if (date.day == open.day) try agenda.append(arena, event);
+        };
+    }
+    return (
+        <fragment @allocator={arena}>
+            <kit.PageHeader title="Calendar" description="Pick a day to see its plans. They repeat every month.">
+                <kit.Button href={path}>Today</kit.Button>
+            </kit.PageHeader>
+            <div class={css.stack}>
+                <kit.Card>
+                    <kit.Calendar
+                        year={open.year}
+                        month={open.month}
+                        today={if (is_this_month) today.day else null}
+                        selected={open.day}
+                        events={events.items}
+                        days_href={path ++ "?day="}
+                        previous_href={try arena.print("{s}?day={f}", .{ path, open.addMonths(-1) })}
+                        next_href={try arena.print("{s}?day={f}", .{ path, open.addMonths(1) })}
+                    />
+                </kit.Card>
+                <kit.Card title={try open.short(arena)}>
+                    {if (agenda.items.len == 0) (<kit.Empty title="Nothing planned" text="Pick a day with something on it." />) else (
+                        <kit.Timeline>
+                            {for (agenda.items) |event| (<kit.TimelineItem title={event.title} time={event.time}>{event.text}</kit.TimelineItem>)}
+                        </kit.Timeline>
+                    )}
+                </kit.Card>
+            </div>
+        </fragment>
+    );
+}
+
+const path = "/demo/calendar";
+
+const Event = struct {
+    /// Of every month.
+    days: []const u5,
+    title: []const u8,
+    time: []const u8,
+    text: []const u8,
+
+    fn isOn(event: Event, date: kit.Date) bool {
+        return std.mem.findScalar(u5, event.days, date.day) != null;
+    }
+};
+
+const planned: []const Event = &.{
+    .{ .days = &.{ 1, 15 }, .title = "Planning", .time = "10:00", .text = "What comes next, with the whole team." },
+    .{ .days = &.{ 5, 12, 19, 26 }, .title = "Design review", .time = "14:00", .text = "Grace shows the new dashboard." },
+    .{ .days = &.{14}, .title = "Invoice due", .time = "All day", .text = "For the servers." },
+    .{ .days = &.{ 15, 28 }, .title = "Release", .time = "16:00", .text = "Ada puts the new version live." },
+    .{ .days = &.{21}, .title = "Team lunch", .time = "12:30", .text = "Alan picks the place." },
+};
+
+const css = zx.style.css(@import("../../../style.zig"));

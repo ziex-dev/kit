@@ -5,17 +5,16 @@ const std = @import("std");
 
 text: []const u8,
 
-// Whether it's found anywhere in `subject`.
 pub fn matches(pattern: Pattern, subject: []const u8) bool {
     for (0..subject.len + 1) |start| if (pattern.run(0, pattern.text.len, subject, start, null)) return true;
     return false;
 }
 
-// What to match after a group: the rest of the pattern around it, and the group again if it repeats.
+/// What to match after a group: the rest of the pattern around it, and the group again if it repeats.
 const Rest = struct { from: usize, to: usize, group: ?Group = null, next: ?*const Rest };
 const Group = struct { from: usize, to: usize, started: usize };
 
-// Matches `text[from..to]`, any of its `|` branches, and then `rest`.
+/// Matches `text[from..to]`, any of its `|` branches, and then `rest`.
 fn run(p: Pattern, from: usize, to: usize, subject: []const u8, at: usize, rest: ?*const Rest) bool {
     var branch = from;
     while (true) {

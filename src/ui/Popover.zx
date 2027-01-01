@@ -1,0 +1,11 @@
+const Popover = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+id: []const u8,
+label: ?[]const u8 = null,
+
+pub fn render(self: Popover, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (<div @{allocator} id={self.id} class={css.class("popover")} popover="auto" role="dialog" aria-label={self.label}>{children}</div>);
+}

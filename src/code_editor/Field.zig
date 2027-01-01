@@ -2,16 +2,18 @@
 const Field = @This();
 
 const std = @import("std");
-const dom = @import("dom.zig");
 const core = @import("core.zig");
+const dom = @import("dom.zig");
 const highlighter = @import("highlighter.zig");
-const View = @import("View.zig");
 const Buffer = @import("Buffer.zig");
+const View = @import("View.zig");
+
 const Element = dom.Element;
 const gpa = dom.gpa;
+const js = dom.js;
 
 pub const Settings = struct {
-    // The language, unless `language` is set.
+    /// The language, unless `language` is set.
     path: []const u8,
     language: []const u8,
     label: []const u8,
@@ -46,18 +48,16 @@ pub const Settings = struct {
 
 pub const Options = struct {
     onchange: ?*const fn (field: *Field) void = null,
-    // After the editor is on the page, e.g. to give its buffer a language server.
+    /// After the editor is on the page, e.g. to give its buffer a language server.
     onready: ?*const fn (field: *Field) void = null,
     actions: []const View.Action = &.{},
     highlighter: ?View.Highlighter = highlighter.on_page,
 };
 
 id: []const u8,
-// As last rendered.
 given: []const u8,
 settings: Settings,
 options: Options,
-// On the page, once it is there.
 shown: ?Shown = null,
 timer: dom.Timer(Field, update) = .{},
 is_stale: bool = false,
@@ -87,7 +87,7 @@ pub fn create(id: []const u8, value: []const u8, settings: Settings, options: Op
     return field;
 }
 
-// The page follows after it has rendered.
+/// The page follows after it has rendered.
 pub fn configure(field: *Field, value: []const u8, settings: Settings) !void {
     if (!std.mem.eql(u8, field.given, value)) {
         const given = try gpa.dupe(u8, value);
@@ -107,7 +107,7 @@ pub fn text(field: *const Field) []const u8 {
     return if (field.shown) |shown| shown.buffer.model.text.all() else field.given;
 }
 
-// Closes those that are no longer on the page.
+/// Closes those that are no longer on the page.
 pub fn sweep() void {
     sweeper.start(&mounted, 0);
 }
@@ -136,7 +136,6 @@ fn update(field: *Field) void {
     field.show() catch |err| std.log.scoped(.code_editor).warn("{t}", .{err});
 }
 
-// Again for other settings, with the text as it is now.
 fn show(field: *Field) !void {
     const now = try gpa.dupe(u8, field.text());
     defer gpa.free(now);
@@ -192,5 +191,3 @@ fn byId(id: []const u8) ?Element {
     const found = document.call(?js.Object, "getElementById", .{id}) catch return null;
     return .{ .h = (found orelse return null).value };
 }
-
-const js = dom.js;

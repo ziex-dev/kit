@@ -1,3 +1,14 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const code = @import("../../../code.zx");
+const components = @import("../../../components.zx");
+const docs = @import("../layout.zx");
+const props = @import("../../../props.zx");
+
+const Props = props.Props;
+const Code = code.Code;
+
 pub fn Page(page: zx.Page) zx.Component {
     return (
         <fragment @allocator={page.arena}>
@@ -17,19 +28,10 @@ pub fn Page(page: zx.Page) zx.Component {
             <p>A sidebar and a top bar around your pages. See the <a href="/demo">demo</a>.</p>
             <Code file={comptime code.decls("demo.zx", &.{ "Layout", "Navigation" })} />
             <Props rows={comptime props.rowsOf(kit.Shell)} />
-            <p><code>kit.shell.NavSection</code> and <code>kit.shell.NavLink</code> fill the sidebar:</p>
-            <Props rows={comptime props.rowsOf(kit.shell.NavLink)} />
+            <p><code>kit.NavSection</code> and <code>kit.NavLink</code> fill the sidebar:</p>
+            <Props rows={comptime props.rowsOf(kit.NavLink)} />
         </fragment>
     );
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const components = @import("../../../components.zx");
-const props = @import("../../../props.zx");
-const Props = props.Props;
-const docs = @import("../layout.zx");
-const code = @import("../../../code.zx");
-const Code = code.Code;
 const css = zx.style.css(@import("../../../style.zig"));

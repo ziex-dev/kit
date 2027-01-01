@@ -1,0 +1,21 @@
+/// Draws nothing that changes, so what it does to the page stays.
+const DiffTools = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const tools = @import("tools.zig");
+const Button = @import("../ui/Button.zx");
+const Icon = @import("../ui/icon.zx").Icon;
+
+pub fn render(_: DiffTools, allocator: zx.Allocator) zx.Component {
+    tools.listen();
+    return (
+        <div @{allocator} class={css.class("diff-tools")}>
+            <output></output>
+            <Button variant={.ghost} size={.sm} name="diff" value="previous" title="Previous file (k)"><Icon name={.arrow_up} /></Button>
+            <Button variant={.ghost} size={.sm} name="diff" value="next" title="Next file (j)"><Icon name={.arrow_down} /></Button>
+            <Button variant={.ghost} size={.sm} name="diff" value="close">Collapse all</Button>
+            <Button variant={.ghost} size={.sm} name="diff" value="open">Expand all</Button>
+        </div>
+    );
+}

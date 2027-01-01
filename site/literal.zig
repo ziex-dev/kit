@@ -1,9 +1,10 @@
 const std = @import("std");
 const zx = @import("zx");
+
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
-// Whether a value of this type can be written and read as text.
+/// Whether a value of this type can be written and read as text.
 pub fn isData(comptime T: type) bool {
     return switch (@typeInfo(T)) {
         .bool, .int, .float, .@"enum" => true,
@@ -16,7 +17,7 @@ pub fn isData(comptime T: type) bool {
     };
 }
 
-// The value as you would type it in Zig, without the fields that keep their default.
+/// The value as you would type it in Zig, without the fields that keep their default.
 pub fn write(w: *Writer, value: anytype) Writer.Error!void {
     const T = @TypeOf(value);
     if (T == []const u8) return w.print("\"{f}\"", .{std.zig.fmtString(value)});
@@ -57,7 +58,7 @@ pub fn print(arena: Allocator, value: anytype) ![]const u8 {
     return out.toOwnedSlice();
 }
 
-// ZON has no `&`, so `&.{` is read as `.{`.
+/// ZON has no `&`, so `&.{` is read as `.{`.
 pub fn parse(comptime T: type, arena: Allocator, text: []const u8) !T {
     @setEvalBranchQuota(10_000);
     const plain = try std.mem.replaceOwned(u8, arena, text, "&.{", ".{");

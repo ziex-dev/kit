@@ -4,11 +4,12 @@ const Completion = @This();
 const std = @import("std");
 const core = @import("core.zig");
 const dom = @import("dom.zig");
+const features = @import("features.zig");
 const html = @import("html.zig");
 const markdown = @import("markdown.zig");
 const popup = @import("popup.zig");
-const features = @import("features.zig");
 const View = @import("View.zig");
+
 const Element = dom.Element;
 const Item = features.Item;
 const Change = core.Model.Change;
@@ -19,12 +20,12 @@ const Match = struct { index: u32, score: i32, positions: []const u16 };
 view: *View,
 arena: std.heap.ArenaAllocator,
 items: []Item = &.{},
-// All of what there is wasn't sent, so more letters ask again.
+/// All of what there is wasn't sent, so more letters ask again.
 incomplete: bool = false,
 matches: std.ArrayList(Match) = .empty,
 filtering: std.heap.ArenaAllocator = .init(gpa),
 selected: usize = 0,
-// The question whose answer is awaited or shown, and where it was asked.
+/// The question whose answer is awaited or shown, and where it was asked.
 ticket: ?features.Ticket = null,
 waiting: bool = false,
 asked_at: u32 = 0,
@@ -73,7 +74,7 @@ pub fn close(self: *Completion) void {
     self.matches.clearRetainingCapacity();
 }
 
-// The cursor went somewhere else than typing takes it.
+/// The cursor went somewhere else than typing takes it.
 pub fn movedAway(self: *Completion) void {
     if (self.ticket != null) self.close();
 }
@@ -99,7 +100,7 @@ pub fn ask(self: *Completion, trigger: ?[]const u8, explicit: bool) bool {
     return true;
 }
 
-// After text was typed, or taken away if null.
+/// After text was typed, or taken away if null.
 pub fn typed(self: *Completion, text: ?[]const u8) void {
     const v = self.view;
     const m = &(v.buffer orelse return).model;
@@ -161,7 +162,6 @@ fn keepChanges(a: std.mem.Allocator, changes: []const Change) ![]Change {
     return out;
 }
 
-// More about an item, once the provider was asked for it.
 pub fn describe(self: *Completion, t: features.Ticket, data: usize, detail: []const u8, documentation: []const u8, also: []const Change) void {
     const now = self.ticket orelse return;
     if (now.serial != t.serial) return;
@@ -179,7 +179,6 @@ fn itemFrom(self: *const Completion, item: Item) u32 {
     return if (item.replace) |r| r.from else self.word_from;
 }
 
-// Narrows the list down to what is typed by now.
 fn refresh(self: *Completion) void {
     self.match() catch return self.close();
     if (self.matches.items.len == 0) {
@@ -305,7 +304,6 @@ fn move(self: *Completion, by: i64) void {
     self.announce();
 }
 
-// Keys that are for the list while it's there.
 pub fn key(self: *Completion, s: core.keymap.Stroke) bool {
     if (!self.active()) return false;
     const plain = s.mods == core.keymap.Mods{};
@@ -324,7 +322,7 @@ pub fn key(self: *Completion, s: core.keymap.Stroke) bool {
     return true;
 }
 
-// Some characters take the selected one first, like `(` after a function.
+/// Some characters take the selected one first, like `(` after a function.
 pub fn commit(self: *Completion, text: []const u8) void {
     if (!self.active() or self.selected >= self.matches.items.len) return;
     const item = self.items[self.matches.items[self.selected].index];
@@ -381,7 +379,6 @@ fn take(self: *Completion) !void {
     try m.splice(splices, .other);
 }
 
-// The editor keeps the focus.
 fn onMouseDown(_: *Completion, e: dom.Event) void {
     e.prevent();
 }

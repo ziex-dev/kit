@@ -1,0 +1,26 @@
+const Select = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Option = @import("../Option.zig");
+
+name: []const u8,
+options: []const Option,
+value: []const u8 = "",
+placeholder: []const u8 = "",
+label: ?[]const u8 = null,
+disabled: bool = false,
+required: bool = false,
+onchange: ?zx.EventHandler = null,
+
+pub fn render(self: Select, allocator: zx.Allocator) zx.Component {
+    return (
+        <select @{allocator} class={css.class("select")} name={self.name} aria-label={self.label} disabled={self.disabled} required={self.required} onchange={self.onchange}>
+            {if (self.placeholder.len > 0) (<option value="" selected={self.value.len == 0}>{self.placeholder}</option>)}
+            {for (self.options) |option| (
+                <option value={option.value} selected={std.mem.eql(u8, option.value, self.value)} disabled={option.disabled}>{option.label}</option>
+            )}
+        </select>
+    );
+}

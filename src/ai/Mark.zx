@@ -1,0 +1,18 @@
+const Mark = @This();
+
+const zx = @import("zx");
+const Icon = @import("../ui/icon.zx").Icon;
+const Spinner = @import("../ui/Spinner.zx");
+const State = @import("state.zig").State;
+
+state: State,
+
+pub fn render(self: Mark, allocator: zx.Allocator) zx.Component {
+    return switch (self.state) {
+        .waiting => (<Icon @{allocator} name={.circle} />),
+        .running => (<Spinner @{allocator} label="Running" />),
+        .done => (<Icon @{allocator} name={.circle_check} />),
+        .failed => (<Icon @{allocator} name={.circle_x} />),
+        .skipped => (<Icon @{allocator} name={.circle_minus} />),
+    };
+}

@@ -1,20 +1,25 @@
-// The half of the images that needs no browser: options, the shape of a crop, and the metadata of GIFs.
+const std = @import("std");
+
+const Allocator = std.mem.Allocator;
+const testing = std.testing;
+
+/// The half of the images that needs no browser: options, the shape of a crop, and the metadata of GIFs.
 pub const Options = struct {
-    // Wider images are scaled down before the upload.
+    /// Wider images are scaled down before the upload.
     max_width: u32 = 1600,
-    // GIF and SVG are kept as they are.
+    /// GIF and SVG are kept as they are.
     mime: []const u8 = "image/webp",
     quality: f64 = 0.85,
-    // Opens the image tools (crop, rotate, adjust) before each upload.
+    /// Opens the image tools (crop, rotate, adjust) before each upload.
     tools: bool = true,
-    // The longest side of `Image.placeholder`. 0 for none.
+    /// The longest side of `Image.placeholder`. 0 for none.
     placeholder_size: u32 = 16,
-    // Without one, the browser's own encoder.
+    /// Without one, the browser's own encoder.
     encode: ?Encode = null,
-    // Uploaded along with it, such as an AVIF.
+    /// Uploaded along with it, such as an AVIF.
     alternate: ?Alternate = null,
 
-    // The alternate's quality moves by as much.
+    /// The alternate's quality moves by as much.
     pub fn withQuality(options: Options, quality: f64) Options {
         var out = options;
         out.quality = quality;
@@ -28,11 +33,11 @@ pub const Encode = *const fn (gpa: Allocator, pixels: Pixels) anyerror![]u8;
 pub const Alternate = struct { mime: []const u8, quality: f64, encode: Encode };
 
 pub const Pixels = struct {
-    // 8 bits each, row by row.
+    /// 8 bits each, row by row.
     rgba: []const u8,
     width: u32,
     height: u32,
-    // From 0 to 1.
+    /// From 0 to 1.
     quality: f64,
 };
 
@@ -42,12 +47,11 @@ pub const Image = struct {
     bytes: []const u8,
     width: u32 = 0,
     height: u32 = 0,
-    // A tiny `data:` address to show blurred while it loads. Empty for vector images and transparent ones.
+    /// A tiny `data:` address to show blurred while it loads. Empty for vector images and transparent ones.
     placeholder: []const u8 = "",
     alternate: ?[]const u8 = null,
 };
 
-// How large an edited image would be.
 pub const Sizes = struct {
     bytes: usize,
     label: []const u8,
@@ -63,7 +67,7 @@ pub fn labelOf(mime: []const u8) []const u8 {
     return mime;
 }
 
-// Of an edited image, so caches that hold the old one don't show it.
+/// Of an edited image, so caches that hold the old one don't show it.
 pub fn editedName(arena: Allocator, address: []const u8, mime: []const u8, now: u64) ![]const u8 {
     const path = address[0 .. std.mem.findAny(u8, address, "?#") orelse address.len];
     const base = if (std.mem.startsWith(u8, path, "data:")) "" else std.fs.path.basenamePosix(path);
@@ -76,7 +80,7 @@ pub fn extensionOf(mime: []const u8) []const u8 {
     return mime[if (std.mem.findScalar(u8, mime, '/')) |slash| slash + 1 else 0..];
 }
 
-// A crop in normalized coordinates (0–1) of the rotated image.
+/// A crop in normalized coordinates (0–1) of the rotated image.
 pub const Rect = struct {
     x: f64 = 0,
     y: f64 = 0,
@@ -86,8 +90,8 @@ pub const Rect = struct {
     pub const full: Rect = .{};
     pub const min_size = 0.05;
 
-    // The largest centered crop of `aspect` (width / height, in pixels) in a
-    // `width` × `height` image; the whole image when `aspect` is null.
+    /// The largest centered crop of `aspect` (width / height, in pixels) in a
+    /// `width` × `height` image; the whole image when `aspect` is null.
     pub fn fit(aspect: ?f64, width: f64, height: f64) Rect {
         const a = aspect orelse return full;
         const ratio = a * height / width;
@@ -96,13 +100,13 @@ pub const Rect = struct {
         return .{ .x = (1 - w) / 2, .y = (1 - h) / 2, .w = w, .h = h };
     }
 
-    // `r` moved by (`dx`, `dy`) and kept inside the image.
+    /// `r` moved by (`dx`, `dy`) and kept inside the image.
     pub fn moved(r: Rect, dx: f64, dy: f64) Rect {
         return .{ .x = std.math.clamp(r.x + dx, 0, 1 - r.w), .y = std.math.clamp(r.y + dy, 0, 1 - r.h), .w = r.w, .h = r.h };
     }
 
-    // `r` with corner `corner` dragged by (`dx`, `dy`), the opposite corner fixed.
-    // `ratio` is the crop's width / height in normalized units, when locked.
+    /// `r` with corner `corner` dragged by (`dx`, `dy`), the opposite corner fixed.
+    /// `ratio` is the crop's width / height in normalized units, when locked.
     pub fn resized(r: Rect, corner: Corner, dx: f64, dy: f64, ratio: ?f64) Rect {
         const sx: f64 = if (corner == .ne or corner == .se) 1 else -1;
         const sy: f64 = if (corner == .sw or corner == .se) 1 else -1;
@@ -126,7 +130,7 @@ pub const Rect = struct {
 
 pub const Corner = enum { nw, ne, sw, se };
 
-// Output size of `crop` from a `width` × `height` image, at most `max_width` wide.
+/// Output size of `crop` from a `width` × `height` image, at most `max_width` wide.
 pub fn outputSize(width: u32, height: u32, crop: Rect, max_width: u32) [2]u32 {
     const cw = @max(1, crop.w * @as(f64, @floatFromInt(width)));
     const ch = @max(1, crop.h * @as(f64, @floatFromInt(height)));
@@ -134,7 +138,7 @@ pub fn outputSize(width: u32, height: u32, crop: Rect, max_width: u32) [2]u32 {
     return .{ @intFromFloat(@max(1, @round(cw * scale))), @intFromFloat(@max(1, @round(ch * scale))) };
 }
 
-// Scales `width` × `height` so its longer side is at most `limit`.
+/// Scales `width` × `height` so its longer side is at most `limit`.
 pub fn fitWithin(width: u32, height: u32, limit: u32) [2]u32 {
     const long = @max(width, height);
     if (long <= limit) return .{ width, height };
@@ -145,7 +149,7 @@ pub fn fitWithin(width: u32, height: u32, limit: u32) [2]u32 {
     };
 }
 
-// True when every pixel of 8-bit RGBA `rgba` is fully opaque.
+/// True when every pixel of 8-bit RGBA `rgba` is fully opaque.
 pub fn isOpaque(rgba: []const u8) bool {
     var i: usize = 3;
     while (i < rgba.len) : (i += 4) if (rgba[i] != 255) return false;
@@ -162,8 +166,8 @@ pub fn dataUrl(a: Allocator, mime: []const u8, bytes: []const u8) ![]u8 {
     return out;
 }
 
-// `gif` without comments and application extensions other than animation
-// looping, which is where XMP and other metadata live.
+/// `gif` without comments and application extensions other than animation
+/// looping, which is where XMP and other metadata live.
 pub fn stripGif(a: Allocator, gif: []const u8) ![]u8 {
     if (gif.len < 13 or !(std.mem.eql(u8, gif[0..6], "GIF87a") or std.mem.eql(u8, gif[0..6], "GIF89a"))) return error.InvalidGif;
     var out: std.ArrayList(u8) = .empty;
@@ -199,7 +203,6 @@ fn colorTableLen(flags: u8) usize {
     return if (flags & 0x80 != 0) 3 * (@as(usize, 2) << @intCast(flags & 7)) else 0;
 }
 
-// Index just past the sub-block chain starting at `start`.
 fn subBlocksEnd(gif: []const u8, start: usize) !usize {
     var i = start;
     while (true) {
@@ -218,10 +221,6 @@ fn keepExtension(label: u8, blocks: []const u8) bool {
         else => false,
     };
 }
-
-const std = @import("std");
-const Allocator = std.mem.Allocator;
-const testing = std.testing;
 
 fn expectRect(want: Rect, got: Rect) !void {
     inline for (.{ "x", "y", "w", "h" }) |f| try testing.expectApproxEqAbs(@field(want, f), @field(got, f), 1e-9);
@@ -246,7 +245,6 @@ test "resizing a corner keeps the opposite corner and the ratio" {
     try expectRect(.{ .x = 0.2, .y = 0, .w = 0.3, .h = 0.6 }, r.resized(.ne, -0.1, -0.5, 0.5));
     // The dominant axis drives a locked ratio, so it can shrink too.
     try expectRect(.{ .x = 0.2, .y = 0.2, .w = 0.3, .h = 0.3 }, r.resized(.se, -0.1, 0, 1));
-    // Never smaller than the minimum.
     const tiny = r.resized(.nw, 0.5, 0.5, null);
     try testing.expectApproxEqAbs(Rect.min_size, tiny.w, 1e-9);
     try testing.expectApproxEqAbs(0.6 - Rect.min_size, tiny.x, 1e-9);

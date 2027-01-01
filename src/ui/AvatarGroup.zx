@@ -1,0 +1,23 @@
+const AvatarGroup = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Avatar = @import("Avatar.zx");
+
+people: []const Person,
+max: usize = 4,
+size: Avatar.Size = .sm,
+label: []const u8 = "People",
+
+pub const Person = struct { name: []const u8, src: []const u8 = "" };
+
+pub fn render(self: AvatarGroup, allocator: zx.Allocator) zx.Component {
+    const shown = self.people[0..@min(self.people.len, self.max)];
+    const more = self.people.len - shown.len;
+    return (
+        <span @{allocator} class={css.class("avatar-group")} role="group" aria-label={self.label}>
+            {for (shown) |person| (<span title={person.name}><Avatar name={person.name} src={person.src} size={self.size} /></span>)}
+            {if (more > 0) (<span class=`{css.class("avatar")} is-{@tagName(self.size)} is-more`>+{more}</span>)}
+        </span>
+    );
+}

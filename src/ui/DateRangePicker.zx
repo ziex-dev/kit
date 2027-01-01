@@ -1,0 +1,37 @@
+/// Two clicks pick the first and last day. Each goes in its own form field.
+const DateRangePicker = @This();
+
+const zx = @import("zx");
+const Calendar = @import("Calendar.zx");
+const Date = @import("../Date.zig");
+const DateInput = @import("DateInput.zx");
+
+from_name: []const u8 = "from",
+to_name: []const u8 = "to",
+label: []const u8,
+from: []const u8 = "",
+to: []const u8 = "",
+min: []const u8 = "",
+max: []const u8 = "",
+presets: []const Preset = &.{},
+placeholder: []const u8 = "Pick dates",
+week_start: Calendar.WeekStart = .monday,
+disabled: bool = false,
+
+pub const Preset = struct { label: []const u8, from: []const u8, to: []const u8 };
+
+pub fn render(self: DateRangePicker, allocator: zx.Allocator) zx.Component {
+    return (
+        <DateInput
+            @{allocator}
+            names={[2][]const u8{ self.from_name, self.to_name }}
+            label={self.label}
+            given={DateInput.Picked{ .from = Date.parse(self.from), .to = Date.parse(self.to) }}
+            presets={self.presets}
+            placeholder={self.placeholder}
+            week_start={self.week_start}
+            disabled={self.disabled}
+            rules={DateInput.Rules{ .range = true, .min = Date.parse(self.min), .max = Date.parse(self.max) }}
+        />
+    );
+}

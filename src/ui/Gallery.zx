@@ -1,0 +1,57 @@
+/// Photos and videos in squares, under a title for each album. Those out of view load when they come near.
+const Gallery = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+albums: []const Album,
+
+pub const Kind = enum { photo, video };
+
+pub const Shot = struct {
+    src: []const u8,
+    /// Opens it, such as a page that shows a `Lightbox`.
+    href: []const u8,
+    label: []const u8 = "",
+    kind: Kind = .photo,
+};
+
+pub const Album = struct { title: []const u8 = "", note: []const u8 = "", shots: []const Shot };
+
+pub fn render(self: Gallery, allocator: zx.Allocator) zx.Component {
+    return (
+        <div @{allocator} class={css.class("gallery")}>
+            {for (self.albums) |album| (
+                <section aria-label={if (album.title.len > 0) @as(?[]const u8, album.title) else null}>
+                    {if (album.title.len > 0) (<header><h2>{album.title}</h2><span>{album.note}</span></header>)}
+                    <ul>{for (album.shots) |shot| (<li><Thumbnail {shot} /></li>)}</ul>
+                </section>
+            )}
+        </div>
+    );
+}
+
+fn Thumbnail(allocator: zx.Allocator, props: struct { shot: Shot }) zx.Component {
+    const shot = props.shot;
+    return (
+        <a @{allocator} href={shot.href} title={shot.label} aria-label={if (shot.label.len > 0) shot.label else @tagName(shot.kind)}>
+            {if (shot.kind == .photo) (<img src={shot.src} alt="" loading="lazy" decoding="async" />) else (<Icon name={.file} />)}
+            {if (shot.kind == .video) (<i><Icon name={.play} /></i>)}
+        </a>
+    );
+}
+
+test Gallery {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const albums: []const Album = &.{.{ .title = "Trip", .note = "2", .shots = &.{
+        .{ .src = "/a.jpg", .href = "?photo=1" },
+        .{ .src = "/b.mp4", .href = "?photo=2", .kind = .video },
+    } }};
+    var out: std.Io.Writer.Allocating = .init(arena.allocator());
+    try (<Gallery @allocator={arena.allocator()} {albums} />).render(&out.writer, .{});
+    try std.testing.expectEqual(1, std.mem.count(u8, out.written(), "<img"));
+    try std.testing.expectEqual(2, std.mem.count(u8, out.written(), "<li>"));
+}

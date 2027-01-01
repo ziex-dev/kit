@@ -1,0 +1,33 @@
+const Tool = @This();
+
+const zx = @import("zx");
+const findLanguage = @import("../syntax/languages.zig").find;
+const Icon = @import("../ui/icon.zx").Icon;
+const Language = @import("../syntax/languages.zig").Language;
+const Output = @import("Output.zx");
+const State = @import("state.zig").State;
+const Trace = @import("Trace.zx");
+
+name: []const u8,
+/// In place of "Ran" and the name, such as "Read page.zx".
+title: []const u8 = "",
+icon: ?zx.Component = null,
+state: State = .done,
+note: []const u8 = "",
+input: []const u8 = "",
+input_language: ?Language = findLanguage("json"),
+output: []const u8 = "",
+output_language: ?Language = null,
+open: bool = false,
+
+pub fn render(self: Tool, allocator: zx.Allocator) !zx.Component {
+    const title = if (self.title.len > 0) self.title else try allocator.print("{s} {s}", .{ self.state.verb(), self.name });
+    const icon = self.icon orelse (<Icon @{allocator} name={.wrench} />);
+    if (self.input.len == 0 and self.output.len == 0) return (<Trace @{allocator} {title} {icon} state={self.state} note={self.note} />);
+    return (
+        <Trace @{allocator} {title} {icon} state={self.state} note={self.note} open={self.open}>
+            {if (self.input.len > 0) (<Output title="Input" code={self.input} language={self.input_language} />)}
+            {if (self.output.len > 0) (<Output title={if (self.state == .failed) "Error" else "Output"} code={self.output} language={self.output_language} failed={self.state == .failed} />)}
+        </Trace>
+    );
+}

@@ -1,7 +1,12 @@
-pub const Group = enum { account, team, billing, orders, updates };
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
 
 const t = kit.email.templates;
-const Row = kit.email.Row;
+const Row = kit.email.Message.Row;
+
+pub const Group = enum { account, team, billing, orders, updates };
+
 const site = "https://acme.example";
 
 pub const brand: kit.email.Brand = .{
@@ -75,7 +80,7 @@ pub fn nameOf(comptime Template: type) []const u8 {
     return "email.templates." ++ comptime lastPart(@typeName(Template));
 }
 
-// The email as an inbox shows it, in a frame that can't run scripts.
+/// The email as an inbox shows it, in a frame that can't run scripts.
 pub fn Preview(comptime Template: type) fn (zx.Allocator, Template) anyerror!zx.Component {
     return struct {
         fn preview(allocator: zx.Allocator, template: Template) anyerror!zx.Component {
@@ -95,7 +100,7 @@ fn lastPart(comptime name: []const u8) []const u8 {
     return name[std.mem.findScalarLast(u8, name, '.').? + 1 ..];
 }
 
-// "SignInCode" is "Sign in code" with spaces and "sign-in-code" with dashes.
+/// "SignInCode" is "Sign in code" with spaces and "sign-in-code" with dashes.
 fn spaced(comptime name: []const u8, comptime separator: u8) []const u8 {
     comptime {
         var out: []const u8 = "";
@@ -107,7 +112,4 @@ fn spaced(comptime name: []const u8, comptime separator: u8) []const u8 {
     }
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
 const css = zx.style.css(@import("style.zig"));

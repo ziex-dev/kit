@@ -3,14 +3,15 @@ const service = @import("service");
 const Document = @import("Document.zig");
 const Grammar = @import("Language.zig");
 const SyntaxKind = @import("Kind.zig").Kind;
+
 const core = service.core;
 const Token = core.tokens.Token;
 const Kind = core.tokens.Kind;
 const Change = core.change.Change;
-const Service = service.Service(Native);
 const t = std.testing;
 
-// The languages without WebAssembly around them.
+const Service = service.Service(Native);
+
 const Native = struct {
     grammars: std.EnumArray(Language, ?Grammar) = .initFill(null),
     documents: std.AutoHashMapUnmanaged(u32, *Document) = .empty,
@@ -343,7 +344,6 @@ test "syntax > edits match a fresh parse" {
             errdefer std.debug.print("round {d} of {s}:\n{s}\n", .{ round, case[0], text.all() });
             try t.expectEqualSlices(Token, want.tokens, got.tokens);
             try t.expectEqualSlices(core.Model.FoldRange, want.folds.?, got.folds.?);
-            // A window says what the whole does there.
             const from = r.uintAtMost(u32, text.len());
             const window = try s.highlight(arena, .{ .id = @intCast(id), .language = case[0], .from = from, .to = from + 20 });
             for (window.tokens) |token| {
@@ -354,7 +354,6 @@ test "syntax > edits match a fresh parse" {
             }
         }
     }
-    // Nothing is left open.
     for (1..cases.len + 1) |id| s.close(@intCast(id));
     try t.expectEqual(0, languages.documents.count());
 }

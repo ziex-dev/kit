@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.Tracker @allocator={page.arena} title="API" note="99.2% uptime" {checks} />);
 }
 
-const checks: []const kit.chart.Check = &.{
+const checks: []const kit.Tracker.Check = &.{
     .{ .label = "1 June" },
     .{ .label = "2 June" },
     .{ .label = "3 June", .kind = .warn },

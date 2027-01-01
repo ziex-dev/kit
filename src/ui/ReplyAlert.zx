@@ -1,0 +1,14 @@
+const ReplyAlert = @This();
+
+const zx = @import("zx");
+const Alert = @import("Alert.zx");
+const Flash = @import("../Flash.zig");
+const Reply = @import("../Reply.zig");
+
+reply: Reply,
+
+pub fn render(self: ReplyAlert, allocator: zx.Allocator) ?zx.Component {
+    self.reply.follow();
+    if (self.reply.text.len == 0) return null;
+    return (<Alert @{allocator} kind={if (self.reply.success) Flash.Kind.ok else .err}>{self.reply.text}</Alert>);
+}

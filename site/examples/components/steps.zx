@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) zx.Component {
     return (<kit.Steps @allocator={page.arena} {steps} current={1} />);
 }
 
-const steps: []const kit.steps.Step = &.{
+const steps: []const kit.Steps.Step = &.{
     .{ .label = "Account", .href = "#account" },
     .{ .label = "Workspace", .hint = "Name and region" },
     .{ .label = "Invite people" },

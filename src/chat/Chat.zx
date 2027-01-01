@@ -1,0 +1,175 @@
+/// A conversation with an AI model. `url` is a route that answers with `kit.chat.respond`; needs `@client`.
+const Chat = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const dom = @import("dom.zig");
+const types = @import("types.zig");
+const Button = @import("../ui/Button.zx");
+const Message = @import("types.zig").Message;
+const Messages = @import("Messages.zx");
+const PromptBox = @import("PromptBox.zx");
+const Session = @import("Session.zig");
+const Suggestions = @import("Suggestions.zx");
+
+const js = zx.client.js;
+
+url: []const u8,
+transport: types.Transport = .socket,
+/// Each conversation needs its own.
+id: []const u8 = "chat",
+title: []const u8 = "Assistant",
+messages: []const Message = &.{},
+welcome: []const u8 = "How can I help?",
+suggestions: []const []const u8 = &.{},
+placeholder: []const u8 = "Ask anything…",
+/// File types to attach, such as ".txt,.md,.csv". None without it.
+accept: []const u8 = "",
+/// For all files of a conversation together. Raise the server's message limit along with it.
+max_files_kb: u32 = 500,
+hint: []const u8 = "",
+height: []const u8 = "560px",
+
+pub fn render(self: Chat, allocator: zx.Allocator, hooks: *zx.Hooks) !zx.Component {
+    const session = try sessionOf(hooks, self.id, self.messages);
+    const messages = if (session) |s| s.messages.items else self.messages;
+    const files = if (session) |s| s.files.items else &.{};
+    const note = if (session) |s| s.note else "";
+    const ended = if (session) |s| s.ended else .well;
+    const pending = if (session) |s| s.reply != null else false;
+    const route: types.Route = .{ .url = self.url, .transport = self.transport };
+    const args = .{ session, route };
+    return (
+        <section @{allocator} id={self.id} class={css.class("chat")} style=`height:{self.height}` aria-label={self.title}>
+            {if (self.title.len > 0) (
+                <header>
+                    <strong>{self.title}</strong>
+                    <Button size={.sm} disabled={messages.len == 0} onclick={hooks.bind(onClear, args)}>New chat</Button>
+                </header>
+            )}
+            {if (messages.len > 0) (
+                <Messages items={messages} {pending} copy={true} latest={true} />
+            ) else (
+                <div class={css.class("chat-welcome")}>
+                    <strong>{self.welcome}</strong>
+                    <Suggestions items={self.suggestions} onpick={hooks.bind(onPick, args)} />
+                </div>
+            )}
+            <footer>
+                {if (ended != .well) (
+                    <div class={css.class("chat-failed")} role={if (ended == .failed) "alert" else null}>
+                        <span>{if (ended == .failed) "Something went wrong with the reply." else "You stopped the reply."}</span>
+                        <Button size={.sm} onclick={hooks.bind(onRetry, args)}>Try again</Button>
+                    </div>
+                )}
+                {if (note.len > 0) (<p class={css.class("chat-note")} role="alert">{note}</p>)}
+                <PromptBox
+                    placeholder={self.placeholder}
+                    accept={self.accept}
+                    {files}
+                    {pending}
+                    onsubmit={hooks.bind(onSubmit, args)}
+                    onstop={hooks.bind(onStop, args)}
+                    onattach={hooks.bind(onAttach, .{ session, self.max_files_kb })}
+                    onremove={hooks.bind(onRemove, args)}
+                />
+                {if (self.hint.len > 0) (<p class={css.class("chat-note")}>{self.hint}</p>)}
+            </footer>
+        </section>
+    );
+}
+
+/// The button pressed is gone or disabled now. On a phone this would open the keyboard.
+fn focusPrompt(session: *const Session) void {
+    if (dom.mediaMatches("(hover: none)")) return;
+    const document = js.global.get(js.Object, "document") catch return;
+    defer document.deinit();
+    const chat = document.call(js.Object, "getElementById", .{js.string(session.id)}) catch return;
+    defer chat.deinit();
+    const box = chat.call(js.Object, "querySelector", .{js.string("form textarea")}) catch return;
+    defer box.deinit();
+    box.call(void, "focus", .{.{ .preventScroll = true }}) catch {};
+}
+
+fn sessionOf(hooks: *zx.Hooks, id: []const u8, messages: []const Message) !?*Session {
+    const state = hooks.state(?*Session, null);
+    if (comptime zx.platform.role != .client) return null;
+    if (state.value) |session| {
+        if (std.mem.eql(u8, session.id, id)) return session;
+        session.stop();
+    }
+    // Not `set`, which would render again.
+    state.value = try Session.create(id, messages);
+    return state.value;
+}
+
+fn onSubmit(e: *zx.client.Event, session: ?*Session, route: types.Route) void {
+    e.preventDefault();
+    const s = session orelse return;
+    if (s.reply != null or s.reading > 0) return;
+    const form = e.currentTarget() orelse return;
+    defer form.deinit();
+    const box = form.call(js.Object, "querySelector", .{js.string("textarea")}) catch return;
+    defer box.deinit();
+    const text = box.getAlloc(js.String, zx.allocator, "value") catch return;
+    defer zx.allocator.free(text);
+    if (!s.canSend(text)) return;
+    box.set("value", js.string("")) catch {};
+    s.send(route, text) catch {
+        s.ended = .failed;
+    };
+    zx.client.rerender();
+}
+
+fn onPick(e: *zx.client.Event, session: ?*Session, route: types.Route) void {
+    const s = session orelse return;
+    const text = e.value() orelse return;
+    defer zx.allocator.free(text);
+    s.send(route, text) catch {
+        s.ended = .failed;
+    };
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onRetry(_: *zx.client.Event, session: ?*Session, route: types.Route) void {
+    const s = session orelse return;
+    s.retry(route) catch {
+        s.ended = .failed;
+    };
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onStop(_: *zx.client.Event, session: ?*Session, _: types.Route) void {
+    const s = session orelse return;
+    s.stop();
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onClear(_: *zx.client.Event, session: ?*Session, _: types.Route) void {
+    const s = session orelse return;
+    s.clear();
+    zx.client.rerender();
+    focusPrompt(s);
+}
+
+fn onAttach(e: *zx.client.Event, session: ?*Session, limit: u32) void {
+    const s = session orelse return;
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    s.attach(.{ .h = input.value }, limit);
+    // So the same file can be picked again.
+    input.set("value", js.string("")) catch {};
+    zx.client.rerender();
+}
+
+fn onRemove(e: *zx.client.Event, session: ?*Session, _: types.Route) void {
+    const s = session orelse return;
+    const text = e.value() orelse return;
+    defer zx.allocator.free(text);
+    s.detach(std.fmt.parseInt(usize, text, 10) catch return);
+    zx.client.rerender();
+}

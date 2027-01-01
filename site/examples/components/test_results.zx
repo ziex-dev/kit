@@ -2,7 +2,7 @@ pub fn Example(page: zx.Page) !zx.Component {
     return (<kit.TestResults @allocator={page.arena} suites={suites} />);
 }
 
-const suites: []const kit.ai.Suite = &.{
+const suites: []const kit.TestResults.Suite = &.{
     .{ .name = "cart.zig", .tests = &.{
         .{ .name = "adds up", .ms = 2 },
         .{ .name = "takes a code", .state = .failed, .ms = 5, .message = "expected 900, found 1000" },
@@ -18,9 +18,9 @@ pub const meta = .{
     .summary = "A run of tests by file, with the failures open.",
     .group = .agents,
     .parts = .{
-        .{ "TestResults", kit.TestResults, .{ .props = .{ .suites = &.{kit.ai.Suite{ .name = "cart.zig", .tests = &.{ kit.ai.Test{ .name = "adds up" }, kit.ai.Test{ .name = "takes a code", .state = .failed, .message = "expected 900, found 1000" } } }} } } },
-        .{ "ai.Suite", kit.ai.Suite },
-        .{ "ai.Test", kit.ai.Test },
+        .{ "TestResults", kit.TestResults, .{ .props = .{ .suites = &.{kit.TestResults.Suite{ .name = "cart.zig", .tests = &.{ kit.TestResults.Test{ .name = "adds up" }, kit.TestResults.Test{ .name = "takes a code", .state = .failed, .message = "expected 900, found 1000" } } }} } } },
+        .{ "TestResults.Suite", kit.TestResults.Suite },
+        .{ "TestResults.Test", kit.TestResults.Test },
     },
 };
 

@@ -1,0 +1,17 @@
+const InputGroup = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+before: ?zx.Component = null,
+after: ?zx.Component = null,
+
+pub fn render(self: InputGroup, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <div @{allocator} class={css.class("input-group")}>
+            {if (self.before) |before| (<span>{before}</span>)}
+            {children}
+            {if (self.after) |after| (<span>{after}</span>)}
+        </div>
+    );
+}

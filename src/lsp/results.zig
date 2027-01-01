@@ -1,18 +1,18 @@
-// What servers answer comes in several shapes; these are the ones an editor works with,
-// in bytes instead of lines and characters.
+//! What servers answer comes in several shapes; these are the ones an editor works with,
+//! in bytes instead of lines and characters.
+
 const std = @import("std");
 const lsp = @import("lsp");
 const Document = @import("Document.zig");
+
 const types = lsp.types;
 const Encoding = lsp.offsets.Encoding;
 const Allocator = std.mem.Allocator;
 const Span = Document.Span;
 
-// --- Places --- //
-
 pub const Target = struct { uri: []const u8, range: types.Range };
 
-// From definition, declaration, type definition, implementation and references requests.
+/// From definition, declaration, type definition, implementation and references requests.
 pub fn targets(arena: Allocator, result: anytype) ![]Target {
     var out: std.ArrayList(Target) = .empty;
     try addTargets(arena, &out, result);
@@ -33,11 +33,9 @@ fn addTargets(arena: Allocator, out: *std.ArrayList(Target), v: anytype) !void {
     }
 }
 
-// --- Texts --- //
-
 pub const Markup = struct { text: []const u8, markdown: bool };
 
-// The parts of a hover, some of which are code in a language.
+/// The parts of a hover, some of which are code in a language.
 pub fn hover(arena: Allocator, h: types.Hover) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     switch (h.contents) {
@@ -65,7 +63,7 @@ pub fn documentation(arena: Allocator, d: types.Documentation) ![]const u8 {
     };
 }
 
-// Plain text as Markdown that shows it as it is.
+/// Plain text as Markdown that shows it as it is.
 pub fn markdown(arena: Allocator, m: Markup) ![]const u8 {
     if (m.markdown) return m.text;
     var out: std.ArrayList(u8) = .empty;
@@ -84,9 +82,7 @@ pub fn message(d: types.Diagnostic) []const u8 {
     };
 }
 
-// --- Edits --- //
-
-// Sorted and without overlaps, as the protocol asks of servers; `Overlapping` if they aren't.
+/// Sorted and without overlaps, as the protocol asks of servers; `Overlapping` if they aren't.
 pub fn edits(arena: Allocator, doc: *const Document, list: []const types.TextEdit, encoding: Encoding) ![]Document.Edit {
     const out = try arena.alloc(Document.Edit, list.len);
     for (out, list) |*o, e| {
@@ -122,7 +118,7 @@ pub const FileEdit = union(enum) {
     delete: struct { uri: []const u8, recursive: bool, ignore_missing: bool },
 };
 
-// In the order they are to be made.
+/// In the order they are to be made.
 pub fn fileEdits(arena: Allocator, e: types.WorkspaceEdit) ![]FileEdit {
     var out: std.ArrayList(FileEdit) = .empty;
     if (e.documentChanges) |changes| {
@@ -163,12 +159,10 @@ pub fn fileEdits(arena: Allocator, e: types.WorkspaceEdit) ![]FileEdit {
     return out.items;
 }
 
-// --- Semantic tokens --- //
-
 pub const Token = struct {
     from: u32,
     to: u32,
-    // Indexes and bits into the server's legend.
+    /// Indexes and bits into the server's legend.
     type: u32,
     modifiers: u32,
 };
@@ -179,7 +173,7 @@ pub fn legend(c: types.ServerCapabilities) ?types.semantic_tokens.Options.Legend
     };
 }
 
-// Tokens the text has no place for are left out.
+/// Tokens the text has no place for are left out.
 pub fn semanticTokens(arena: Allocator, doc: *const Document, data: []const u32, encoding: Encoding) ![]Token {
     var out: std.ArrayList(Token) = try .initCapacity(arena, data.len / 5);
     var line: u32 = 0;
@@ -196,7 +190,7 @@ pub fn semanticTokens(arena: Allocator, doc: *const Document, data: []const u32,
     return out.items;
 }
 
-// The data that `changes` make of `old`.
+/// The data that `changes` make of `old`.
 pub fn tokensDelta(gpa: Allocator, old: []const u32, changes: []const types.semantic_tokens.Edit) ![]u32 {
     var out: std.ArrayList(u32) = .empty;
     errdefer out.deinit(gpa);
@@ -219,19 +213,16 @@ pub fn tokensDelta(gpa: Allocator, old: []const u32, changes: []const types.sema
     return out.toOwnedSlice(gpa);
 }
 
-// --- Symbols --- //
-
 pub const Symbol = struct {
     name: []const u8,
     detail: []const u8 = "",
     kind: types.SymbolKind,
-    // All of it, and its name.
     range: types.Range,
     selection: types.Range,
     depth: u32 = 0,
 };
 
-// Parents before their children.
+/// Parents before their children.
 pub fn symbols(arena: Allocator, result: types.DocumentSymbol.Result) ![]Symbol {
     var out: std.ArrayList(Symbol) = .empty;
     switch (result) {

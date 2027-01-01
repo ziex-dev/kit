@@ -1,0 +1,26 @@
+/// A link with `href`, else a button: `type={.submit}` posts the form around it.
+const MenuItem = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+href: ?[]const u8 = null,
+type: enum { button, submit } = .button,
+danger: bool = false,
+opens: ?[]const u8 = null,
+onclick: ?zx.EventHandler = null,
+
+pub fn render(self: MenuItem, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const class = if (self.danger) css.class("menu-item is-danger") else css.class("menu-item");
+    if (self.href) |href| return (<a @{allocator} {class} {href}>{children}</a>);
+    return (
+        <button
+            @{allocator}
+            {class}
+            type={self.type}
+            command={if (self.opens != null) @as(?[]const u8, "show-modal") else null}
+            commandfor={self.opens}
+            onclick={self.onclick}
+        >{children}</button>
+    );
+}

@@ -1,11 +1,10 @@
-/// Reads terminal output as runs of text that look the same.
 const Ansi = @This();
 
 const std = @import("std");
 
 pub const Color = union(enum) {
     none,
-    // 0 to 15: black, red, green, yellow, blue, magenta, cyan, white, then the bright ones.
+    /// 0 to 15: black, red, green, yellow, blue, magenta, cyan, white, then the bright ones.
     theme: u4,
     rgb: [3]u8,
 };
@@ -23,11 +22,10 @@ pub const Look = struct {
 
 pub const Run = struct { text: []const u8, look: Look };
 
-// The runs point into `text`, unless a carriage return rewrote a line.
+/// The runs point into `text`, unless a carriage return rewrote a line.
 pub fn parse(arena: std.mem.Allocator, text: []const u8) ![]const Run {
     var runs: std.ArrayList(Run) = .empty;
     var look: Look = .{};
-    // Where the current line begins in `runs`.
     var line: usize = 0;
     var i: usize = 0;
     while (i < text.len) {
@@ -70,7 +68,7 @@ fn merge(arena: std.mem.Allocator, runs: []const Run) ![]const Run {
     return out.items;
 }
 
-// Applies the escape at `start` and returns where it ends. One that is cut off ends the text.
+/// Applies the escape at `start` and returns where it ends. One that is cut off ends the text.
 fn escape(text: []const u8, start: usize, look: *Look) usize {
     if (start + 1 >= text.len) return text.len;
     switch (text[start + 1]) {
@@ -81,7 +79,6 @@ fn escape(text: []const u8, start: usize, look: *Look) usize {
             if (text[end] == 'm') apply(look, text[start + 2 .. end]);
             return end + 1;
         },
-        // Titles and links, up to a bell or `ESC \`.
         ']', 'P', '_', '^' => {
             const end = std.mem.findAnyPos(u8, text, start + 2, "\x07\x1b") orelse return text.len;
             return @min(end + @as(usize, if (text[end] == 0x07) 1 else 2), text.len);
@@ -159,13 +156,10 @@ test parse {
             .{ .text = "b", .look = .{ .color = .{ .rgb = .{ 1, 2, 3 } } } },
             .{ .text = "c", .look = .{ .color = .{ .theme = 3 } } },
         } },
-        // Starts the line over, but a Windows line break doesn't.
         .{ "log\n10%\r50%\r100%", &.{ .{ .text = "log\n", .look = .{} }, .{ .text = "100%", .look = .{} } } },
         .{ "a\r\nb", &.{ .{ .text = "a", .look = .{} }, .{ .text = "\nb", .look = .{} } } },
         .{ "50%\r", &.{.{ .text = "50%", .look = .{} }} },
-        // Moves, titles and links leave nothing behind.
         .{ "\x1b[2K\x1b]0;title\x07\x1b]8;;https://a.b\x1b\\x\x1b[?25l", &.{.{ .text = "x", .look = .{} }} },
-        // Cut while it streams.
         .{ "x\x1b[3", &.{.{ .text = "x", .look = .{} }} },
     };
     for (cases) |case| try std.testing.expectEqualDeep(case[1], try parse(arena.allocator(), case[0]));

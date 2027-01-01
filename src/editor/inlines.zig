@@ -1,6 +1,14 @@
-// The Markdown inside a block, as spans and back.
-// The kit's Markdown component reads text to show it; here nothing may get lost, so what has no
-// visual form (inline HTML, footnotes, reference links) becomes a verbatim span.
+const std = @import("std");
+const model = @import("model.zig");
+
+const Allocator = std.mem.Allocator;
+const Mark = model.Mark;
+const Marks = model.Marks;
+const Span = model.Span;
+
+/// The Markdown inside a block, as spans and back.
+/// The kit's Markdown component reads text to show it; here nothing may get lost, so what has no
+/// visual form (inline HTML, footnotes, reference links) becomes a verbatim span.
 pub fn parse(arena: Allocator, text: []const u8) Allocator.Error![]Span {
     var parser: Parser = .{ .arena = arena };
     try parser.spans(text, .{}, "", 0);
@@ -125,7 +133,7 @@ const Parser = struct {
         return null;
     }
 
-    // Where a link, an image or a reference that begins at `i` ends.
+    /// Where a link, an image or a reference that begins at `i` ends.
     fn bracketed(p: *Parser, search: *Search, i: usize, from: usize, marks: Marks, link: []const u8, depth: u8) !?usize {
         const text = search.text;
         const is_image = text[i] == '!';
@@ -154,7 +162,7 @@ const Parser = struct {
     }
 };
 
-// Joined to the text before it when they look the same.
+/// Joined to the text before it when they look the same.
 pub fn append(arena: Allocator, out: *std.ArrayList(Span), span: Span) !void {
     if (span.kind == .text and out.items.len > 0) {
         const last = &out.items[out.items.len - 1];
@@ -167,7 +175,7 @@ pub fn append(arena: Allocator, out: *std.ArrayList(Span), span: Span) !void {
     try out.append(arena, span);
 }
 
-// Finds what closes a span. A failed search isn't repeated, so a text full of openers stays fast.
+/// Finds what closes a span. A failed search isn't repeated, so a text full of openers stays fast.
 const Search = struct {
     text: []const u8,
     no_closer: [3][4]bool = @splat(@splat(false)),
@@ -246,7 +254,7 @@ fn angled(text: []const u8) ?Angled {
     return .{ .kind = if (is_break) .line_break else .tag, .len = end + 1 };
 }
 
-// The Markdown for `spans`. The ends of the selection leave no trace.
+/// The Markdown for `spans`. The ends of the selection leave no trace.
 pub fn write(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span) Allocator.Error!void {
     var shown: std.ArrayList(Span) = .empty;
     for (spans) |span| if (!span.isEnd()) try append(arena, &shown, span);
@@ -262,7 +270,7 @@ pub fn write(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span) All
     }
 }
 
-// Markdown drops the space around a block's text.
+/// Markdown drops the space around a block's text.
 fn trimmed(spans: []Span) []Span {
     var out = spans;
     while (out.len > 0) {
@@ -331,7 +339,7 @@ fn writeLink(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span, ope
     for ([_][]const u8{ "](", target, ")" }) |part| try out.appendSlice(arena, part);
 }
 
-// An address that is its own text, written without brackets.
+/// An address that is its own text, written without brackets.
 fn isBare(span: Span) bool {
     if (span.kind != .text or span.link.len == 0) return false;
     if (std.mem.eql(u8, span.text, span.link)) {
@@ -361,7 +369,7 @@ fn writeCode(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span) !vo
     try out.appendNTimes(arena, '`', longest + 1);
 }
 
-// Space at the edges goes outside, where the marks still count.
+/// Space at the edges goes outside, where the marks still count.
 fn writeMarked(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span, open: Marks, mark: Mark, link: []const u8) !void {
     const start = out.items.len;
     const after_star = start > 0 and out.items[start - 1] == '*' and (start < 2 or out.items[start - 2] != '\\');
@@ -381,7 +389,7 @@ fn writeMarked(arena: Allocator, out: *std.ArrayList(u8), spans: []const Span, o
     for ([_][]const u8{ inner[0..lead], sign, text, sign, inner[lead + text.len ..] }) |part| try out.appendSlice(arena, part);
 }
 
-// Escapes only what would read as Markdown.
+/// Escapes only what would read as Markdown.
 fn writeLiteral(arena: Allocator, out: *std.ArrayList(u8), text: []const u8, in_link: bool) !void {
     var i: usize = 0;
     while (i < text.len) {
@@ -465,7 +473,7 @@ fn runAt(text: []const u8, i: usize) usize {
     return end - i;
 }
 
-// Letters of any script count, unlike in ASCII.
+/// Letters of any script count, unlike in ASCII.
 fn isWord(c: u8) bool {
     return std.ascii.isAlphanumeric(c) or c >= 0x80;
 }
@@ -473,13 +481,6 @@ fn isWord(c: u8) bool {
 fn isPunctuation(c: u8) bool {
     return std.ascii.isPrint(c) and !std.ascii.isAlphanumeric(c) and c != ' ';
 }
-
-const std = @import("std");
-const model = @import("model.zig");
-const Allocator = std.mem.Allocator;
-const Mark = model.Mark;
-const Marks = model.Marks;
-const Span = model.Span;
 
 fn expectSame(arena: Allocator, text: []const u8) !void {
     var out: std.ArrayList(u8) = .empty;

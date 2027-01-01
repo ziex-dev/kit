@@ -1,3 +1,8 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+const themes = @import("themes.zig");
+
 pub fn Swatches(allocator: zx.Allocator) zx.Component {
     return (
         <div @{allocator} class={css.swatches}>
@@ -124,8 +129,4 @@ pub fn Formats(allocator: zx.Allocator, props: struct { arena: zx.Allocator }) z
     );
 }
 
-const std = @import("std");
-const zx = @import("zx");
-const kit = @import("kit");
-const themes = @import("themes.zig");
 const css = zx.style.css(@import("style.zig"));

@@ -1,0 +1,44 @@
+const Plan = @This();
+
+const zx = @import("zx");
+const problemOf = @import("response.zig").problemOf;
+const Db = @import("Db.zig");
+
+const storage = zx.util.devtool.storage;
+
+sql: []const u8,
+note: []const u8,
+engine: Db.Engine,
+data: ?storage.Response,
+onclose: zx.EventHandler,
+
+pub fn render(self: Plan, allocator: zx.Allocator) zx.Component {
+    const problem = problemOf(self.data);
+    const nodes: []const Db.plan.Node = if (self.data == null or problem != null) &.{} else Db.plan.parse(allocator, self.engine, self.data.?.statements[0]) catch &.{};
+    var scans: usize = 0;
+    for (nodes) |n| scans += @intFromBool(n.scan);
+    return (
+        <div @{allocator} class="studio-results studio-panel">
+            <div class="studio-toolbar">
+                <strong>Query plan</strong>
+                <button type="button" class="studio-button" onclick={self.onclose}>Close</button>
+            </div>
+            <div class="studio-panel-body">
+                <pre class="studio-sql">{self.sql}</pre>
+                {if (problem) |text| (<p class="studio-error">{text}</p>)}
+                {if (self.note.len > 0) (<p class="storage-note">{self.note}</p>)}
+                {if (self.data == null) (<p>Loading…</p>)}
+                {if (self.data != null and problem == null and nodes.len == 0) (<p>This database returned a plan the studio can't read.</p>)}
+                <ul class="studio-plan">
+                    {for (nodes) |n| (
+                        <li class={if (n.scan) "scan" else ""} style={allocator.print("margin-left: {d}ch", .{n.depth * 3}) catch ""}>
+                            {n.text}
+                            {if (n.scan) (<small>Reads the whole table</small>)}
+                        </li>
+                    )}
+                </ul>
+                {if (scans > 0) (<p class="storage-note">An index on the columns it filters or joins by would avoid reading whole tables. For small tables, it doesn't matter.</p>)}
+            </div>
+        </div>
+    );
+}

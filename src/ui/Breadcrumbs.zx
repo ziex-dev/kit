@@ -1,0 +1,22 @@
+const Breadcrumbs = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+items: []const Crumb,
+
+pub const Crumb = struct { label: []const u8, href: []const u8 = "" };
+
+pub fn render(self: Breadcrumbs, allocator: zx.Allocator) zx.Component {
+    return (
+        <nav @{allocator} class={css.class("crumbs")} aria-label="Breadcrumb">
+            {for (self.items, 0..) |item, i| (
+                <>
+                    {if (i > 0) (<Icon name={.chevron_right} />)}
+                    {if (item.href.len > 0) (<a href={item.href}>{item.label}</a>) else (<span>{item.label}</span>)}
+                </>
+            )}
+        </nav>
+    );
+}

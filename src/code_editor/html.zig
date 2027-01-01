@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const Writer = std.Io.Writer;
 
 pub fn escape(w: *Writer, text: []const u8) Writer.Error!void {

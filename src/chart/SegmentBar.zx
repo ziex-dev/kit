@@ -1,0 +1,35 @@
+/// One bar split into parts, such as storage by type. `max` leaves the rest empty.
+const SegmentBar = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const palette = @import("palette.zig");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Legend = @import("Legend.zx");
+
+title: []const u8,
+description: []const u8 = "",
+segments: []const Slice,
+max: ?f64 = null,
+before: []const u8 = "",
+unit: []const u8 = "",
+
+pub const Slice = @import("Slice.zig");
+
+pub fn render(self: SegmentBar, allocator: zx.Allocator) !zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    var total: f64 = 0;
+    for (self.segments) |segment| total += Format.positive(segment.value);
+    const whole = @max(total, self.max orelse 0);
+    const keys = try allocator.alloc(Legend.Key, self.segments.len);
+    for (keys, self.segments) |*key, segment| key.* = .{ .name = segment.label, .value = format.text(allocator, segment.value), .color = segment.color };
+    return (
+        <Frame @{allocator} title={self.title} description={self.description} many={true}>
+            <div class={css.class("segments")} aria-hidden="true">
+                {for (self.segments, 0..) |segment, i| (<i class={palette.slot(i)} style=`width:{Format.percentOf(segment.value, whole)}%;{palette.paint(allocator, segment.color) orelse ""}`></i>)}
+            </div>
+            <Legend {keys} />
+        </Frame>
+    );
+}

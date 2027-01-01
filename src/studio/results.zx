@@ -1,29 +1,37 @@
-// The studio's lower half: results in a virtualized grid that sorts, filters, pages and edits
-// through the database, and the panels that take the grid's place.
-const Db = @import("Db.zig");
-const Remote = @import("Remote.zig");
+//! The studio's lower half: results in a virtualized grid that sorts, filters, pages and edits
+//! through the database, and the panels that take the grid's place.
+
+const std = @import("std");
+const zx = @import("zx");
 const dom = @import("dom.zig");
-const views = @import("views.zx");
+const fmt = @import("../fmt.zig");
+const Db = @import("Db.zig");
+const Diagram = @import("Diagram.zx");
+const Failure = @import("Failure.zx");
+const Plan = @import("Plan.zx");
+const Remote = @import("Remote.zig");
+const Review = @import("Review.zx");
+const Structure = @import("Structure.zx");
 
 const st = Db.statement;
 const storage = zx.util.devtool.storage;
 const sqls = zx.util.devtool.sql;
 const Cell = storage.Cell;
 const gpa = zx.allocator;
+const js = zx.client.js;
+const web = zx.client.web;
 
-// Host contract:
-// - `request(Request, Callback, latest) void`
-// - `engine() Db.Engine`, `tables() []const Db.Table`, `readonly() bool`
-// - `openQuery(sql, name) void`: in a new tab, and runs it
-// - `ran(sql, micros, error) void`: a run finished; `error` is empty when it worked
+/// Host contract:
+/// - `request(Request, Callback, latest) void`
+/// - `engine() Db.Engine`, `tables() []const Db.Table`, `readonly() bool`
+/// - `openQuery(sql, name) void`: in a new tab, and runs it
+/// - `ran(sql, micros, error) void`: a run finished; `error` is empty when it worked
 pub fn Results(comptime Host: type) type {
     return struct {
         const cell_id = "studio-cell";
         const viewer_id = "studio-viewer";
         const import_id = "studio-import";
         const grid_id = "studio-grid";
-
-        // --- State --- //
 
         const Pos = struct { row: usize, col: usize };
 
@@ -34,18 +42,18 @@ pub fn Results(comptime Host: type) type {
             result: storage.Statement,
             err: ?Db.Diagnostic = null,
             origin: Db.origin.Origin = .{},
-            // Owns `result` once it was reloaded.
+            /// Owns `result` once it was reloaded.
             reply: ?*Remote.Reply = null,
 
-            // Set for a SELECT, whose rows the database can filter, sort and page.
+            /// Set for a SELECT, whose rows the database can filter, sort and page.
             view: ?st.View = null,
-            // Showing `view` rather than the statement as written.
+            /// Showing `view` rather than the statement as written.
             browsing: bool = false,
             total: ?usize = null,
 
             edits: std.AutoArrayHashMapUnmanaged(Pos, Cell) = .empty,
             deleted: std.AutoArrayHashMapUnmanaged(usize, void) = .empty,
-            // Shown after the result's rows; null cells get the column's default.
+            /// Shown after the result's rows; null cells get the column's default.
             added: std.ArrayList([]?Cell) = .empty,
             selected: ?Pos = null,
 
@@ -57,7 +65,7 @@ pub fn Results(comptime Host: type) type {
                 return self.edits.count() + self.deleted.count() + self.added.items.len;
             }
 
-            // Null for a default that isn't known yet.
+            /// Null for a default that isn't known yet.
             fn cell(self: *const Item, pos: Pos) ?Cell {
                 const n = self.result.rows.len;
                 if (pos.row >= n) {
@@ -90,14 +98,13 @@ pub fn Results(comptime Host: type) type {
 
         var run: ?*Run = null;
         var panel: Panel = .results;
-        // Owns what `panel` shows besides the run.
+        /// Owns what `panel` shows besides the run.
         var panel_arena: std.heap.ArenaAllocator = .init(gpa);
         var panel_reply: ?*Remote.Reply = null;
         var panel_id: u32 = 0;
 
         var running = false;
         var run_id: u32 = 0;
-        // The run in flight.
         var next_src: []const u8 = "";
         var next_params: []const []const u8 = &.{};
 
@@ -108,7 +115,7 @@ pub fn Results(comptime Host: type) type {
         var scroll_row: usize = 0;
         var visible_rows: usize = 40;
         var viewer = false;
-        // What the viewer's editor was filled with, to tell an edit from its formatting.
+        /// What the viewer's editor was filled with, to tell an edit from its formatting.
         var viewer_text: []const u8 = "";
         var menu = false;
         var message: []const u8 = "";
@@ -152,7 +159,7 @@ pub fn Results(comptime Host: type) type {
             failed = true;
         }
 
-        // The page that showed this is gone; its pending replies are dropped.
+        /// The page that showed this is gone; its pending replies are dropped.
         pub fn reset() void {
             stopLive();
             closePanel();
@@ -187,9 +194,7 @@ pub fn Results(comptime Host: type) type {
             panel_arena = .init(gpa);
         }
 
-        // --- Running --- //
-
-        // `params` fill the placeholders of all statements in turn; an empty one is NULL.
+        /// `params` fill the placeholders of all statements in turn; an empty one is NULL.
         pub fn start(src: []const u8, params: []const []const u8) void {
             if (running) return;
             var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -217,7 +222,7 @@ pub fn Results(comptime Host: type) type {
             Host.request(.{ .op = .query, .readonly = Host.readonly(), .statements = queries }, onRan, &run_id);
         }
 
-        // `?` takes the next value; `$n` the nth.
+        /// `?` takes the next value; `$n` the nth.
         fn bound(arena: std.mem.Allocator, sql: []const u8, params: []const []const u8, used: *usize) ![]const Cell {
             const n = sqls.paramCount(sql);
             const from = if (Host.engine() == .postgres) 0 else used.*;
@@ -292,8 +297,6 @@ pub fn Results(comptime Host: type) type {
             if (current()) |item| if (item.view != null and item.view.?.table != null) countRows(item);
         }
 
-        // --- Browsing --- //
-
         fn countRows(item: *Item) void {
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
@@ -317,7 +320,7 @@ pub fn Results(comptime Host: type) type {
             return std.math.cast(usize, rows[0][0].integer);
         }
 
-        // Edits belong to the rows on screen.
+        /// Edits belong to the rows on screen.
         fn mayLeave() bool {
             const item = current() orelse return false;
             if (item.changes() == 0) return true;
@@ -325,7 +328,7 @@ pub fn Results(comptime Host: type) type {
             return false;
         }
 
-        // Fetches `view`, which becomes the item's once it worked.
+        /// Fetches `view`, which becomes the item's once it worked.
         var next_view: ?st.View = null;
         var next_arena: std.heap.ArenaAllocator = .init(gpa);
 
@@ -339,7 +342,7 @@ pub fn Results(comptime Host: type) type {
             Host.request(.{ .op = .query, .readonly = true, .limit = storage.max_page_rows, .statements = &.{ rows, count } }, onView, &view_id);
         }
 
-        // The same rows again: the view on screen, or the statement as it was written.
+        /// The same rows again: the view on screen, or the statement as it was written.
         fn reload() void {
             const item = current() orelse return;
             if (item.browsing or (item.view != null and item.view.?.table != null)) return browse(item.view.?);
@@ -397,7 +400,7 @@ pub fn Results(comptime Host: type) type {
             return out;
         }
 
-        // Filters and sorts live as long as the run.
+        /// Filters and sorts live as long as the run.
         fn changeView(update: *const fn (view: *st.View, item: *Item, arena: std.mem.Allocator) error{OutOfMemory}!void) void {
             const item = current() orelse return;
             if (item.view == null or !mayLeave()) return zx.client.rerender();
@@ -475,9 +478,7 @@ pub fn Results(comptime Host: type) type {
             zx.client.rerender();
         }
 
-        // --- Live --- //
-
-        // Polls instead of listening, which also catches writes from outside the app.
+        /// Polls instead of listening, which also catches writes from outside the app.
         fn onLive(_: zx.client.Event) void {
             if (live) stopLive() else {
                 live = true;
@@ -505,7 +506,6 @@ pub fn Results(comptime Host: type) type {
             if (editing != null or item.changes() > 0 or panel != .results) return;
             // A slow query gets longer breaks.
             live_due = now + 2000 + @as(i64, @intCast(item.result.micros / 100));
-            // The last change has had its moment.
             if (changed.count() > 0) {
                 changed.clearRetainingCapacity();
                 zx.client.rerender();
@@ -559,8 +559,6 @@ pub fn Results(comptime Host: type) type {
             return true;
         }
 
-        // --- Editing --- //
-
         fn whyNot(item: *const Item, pos: Pos) ?[]const u8 {
             if (Host.readonly()) return "Read-only mode is on";
             if (!item.origin.editable()) return if (item.origin.why.len > 0) item.origin.why else "These rows can't be edited";
@@ -611,7 +609,7 @@ pub fn Results(comptime Host: type) type {
             zx.client.rerender();
         }
 
-        // Long and structured text is easier to edit in the viewer.
+        /// Long and structured text is easier to edit in the viewer.
         fn edit(item: *Item, pos: Pos) void {
             const cell = item.cell(pos);
             const long = if (cell) |c| c == .text and (c.text.len > 200 or std.mem.findScalar(u8, c.text, '\n') != null) else false;
@@ -650,7 +648,7 @@ pub fn Results(comptime Host: type) type {
             set(&draft, e.value() orelse "");
         }
 
-        // Removing the input blurs it too, even in the middle of a render, so this only takes a note.
+        /// Removing the input blurs it too, even in the middle of a render, so this only takes a note.
         fn onCellBlur(e: zx.client.Event) void {
             blurred = posOf(e);
             dom.queue.push(&commitBlurred);
@@ -747,7 +745,7 @@ pub fn Results(comptime Host: type) type {
             addRow((item.selected orelse return).row);
         }
 
-        // Keys are left for the database to pick.
+        /// Keys are left for the database to pick.
         fn addRow(from: ?usize) void {
             const item = current() orelse return;
             const arena = run.?.arena.allocator();
@@ -798,7 +796,7 @@ pub fn Results(comptime Host: type) type {
             };
         }
 
-        // Deletes, then updates, then inserts, so a new row can take a deleted one's place.
+        /// Deletes, then updates, then inserts, so a new row can take a deleted one's place.
         fn queriesOf(arena: std.mem.Allocator, item: *const Item) ![]const storage.Query {
             var out: std.ArrayList(storage.Query) = .empty;
             const engine = Host.engine();
@@ -865,8 +863,6 @@ pub fn Results(comptime Host: type) type {
             reload();
         }
 
-        // --- Viewer --- //
-
         fn onViewer(_: zx.client.Event) void {
             viewer = !viewer;
             fillViewerLater();
@@ -906,7 +902,7 @@ pub fn Results(comptime Host: type) type {
             return !std.mem.eql(u8, text, viewer_text);
         }
 
-        // On blur, so typing doesn't redraw the grid.
+        /// On blur, so typing doesn't redraw the grid.
         fn onViewerChange(e: zx.client.Event) void {
             const item = current() orelse return;
             const pos = item.selected orelse return;
@@ -930,8 +926,6 @@ pub fn Results(comptime Host: type) type {
             zx.client.rerender();
         }
 
-        // --- Foreign keys --- //
-
         fn onFollow(e: zx.client.Event) void {
             e.stopPropagation();
             const item = current() orelse return;
@@ -953,8 +947,6 @@ pub fn Results(comptime Host: type) type {
             };
             Host.openQuery(st.inlined(arena, Host.engine(), query) catch return, target.name);
         }
-
-        // --- Export and import --- //
 
         fn onMenu(_: zx.client.Event) void {
             menu = !menu;
@@ -1041,7 +1033,7 @@ pub fn Results(comptime Host: type) type {
             zx.client.rerender();
         }
 
-        // As JSON; leaves room to escape it within the default 1 MB `max_body_size`.
+        /// As JSON; leaves room to escape it within the default 1 MB `max_body_size`.
         const max_import = 700 * 1024;
 
         fn onImport(_: zx.client.Event) void {
@@ -1074,8 +1066,6 @@ pub fn Results(comptime Host: type) type {
             set(&import_text, "");
             if (current()) |item| if (item.changes() == 0) reload();
         }
-
-        // --- Panels --- //
 
         fn onClosePanel(_: zx.client.Event) void {
             closePanel();
@@ -1164,12 +1154,10 @@ pub fn Results(comptime Host: type) type {
             zx.client.rerender();
         }
 
-        // --- Scrolling --- //
-
         const page_sizes = [_]usize{ 100, 1000, 10_000, 100_000 };
-        // Also in studio.css.
+        /// Also in studio.css.
         const row_height = 29;
-        // The window moves in steps, so most scrolling needs no render.
+        /// The window moves in steps, so most scrolling needs no render.
         const step = 10;
 
         fn onScroll(e: zx.client.Event) void {
@@ -1196,20 +1184,16 @@ pub fn Results(comptime Host: type) type {
             el.set("scrollTop", @as(f64, @floatFromInt(scroll_target * row_height))) catch {};
         }
 
-        // --- View --- //
-
         pub fn View(allocator: zx.Allocator) zx.Component {
             const arena = allocator;
             const data = if (panel_reply) |r| r.response else null;
             return switch (panel) {
                 .results => (<Shown @{allocator} />),
-                .diagram => (<views.Diagram @{allocator} tables={Host.tables()} onopen={zx.EventHandler.wrap(onOpenBox)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
-                .structure => |t| (
-                    <views.Structure @{allocator} table={t} engine={Host.engine()} data={data} message={message} oncopy={zx.EventHandler.wrap(onCopyStruct)} onclose={zx.EventHandler.wrap(onClosePanel)} />
-                ),
-                .plan => |p| (<views.Plan @{allocator} sql={p.sql} note={p.note} engine={Host.engine()} data={data} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+                .diagram => (<Diagram @{allocator} tables={Host.tables()} onopen={zx.EventHandler.wrap(onOpenBox)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+                .structure => |t| (<Structure @{allocator} table={t} engine={Host.engine()} data={data} message={message} oncopy={zx.EventHandler.wrap(onCopyStruct)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+                .plan => |p| (<Plan @{allocator} sql={p.sql} note={p.note} engine={Host.engine()} data={data} onclose={zx.EventHandler.wrap(onClosePanel)} />),
                 .import => |t| (<ImportView @{allocator} table={t} />),
-                .review => (<views.Review @{allocator} sql={reviewSql(arena)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
+                .review => (<Review @{allocator} sql={reviewSql(arena)} onclose={zx.EventHandler.wrap(onClosePanel)} />),
             };
         }
 
@@ -1257,9 +1241,9 @@ pub fn Results(comptime Host: type) type {
                             )}
                         </div>
                     )}
-                    {if (item.err) |err| (<views.Failure err={err} src={r.src} />) else if (item.result.columns.len == 0) (
+                    {if (item.err) |err| (<Failure err={err} src={r.src} />) else if (item.result.columns.len == 0) (
                         <div class="studio-results">
-                            <div class="studio-status"><span>Query OK, {item.result.changes} row(s) changed</span><span>{views.elapsed(allocator, item.result.micros)}</span></div>
+                            <div class="studio-status"><span>Query OK, {item.result.changes} row(s) changed</span><span>{fmt.micros(allocator, item.result.micros)}</span></div>
                         </div>
                     ) else (<Rows item={item} />)}
                 </div>
@@ -1326,7 +1310,7 @@ pub fn Results(comptime Host: type) type {
             return n;
         }
 
-        // Fixed from a sample, so columns don't jump as rows scroll in and out.
+        /// Fixed from a sample, so columns don't jump as rows scroll in and out.
         fn columnWidths(allocator: std.mem.Allocator, item: *const Item) []const usize {
             const out = allocator.alloc(usize, item.result.columns.len) catch return &.{};
             for (item.result.columns, out, 0..) |name, *w, i| {
@@ -1417,9 +1401,7 @@ pub fn Results(comptime Host: type) type {
 
         fn Viewer(allocator: zx.Allocator, props: struct { item: *Item }) zx.Component {
             const item = props.item;
-            const pos = item.selected orelse return (
-                <aside @{allocator} class="studio-viewer"><p class="storage-note">Select a cell to see all of it.</p></aside>
-            );
+            const pos = item.selected orelse return (<aside @{allocator} class="studio-viewer"><p class="storage-note">Select a cell to see all of it.</p></aside>);
             const why = whyNot(item, pos);
             const nullable = if (item.origin.column(pos.col)) |c| c.nullable else false;
             const cell = item.cell(pos);
@@ -1498,7 +1480,7 @@ pub fn Results(comptime Host: type) type {
                                 <button type="button" aria-expanded={if (menu) "true" else "false"} onclick={onMenu}>Export</button>
                                 {if (menu) (<ExportMenu rows={item.result.rows.len} />)}
                             </span>
-                            <span>{views.elapsed(allocator, item.result.micros)}</span>
+                            <span>{fmt.micros(allocator, item.result.micros)}</span>
                         </span>
                     </div>
                 </div>
@@ -1536,8 +1518,3 @@ pub fn Results(comptime Host: type) type {
         }
     };
 }
-
-const js = zx.client.js;
-const web = zx.client.web;
-const zx = @import("zx");
-const std = @import("std");

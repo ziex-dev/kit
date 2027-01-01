@@ -1,0 +1,105 @@
+const CodeForm = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Field = @import("../ui/Field.zx");
+const Reply = @import("../Reply.zig");
+const ReplyAlert = @import("../ui/ReplyAlert.zx");
+
+const js = zx.client.js;
+
+action: zx.ActionHandle,
+reply: Reply,
+digits: u8 = 6,
+email: []const u8 = "",
+next: []const u8 = "",
+label: []const u8 = "Sign-in code",
+submit: []const u8 = "Sign in",
+pending: []const u8 = "Signing in…",
+disabled: bool = false,
+
+pub const max_digits = 12;
+
+pub fn render(self: CodeForm, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    const waiting = self.action.pending or self.reply.isLeaving();
+    const busy = waiting or self.disabled;
+    return (
+        <form @{allocator} class={css.class("form")} action={self.action}>
+            {children}
+            <input type="hidden" name="email" value={self.email} />
+            <input type="hidden" name="next" value={self.next} />
+            <Field label={self.label}>
+                <input
+                    class={css.class("input otp")}
+                    type="text"
+                    name="code"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    pattern={allocator.print("[0-9]{{{d}}}", .{self.digits}) catch "[0-9]+"}
+                    minlength={self.digits}
+                    maxlength={self.digits}
+                    placeholder={zeros[0..self.digits]}
+                    title=`The {self.digits}-digit code from the email`
+                    autofocus
+                    required
+                    readonly={busy}
+                    oninput={onInput}
+                    onpaste={onPaste}
+                />
+            </Field>
+            <ReplyAlert reply={self.reply} />
+            <button class={css.class("btn btn-lg btn-primary")} type="submit" disabled={busy}>{if (waiting) self.pending else self.submit}</button>
+        </form>
+    );
+}
+
+const zeros: [max_digits]u8 = @splat('0');
+
+fn onInput(e: *zx.client.Event) void {
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    const raw = input.getAlloc(js.String, zx.allocator, "value") catch return;
+    defer zx.allocator.free(raw);
+    var buffer: [max_digits]u8 = undefined;
+    const kept = keep(input, &buffer, raw);
+    // Setting the value moves the caret, so only when something was dropped.
+    if (!std.mem.eql(u8, kept, raw)) input.set("value", js.string(kept)) catch {};
+}
+
+fn onPaste(e: *zx.client.Event) void {
+    const input = e.currentTarget() orelse return;
+    defer input.deinit();
+    const data = e.native(zx.client.web.ClipboardEvent).clipboardData() orelse return;
+    defer data.deinit();
+    const raw = data.getData(zx.allocator, "text") catch return;
+    defer zx.allocator.free(raw);
+    // The browser's own paste is cancelled from here on, so the value is always set.
+    e.preventDefault();
+    if (input.get(bool, "readOnly") catch false) return;
+    var buffer: [max_digits]u8 = undefined;
+    const kept = keep(input, &buffer, raw);
+    if (kept.len > 0) input.set("value", js.string(kept)) catch {};
+}
+
+fn keep(input: js.Object, buffer: *[max_digits]u8, raw: []const u8) []const u8 {
+    const limit = input.get(u32, "maxLength") catch max_digits;
+    return digitsOf(buffer[0..@min(limit, max_digits)], raw);
+}
+
+fn digitsOf(buffer: []u8, raw: []const u8) []const u8 {
+    var len: usize = 0;
+    for (raw) |c| {
+        if (len == buffer.len) break;
+        if (!std.ascii.isDigit(c)) continue;
+        buffer[len] = c;
+        len += 1;
+    }
+    return buffer[0..len];
+}
+
+test digitsOf {
+    var buffer: [6]u8 = undefined;
+    try std.testing.expectEqualStrings("123456", digitsOf(&buffer, "Code: 123-456-789"));
+    try std.testing.expectEqualStrings("12", digitsOf(&buffer, "1a2"));
+}

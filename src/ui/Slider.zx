@@ -1,0 +1,17 @@
+const Slider = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+name: []const u8,
+value: i64 = 0,
+min: i64 = 0,
+max: i64 = 100,
+step: i64 = 1,
+label: ?[]const u8 = null,
+disabled: bool = false,
+oninput: ?zx.EventHandler = null,
+
+pub fn render(self: Slider, allocator: zx.Allocator) zx.Component {
+    return (<input @{allocator} class={css.class("slider")} type="range" name={self.name} min={self.min} max={self.max} step={self.step} value={self.value} aria-label={self.label} disabled={self.disabled} oninput={self.oninput} />);
+}

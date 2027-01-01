@@ -4,6 +4,7 @@ const Reply = @This();
 const std = @import("std");
 const zx = @import("zx");
 const Flash = @import("Flash.zig");
+
 const Action = zx.server.Action;
 
 text: []const u8 = "",

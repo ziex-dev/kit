@@ -1,0 +1,25 @@
+/// The header of a public site. A dashboard has `Shell` instead.
+const NavBar = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+
+brand: zx.Component,
+links: []const Link = &.{},
+label: []const u8 = "Main",
+
+pub const Link = struct { label: []const u8, href: []const u8, active: bool = false };
+
+pub fn render(self: NavBar, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <header @{allocator} class={css.class("navbar")}>
+            <div>
+                <div class={css.class("navbar-brand")}>{self.brand}</div>
+                <nav aria-label={self.label}>
+                    {for (self.links) |link| (<a href={link.href} aria-current={if (link.active) @as(?[]const u8, "page") else null}>{link.label}</a>)}
+                </nav>
+                <div class={css.class("actions")}>{children}</div>
+            </div>
+        </header>
+    );
+}

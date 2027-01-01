@@ -2,31 +2,41 @@
 /// WebGL2 draws the preview, and the same shader draws the result.
 const Tools = @This();
 
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const geo = @import("image.zig");
+
+const web = zx.client.web;
+const js = zx.client.js;
+const Gl = web.WebGl2RenderingContext;
+const Allocator = std.mem.Allocator;
+
 pub const Edit = struct {
-    // Quarter turns clockwise.
+    /// Quarter turns clockwise.
     rotate: u2 = 0,
     crop: geo.Rect = .full,
-    // Stops, -1 to 1.
+    /// Stops, -1 to 1.
     exposure: f32 = 0,
-    // -1 to 1.
+    /// -1 to 1.
     contrast: f32 = 0,
-    // 0 to 1.
+    /// 0 to 1.
     sharpen: f32 = 0,
 };
 
 pub const Options = struct {
     max_width: u32,
-    // 0–1; where the quality slider starts.
+    /// 0–1; where the quality slider starts.
     quality: f64 = 0.85,
-    // The source's size in bytes, shown beside the estimate; 0 when unknown.
+    /// The source's size in bytes, shown beside the estimate; 0 when unknown.
     original: u64 = 0,
-    // Encoded sizes of a candidate output, for the size preview.
+    /// Encoded sizes of a candidate output, for the size preview.
     estimate: ?*const fn (ctx: ?*anyopaque, bitmap: web.ImageBitmap, quality: f64) ?geo.Sizes = null,
 };
 
 pub const Result = struct { bitmap: web.ImageBitmap, quality: f64 };
 
-// Gets the edited image (at most `max_width` wide), or null when cancelled.
+/// Gets the edited image (at most `max_width` wide), or null when cancelled.
 pub const Done = *const fn (ctx: ?*anyopaque, result: ?Result) void;
 
 gpa: Allocator,
@@ -50,13 +60,13 @@ max_width: u32,
 quality: f64,
 original: u64,
 estimate: ?*const fn (ctx: ?*anyopaque, bitmap: web.ImageBitmap, quality: f64) ?geo.Sizes,
-// Bumped per estimate, so a slower, older one doesn't overwrite a newer one.
+/// Bumped per estimate, so a slower, older one doesn't overwrite a newer one.
 generation: u32 = 0,
-// Estimates still running; the dialog's memory is freed after the last one.
+/// Estimates still running; the dialog's memory is freed after the last one.
 estimating: u32 = 0,
 closed: bool = false,
 edit: Edit = .{},
-// Width / height in pixels, when the crop is locked to one.
+/// Width / height in pixels, when the crop is locked to one.
 aspect: ?f64 = null,
 drag: ?Drag = null,
 busy: bool = false,
@@ -68,7 +78,7 @@ const Uniforms = struct { crop: web.WebGlUniformLocation, step: web.WebGlUniform
 
 const Drag = struct { handle: ?geo.Corner, x: f64, y: f64, start: geo.Rect, pointer: i32 };
 
-// Largest side kept from the original; bigger photos are scaled down first.
+/// Largest side kept from the original; bigger photos are scaled down first.
 const max_source = 4096;
 
 const aspects = [_]struct { []const u8, []const u8, ?f64 }{
@@ -80,7 +90,7 @@ const aspects = [_]struct { []const u8, []const u8, ?f64 }{
 
 const Act = enum { rotate, reset, cancel, apply, aspect };
 
-// Opens the dialog for an image `file` (a `Blob`); `done` runs once it closes.
+/// Opens the dialog for an image `file` (a `Blob`); `done` runs once it closes.
 pub fn open(gpa: Allocator, file: anytype, opts: Options, ctx: ?*anyopaque, done: Done) !void {
     const decoded: web.ImageBitmap = .{ .h = try js.awaitValue(web.window().createImageBitmap(file, .{ .premultiplyAlpha = "none" }).h) };
     defer decoded.deinit();
@@ -241,7 +251,6 @@ fn destroy(t: *Tools) void {
     t.gpa.destroy(t);
 }
 
-// Encodes the current output in the background and shows how big it would be.
 fn updateEstimate(t: *Tools) void {
     const estimate = t.estimate orelse return;
     t.generation +%= 1;
@@ -295,7 +304,7 @@ const vertex_shader =
     \\}
 ;
 
-// `v_pos` is in the rotated image, (0, 0) top left; `u_adjust` is exposure, contrast, sharpen.
+/// `v_pos` is in the rotated image, (0, 0) top left; `u_adjust` is exposure, contrast, sharpen.
 const fragment_shader =
     \\#version 300 es
     \\precision highp float;
@@ -344,12 +353,10 @@ fn compile(gpa: Allocator, gl: Gl) !web.WebGlProgram {
     return program;
 }
 
-// Size of the rotated image.
 fn rotated(t: *const Tools) [2]u32 {
     return if (t.edit.rotate % 2 == 1) .{ t.height, t.width } else .{ t.width, t.height };
 }
 
-// Renders `crop` of the edited image at `w` × `h`.
 fn render(t: *Tools, crop: geo.Rect, w: u32, h: u32) web.ImageBitmap {
     const gl = t.gl;
     t.canvas.setWidth(@floatFromInt(w));
@@ -363,7 +370,6 @@ fn render(t: *Tools, crop: geo.Rect, w: u32, h: u32) web.ImageBitmap {
     return t.canvas.transferToImageBitmap();
 }
 
-// Sizes the preview to fit the stage.
 fn layout(t: *Tools) void {
     const stage = t.frame.parentElement() orelse return;
     defer stage.deinit();
@@ -384,7 +390,6 @@ fn layout(t: *Tools) void {
     t.view_canvas.setHeight(@intFromFloat(@max(1, @floor(ih * scale * dpr))));
 }
 
-// Redraws the preview and places the crop box.
 fn sync(t: *Tools) void {
     const bitmap = t.render(.full, t.view_canvas.width(), t.view_canvas.height());
     t.view.transferFromImageBitmap(bitmap);
@@ -408,7 +413,7 @@ fn setAspect(t: *Tools, aspect: ?f64) void {
     t.edit.crop = geo.Rect.fit(aspect, @floatFromInt(size[0]), @floatFromInt(size[1]));
 }
 
-// Width / height of the crop in normalized units, when locked.
+/// Width / height of the crop in normalized units, when locked.
 fn ratio(t: *const Tools) ?f64 {
     const a = t.aspect orelse return null;
     const size = t.rotated();
@@ -450,7 +455,6 @@ fn onClick(t: *Tools, args: []const js.Value) void {
     t.updateEstimate();
 }
 
-// A slider was released.
 fn onChange(t: *Tools, _: []const js.Value) void {
     if (!t.busy) t.updateEstimate();
 }
@@ -565,12 +569,3 @@ fn onCropKey(t: *Tools, args: []const js.Value) void {
     t.edit.crop = if (ev.shiftKey()) c.resized(.se, dx, dy, t.ratio()) else c.moved(dx, dy);
     t.sync();
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const css = @import("../css.zig");
-const geo = @import("image.zig");
-const web = zx.client.web;
-const js = zx.client.js;
-const Gl = web.WebGl2RenderingContext;
-const Allocator = std.mem.Allocator;

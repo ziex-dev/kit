@@ -1,4 +1,11 @@
-// Between a place in the page and one in `html.zig`'s tree, where texts next to each other are one.
+const std = @import("std");
+const zx = @import("zx");
+const html = @import("html.zig");
+
+const web = zx.client.web;
+const Allocator = std.mem.Allocator;
+
+/// Between a place in the page and one in `html.zig`'s tree, where texts next to each other are one.
 pub fn selectionIn(arena: Allocator, root: web.Element) !?html.Selection {
     const selection = web.window().getSelection() orelse return null;
     defer selection.deinit();
@@ -69,7 +76,7 @@ fn pointOf(arena: Allocator, root: web.Element, node: web.Node, offset: u32) !ht
     return .{ .path = path.items, .offset = units };
 }
 
-// `in_text` when the text before `node` is one with it.
+/// `in_text` when the text before `node` is one with it.
 fn countBefore(node: web.Node, in_text: bool) u32 {
     var count: u32 = 0;
     var is_text = in_text;
@@ -94,7 +101,6 @@ fn placeOf(root: web.Element, point: html.Point) Found {
     var at: web.Node = .{ .h = root.h.dup() };
     for (point.path) |index| {
         const child = childAt(at, index) orelse {
-            // Not there any more.
             const children = at.childNodes();
             defer children.deinit();
             return .{ .node = at, .offset = children.length() };
@@ -150,7 +156,6 @@ fn isText(node: web.Node) bool {
     return node.nodeType() == 3;
 }
 
-// The element around the caret that matches, inside the text.
 pub fn around(root: web.Element, comptime selector: []const u8) ?web.Element {
     const selection = web.window().getSelection() orelse return null;
     defer selection.deinit();
@@ -182,9 +187,3 @@ pub fn selectedBox() ?Box {
     const box = boxOf(range);
     return if (box.height > 0) box else null;
 }
-
-const std = @import("std");
-const zx = @import("zx");
-const html = @import("html.zig");
-const web = zx.client.web;
-const Allocator = std.mem.Allocator;

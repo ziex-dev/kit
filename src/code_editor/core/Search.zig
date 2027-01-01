@@ -1,9 +1,8 @@
-/// What the find panel looks for, and replacing it.
 const Search = @This();
 
 const std = @import("std");
-const Regex = @import("Regex.zig");
 const unicode = @import("unicode.zig");
+const Regex = @import("Regex.zig");
 
 pub const Query = struct {
     text: []const u8 = "",
@@ -18,7 +17,7 @@ gpa: std.mem.Allocator,
 regex: Regex,
 query: Query,
 
-// Everything is a regex underneath, so options combine.
+/// Everything is a regex underneath, so options combine.
 pub fn init(gpa: std.mem.Allocator, query: Query) Regex.Error!Search {
     var pattern: std.ArrayList(u8) = .empty;
     defer pattern.deinit(gpa);
@@ -47,7 +46,7 @@ pub fn next(self: *const Search, text: []const u8, from: u32) Regex.FindError!?R
     return null;
 }
 
-// Both ends are where a word could end: next to a character of another kind.
+/// Both ends are where a word could end: next to a character of another kind.
 fn isWhole(text: []const u8, s: Span) bool {
     const c = unicode.class;
     if (s.from > 0) {
@@ -63,7 +62,6 @@ fn isWhole(text: []const u8, s: Span) bool {
 
 pub const max_matches = 20_000;
 
-// Matches inside `within`, up to `max_matches`.
 pub fn all(self: *const Search, gpa: std.mem.Allocator, text: []const u8, within: Span) Regex.FindError![]Span {
     var out: std.ArrayList(Span) = .empty;
     errdefer out.deinit(gpa);
@@ -78,7 +76,7 @@ pub fn all(self: *const Search, gpa: std.mem.Allocator, text: []const u8, within
     return out.toOwnedSlice(gpa);
 }
 
-// What replaces a match: for a regex, with `$1`, `$&`, `$$`, `\n` and `\t`.
+/// What replaces a match: for a regex, with `$1`, `$&`, `$$`, `\n` and `\t`.
 pub fn expand(self: *const Search, gpa: std.mem.Allocator, text: []const u8, m: Regex.Match, replacement: []const u8) ![]u8 {
     if (!self.query.regex) return gpa.dupe(u8, replacement);
     var out: std.ArrayList(u8) = .empty;

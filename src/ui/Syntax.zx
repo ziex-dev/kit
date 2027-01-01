@@ -1,0 +1,11 @@
+/// Colors the code on the page, also code that comes later. Put it once in the root layout, as an island.
+/// Each language is fetched when its first code comes near the screen.
+const Syntax = @This();
+
+const zx = @import("zx");
+const Painter = @import("../syntax/Painter.zig");
+
+pub fn render(_: Syntax, allocator: zx.Allocator) zx.Component {
+    if (comptime zx.platform.role == .client) Painter.start();
+    return (<i @{allocator} hidden />);
+}

@@ -1,0 +1,66 @@
+const std = @import("std");
+const zx = @import("zx");
+const kit = @import("kit");
+
+pub fn Page(page: zx.Page) !zx.Component {
+    const arena = page.arena;
+    const today: kit.Date = .of(std.Io.Timestamp.now(page.io, .real).toSeconds());
+    return (
+        <fragment @allocator={arena}>
+            <kit.PageHeader title="Status" description="How each service did in the last 60 days. The checks are made up." />
+            <kit.Alert kind={.ok}>Everything is working.</kit.Alert>
+            <div class={css.stack}>
+                <kit.Card title="Services">
+                    <div class={css.stack}>
+                        {for (services) |service| (<Uptime {service} {today} />)}
+                    </div>
+                </kit.Card>
+                <kit.Card title="Incidents">
+                    <kit.Timeline>
+                        {for (incidents) |incident| (
+                            <kit.TimelineItem title=`{incident.service}: {incident.title}` time={try today.addDays(-incident.days_ago).short(arena)} kind={if (incident.kind == .err) .err else @as(kit.Flash.Kind, .info)}>{incident.text}</kit.TimelineItem>
+                        )}
+                    </kit.Timeline>
+                </kit.Card>
+            </div>
+        </fragment>
+    );
+}
+
+fn Uptime(allocator: zx.Allocator, props: struct { service: []const u8, today: kit.Date }) !zx.Component {
+    const checks = try allocator.alloc(kit.Tracker.Check, days);
+    var good: usize = days;
+    for (checks, 0..) |*check, i| {
+        const ago: i32 = @intCast(days - 1 - i);
+        check.* = .{ .label = try props.today.addDays(-ago).short(allocator) };
+        for (incidents) |incident| {
+            if (incident.days_ago != ago or !std.mem.eql(u8, incident.service, props.service)) continue;
+            check.kind = incident.kind;
+            good -= 1;
+        }
+    }
+    const note = if (good == days) "No incidents" else try allocator.print("{d} of {d} days without an incident", .{ good, days });
+    return (<kit.Tracker @{allocator} title={props.service} {note} {checks} />);
+}
+
+const days = 60;
+
+const services: []const []const u8 = &.{ "Website", "API", "Builds", "Emails" };
+
+const Incident = struct {
+    service: []const u8,
+    days_ago: i32,
+    kind: @FieldType(kit.Tracker.Check, "kind"),
+    title: []const u8,
+    text: []const u8,
+};
+
+/// Newest first.
+const incidents: []const Incident = &.{
+    .{ .service = "Builds", .days_ago = 4, .kind = .warn, .title = "Slow builds", .text = "Builds waited up to ten minutes. More machines fixed it." },
+    .{ .service = "API", .days_ago = 17, .kind = .err, .title = "Down for 12 minutes", .text = "The database ran out of connections after a release." },
+    .{ .service = "Builds", .days_ago = 32, .kind = .err, .title = "No builds for an hour", .text = "The disk was full. Old files are now removed every night." },
+    .{ .service = "API", .days_ago = 46, .kind = .warn, .title = "Slow answers", .text = "One query read a whole table. It has an index now." },
+};
+
+const css = zx.style.css(@import("../../../style.zig"));

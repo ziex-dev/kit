@@ -1,3 +1,6 @@
+const zx = @import("zx");
+const kit = @import("kit");
+
 pub fn Page(page: zx.Page) zx.Component {
     const a = page.arena;
     const pager: kit.Pager = .init(page.request, people.len, .{ .per_page = 3 });
@@ -7,9 +10,9 @@ pub fn Page(page: zx.Page) zx.Component {
                 <kit.Button variant={.primary} href="/demo/projects">View projects</kit.Button>
             </kit.PageHeader>
             <div class={css.demo}>
-                <kit.Metric label="Builds" value={kit.fmt.compact(a, 1234)} note="+12%" note_kind={.ok} chart={kit.chart.bars(a, &.{ 3, 5, 2, 8, 6 }, &.{ 0, 1, 0, 2, 0 })} />
-                <kit.Metric label="Visitors" value={kit.fmt.compact(a, 48200)} chart={kit.chart.line(a, &.{ 3, 5, 4, 8, 6, 9 })} />
-                <kit.Metric label="Failed" value="3" note="of 1,234" chart={kit.chart.line(a, &.{ 6, 4, 5, 2, 3, 1 })} />
+                <kit.Metric label="Builds" value={kit.fmt.compact(a, 1234)} note="+12%" note_kind={.ok} chart={kit.spark.bars(a, &.{ 3, 5, 2, 8, 6 }, &.{ 0, 1, 0, 2, 0 })} />
+                <kit.Metric label="Visitors" value={kit.fmt.compact(a, 48200)} chart={kit.spark.line(a, &.{ 3, 5, 4, 8, 6, 9 })} />
+                <kit.Metric label="Failed" value="3" note="of 1,234" chart={kit.spark.line(a, &.{ 6, 4, 5, 2, 3, 1 })} />
             </div>
             <kit.Card title="People" actions={(<PrintButton @client />)} footer={(<kit.Pagination {pager} one="person" many="people" />)}>
                 {for (pager.slice([]const u8, people)) |name| (
@@ -24,6 +27,4 @@ pub const PrintButton = kit.PrintButton;
 
 const people: []const []const u8 = &.{ "Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra" };
 
-const zx = @import("zx");
-const kit = @import("kit");
 const css = zx.style.css(@import("../../style.zig"));

@@ -1,0 +1,18 @@
+const Accordion = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Icon = @import("icon.zx").Icon;
+
+title: []const u8,
+group: ?[]const u8 = null,
+open: bool = false,
+
+pub fn render(self: Accordion, allocator: zx.Allocator, children: zx.Component) zx.Component {
+    return (
+        <details @{allocator} class={css.class("accordion")} name={self.group} open={self.open}>
+            <summary>{self.title}<Icon name={.chevron_right} /></summary>
+            <div>{children}</div>
+        </details>
+    );
+}

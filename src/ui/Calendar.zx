@@ -1,0 +1,106 @@
+/// One month. `month` is 1 to 12, and `days_href` is a prefix that each day's date is added to.
+const Calendar = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const Button = @import("Button.zx");
+const Date = @import("../Date.zig");
+const Icon = @import("icon.zx").Icon;
+
+year: u16,
+month: u4,
+today: ?u5 = null,
+selected: ?u5 = null,
+events: []const Event = &.{},
+week_start: WeekStart = .monday,
+days_href: []const u8 = "",
+previous_href: []const u8 = "",
+next_href: []const u8 = "",
+
+pub const Event = struct { day: u5, label: []const u8, href: []const u8 = "" };
+
+pub const WeekStart = enum { sunday, monday };
+
+pub fn render(self: Calendar, allocator: zx.Allocator) zx.Component {
+    const month = std.math.clamp(self.month, 1, 12);
+    const names = dayNames(self.week_start);
+    const blank = leading(self.year, month, self.week_start);
+    const last = Date.daysIn(self.year, month);
+    return (
+        <section @{allocator} class={css.class("calendar")} aria-label=`{Date.months[month - 1]} {self.year}`>
+            <header>
+                <strong>{Date.months[month - 1]} {self.year}</strong>
+                {if (self.previous_href.len > 0) (<Button variant={.ghost} size={.icon} href={self.previous_href} title="Previous month"><Icon name={.chevron_left} /></Button>)}
+                {if (self.next_href.len > 0) (<Button variant={.ghost} size={.icon} href={self.next_href} title="Next month"><Icon name={.chevron_right} /></Button>)}
+            </header>
+            <ol class={css.class("calendar-names")} aria-hidden="true">{for (names) |name| (<li>{name}</li>)}</ol>
+            <ol class={if (self.events.len > 0) css.class("calendar-days is-full") else css.class("calendar-days")}>
+                {for (0..last) |i| (
+                    <Day
+                        day={@as(u5, @intCast(i + 1))}
+                        column={if (i == 0) blank + 1 else 0}
+                        year={self.year}
+                        {month}
+                        today={self.today == @as(u5, @intCast(i + 1))}
+                        selected={self.selected == @as(u5, @intCast(i + 1))}
+                        href={self.days_href}
+                        events={self.events}
+                    />
+                )}
+            </ol>
+        </section>
+    );
+}
+
+fn Day(allocator: zx.Allocator, props: struct {
+    day: u5,
+    column: usize,
+    year: u16,
+    month: u4,
+    today: bool,
+    selected: bool,
+    href: []const u8,
+    events: []const Event,
+}) zx.Component {
+    const date = allocator.print("{d:0>4}-{d:0>2}-{d:0>2}", .{ props.year, props.month, props.day }) catch "";
+    const style: ?[]const u8 = if (props.column > 0) allocator.print("grid-column-start:{d}", .{props.column}) catch null else null;
+    return (
+        <li @{allocator} class={if (props.selected) "is-selected" else ""} aria-current={if (props.today) @as(?[]const u8, "date") else null} {style}>
+            {if (props.href.len > 0) (<a href=`{props.href}{date}`><time datetime={date}>{props.day}</time></a>) else (<time datetime={date}>{props.day}</time>)}
+            {for (props.events) |event| (
+                <>
+                    {if (event.day == props.day) (<EventLink {event} />)}
+                </>
+            )}
+        </li>
+    );
+}
+
+fn EventLink(allocator: zx.Allocator, props: struct { event: Event }) zx.Component {
+    const event = props.event;
+    if (event.href.len == 0) return (<span @{allocator} class={css.class("calendar-event")} title={event.label}>{event.label}</span>);
+    return (<a @{allocator} class={css.class("calendar-event")} href={event.href} title={event.label}>{event.label}</a>);
+}
+
+const sunday_first = [_][]const u8{ "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+
+const monday_first = [_][]const u8{ "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+
+pub fn dayNames(start: WeekStart) [7][]const u8 {
+    return if (start == .monday) monday_first else sunday_first;
+}
+
+pub fn leading(year: u16, month: u4, start: WeekStart) usize {
+    const offsets = [_]u32{ 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+    const y: u32 = if (month < 3) year -| 1 else year;
+    const sunday_based = (y + y / 4 - y / 100 + y / 400 + offsets[month - 1] + 1) % 7;
+    return if (start == .sunday) sunday_based else (sunday_based + 6) % 7;
+}
+
+test leading {
+    // 1 December 2026 is a Tuesday, and 1 February 2026 a Sunday.
+    try std.testing.expectEqual(1, leading(2026, 12, .monday));
+    try std.testing.expectEqual(2, leading(2026, 12, .sunday));
+    try std.testing.expectEqual(6, leading(2026, 2, .monday));
+}

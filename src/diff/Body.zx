@@ -1,0 +1,41 @@
+const Body = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const html = @import("html.zig");
+const Alert = @import("../ui/Alert.zx");
+const File = @import("File.zig");
+
+file: File,
+options: html.Options,
+
+pub fn render(self: Body, allocator: zx.Allocator) !zx.Component {
+    const file = self.file;
+    const language = file.language();
+    const note = try noteOf(allocator, file);
+    const size = html.sizeOf(file);
+    var lines: std.Io.Writer.Allocating = .init(allocator);
+    try html.write(allocator, &lines.writer, file, self.options);
+    return (
+        <fragment @{allocator}>
+            {if (file.is_damaged) (<Alert kind={.err}>{if (file.isEmpty()) "The patch breaks off here. None of this file's changes could be read." else "Part of this file's patch is missing or damaged. This is what could be read."}</Alert>)}
+            {if (note.len > 0) (<p class={css.class("diff-note")}>{note}</p>)}
+            {if (!file.isEmpty()) (<div class={css.class("diff-body")} data-syntax={if (language.len > 0) language else null} style=`--digits:{size.digits};--columns:{size.columns}` @escaping={.none}>{lines.written()}</div>)}
+        </fragment>
+    );
+}
+
+fn noteOf(allocator: zx.Allocator, file: File) ![]const u8 {
+    if (file.old_mode.len > 0 and file.new_mode.len > 0) return allocator.print("Mode changed from {s} to {s}", .{ file.old_mode, file.new_mode });
+    if (!file.isEmpty() or file.is_damaged) return "";
+    return switch (file.body) {
+        .binary => "Binary file",
+        .merge => "Merged from several versions. Compare it with one of them to see its lines.",
+        .text => switch (file.status) {
+            .modified => "No changes",
+            .added, .deleted => "Empty file",
+            .renamed, .copied => "Nothing else changed",
+        },
+    };
+}

@@ -1,0 +1,65 @@
+/// A ring for each value, as a share of `max`. One value and `half` make a gauge.
+const RadialChart = @This();
+
+const zx = @import("zx");
+const css = @import("../css.zig");
+const palette = @import("palette.zig");
+const ring = @import("ring.zig");
+const Center = @import("Center.zx");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Legend = @import("Legend.zx");
+
+title: []const u8,
+description: []const u8 = "",
+values: []const Slice,
+max: f64 = 100,
+half: bool = false,
+center: []const u8 = "",
+center_note: []const u8 = "",
+before: []const u8 = "",
+unit: []const u8 = "",
+size: u16 = 220,
+legend: bool = true,
+
+pub const Slice = @import("Slice.zig");
+
+pub fn render(self: RadialChart, allocator: zx.Allocator) !zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    const many = self.values.len > 1;
+    const width = @min(10, 34 / @as(f64, @floatFromInt(@max(self.values.len, 1))));
+    const start: f64 = if (self.half) -0.25 else 0;
+    const sweep: f64 = if (self.half) 0.5 else 1;
+
+    const keys = try allocator.alloc(Legend.Key, self.values.len);
+    for (keys, self.values) |*key, one| key.* = .{ .name = one.label, .value = format.text(allocator, one.value), .color = one.color };
+
+    return (
+        <Frame @{allocator} title={self.title} description={self.description} {many}>
+            <div class={css.class("chart-round")}>
+                <div class={if (self.half) css.class("chart-ring is-half") else css.class("chart-ring")} style=`width:{self.size}px`>
+                    <svg viewBox={if (self.half) "0 0 100 56" else "0 0 100 100"} role="group" aria-label={self.title}>
+                        {for (self.values, 0..) |one, i| (
+                            <g class={palette.slot(i)} style=`stroke-width:{width * 0.8};{palette.paint(allocator, one.color) orelse ""}` role="img" aria-label=`{one.label}: {keys[i].value}`>
+                                <path class="track" d={try ring.arc(allocator, start, start + sweep, radius(i, width))} />
+                                {if (shareOf(one.value, self.max) > 0) (<path class="fill" d={try ring.arc(allocator, start, start + sweep * shareOf(one.value, self.max), radius(i, width))} />)}
+                            </g>
+                        )}
+                    </svg>
+                    {if (self.center.len > 0) (<Center text={self.center} note={self.center_note} />)}
+                </div>
+                {if (self.legend and many) (<Legend {keys} />)}
+            </div>
+        </Frame>
+    );
+}
+
+fn radius(i: usize, width: f64) f64 {
+    return @max(1, outer - width / 2 - width * @as(f64, @floatFromInt(i)));
+}
+
+fn shareOf(value: f64, max: f64) f64 {
+    return if (max > 0) @min(Format.positive(value) / max, 1) else 0;
+}
+
+const outer = 48;

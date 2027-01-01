@@ -1,0 +1,110 @@
+const RadarChart = @This();
+
+const std = @import("std");
+const zx = @import("zx");
+const css = @import("../css.zig");
+const palette = @import("palette.zig");
+const ring = @import("ring.zig");
+const Format = @import("Format.zig");
+const Frame = @import("Frame.zx");
+const Layers = @import("Layers.zig");
+const Legend = @import("Legend.zx");
+const Point = @import("curve.zig").Point;
+const Scale = @import("Scale.zig");
+
+title: []const u8,
+description: []const u8 = "",
+labels: []const []const u8,
+series: []const Layers.Series,
+max: ?f64 = null,
+circle: bool = false,
+fill: bool = true,
+dots: bool = false,
+before: []const u8 = "",
+unit: []const u8 = "",
+size: u16 = 280,
+legend: bool = true,
+
+pub fn render(self: RadarChart, allocator: zx.Allocator) !zx.Component {
+    const format: Format = .{ .before = self.before, .unit = self.unit };
+    const layers: Layers = .{ .series = self.series, .kind = .line, .count = self.labels.len };
+    const scale = layers.scale(.{ .min = 0, .max = self.max });
+    const many = self.series.len > 1;
+    const count: f64 = @floatFromInt(@max(self.labels.len, 1));
+    const spokes = try allocator.alloc(Spoke, self.labels.len);
+    for (spokes, 0..) |*spoke, at| {
+        const turn = @as(f64, @floatFromInt(at)) / count;
+        spoke.* = .{ .turn = turn, .end = ring.point(turn, web), .label = ring.point(turn, web + 7) };
+    }
+
+    const keys = try allocator.alloc(Legend.Key, if (many and self.legend) self.series.len else 0);
+    for (keys, self.series[0..keys.len]) |*key, series| key.* = .{ .name = series.name, .color = series.color };
+
+    return (
+        <Frame @{allocator} title={self.title} description={self.description} {many} legend={keys} toggles={true}>
+            <div class={css.class("chart-round")}>
+                <div class={css.class("chart-ring chart-radar")} style=`width:{self.size}px`>
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                        {for (web_sizes) |size| (
+                            <>{if (self.circle) (<circle class="web" cx="50" cy="50" r={web * size} />) else (<polygon class="web" points={try corners(allocator, self.labels.len, web * size)} />)}</>
+                        )}
+                        {for (spokes) |spoke| (<line class="web" x1="50" y1="50" x2={spoke.end.x} y2={spoke.end.y} />)}
+                        {for (self.series, 0..) |series, i| (
+                            <g class={palette.slot(i)} style={palette.paint(allocator, series.color)}>
+                                <polygon class={if (self.fill) "shape is-filled" else "shape"} points={try shape(allocator, layers, scale, i)} />
+                                {if (self.dots) (<>{for (0..layers.count) |at| (<circle class="dot" cx={spot(layers, scale, i, at).x} cy={spot(layers, scale, i, at).y} r="1.4" />)}</>)}
+                            </g>
+                        )}
+                    </svg>
+                    {for (self.labels, spokes, 0..) |label, spoke, at| (
+                        <>
+                            <span class={css.class("chart-wedge")} role="img" tabindex="0" aria-label={try layers.summary(allocator, label, at, format)} style=`clip-path:{try wedge(allocator, spoke.turn, 1 / count)}`></span>
+                            <span class={css.class("chart-tip")} style=`left:{spoke.label.x}%;top:{spoke.label.y}%` aria-hidden="true">
+                                <strong>{label}</strong>
+                                {for (self.series, 0..) |series, i| (
+                                    <span class={palette.slot(i)} style={palette.paint(allocator, series.color)}><i></i>{series.name}<b>{format.text(allocator, layers.value(i, at))}</b></span>
+                                )}
+                            </span>
+                            <small class={if (spoke.label.x < 45) "is-left" else if (spoke.label.x > 55) "is-right" else ""} style=`left:{spoke.label.x}%;top:{spoke.label.y}%`>{label}</small>
+                        </>
+                    )}
+                </div>
+            </div>
+        </Frame>
+    );
+}
+
+const Spoke = struct { turn: f64, end: Point, label: Point };
+
+fn corners(allocator: zx.Allocator, count: usize, size: f64) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    for (0..count) |at| try writePoint(&out.writer, ring.point(@as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(count)), size));
+    return out.toOwnedSlice();
+}
+
+fn shape(allocator: zx.Allocator, layers: Layers, scale: Scale, i: usize) ![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(allocator);
+    for (0..layers.count) |at| try writePoint(&out.writer, spot(layers, scale, i, at));
+    return out.toOwnedSlice();
+}
+
+fn spot(layers: Layers, scale: Scale, i: usize, at: usize) Point {
+    const value = layers.value(i, at);
+    const share = if (std.math.isFinite(value)) scale.percent(value) / 100 else 0;
+    return ring.point(@as(f64, @floatFromInt(at)) / @as(f64, @floatFromInt(layers.count)), web * share);
+}
+
+fn writePoint(w: *std.Io.Writer, point: Point) !void {
+    try w.print("{d:.2},{d:.2} ", .{ point.x, point.y });
+}
+
+fn wedge(allocator: zx.Allocator, turn: f64, width: f64) ![]const u8 {
+    const a = ring.point(turn - width / 2, 70);
+    const b = ring.point(turn, 70);
+    const c = ring.point(turn + width / 2, 70);
+    return allocator.print("polygon(50% 50%,{d:.1}% {d:.1}%,{d:.1}% {d:.1}%,{d:.1}% {d:.1}%)", .{ a.x, a.y, b.x, b.y, c.x, c.y });
+}
+
+const web = 36;
+
+const web_sizes = [_]f64{ 0.25, 0.5, 0.75, 1 };
